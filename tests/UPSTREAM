@@ -3,9 +3,12 @@ test/ files; meta.lisp is its lisp.lisp without comments and blank lines
 (the machines read no comments).  Commit c425dee of
 https://github.com/jart/sectorlisp, ISC licence, see ../COPYING.
 
-expect/NAME.out is the console transcript of NAME.lisp on upstream
+expect/NAME.out is the console transcript of NAME.lisp; it began on upstream
 sectorlisp; its results were checked against upstream's lisp.c.
 
 One known difference: upstream's lisp.c returns NIL from PRINT, the boot
 sector does not (it leaves the console routine's value in the result
 register), so test2's transcript is the boot sector's own behaviour.
+
+expect/x86/test2.out is that transcript.  expect/test2.out, used by every
+port, has lisp.c's PRINT and was checked against it.

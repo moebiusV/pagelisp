@@ -25,9 +25,13 @@ for t in CC AS LD OBJCOPY; do
 	eval "v=\$$t"
 	[ -n "$v" ] || { echo "configure: no $t found" >&2; exit 1; }
 done
+NATIVE=
+case $(uname -s)-$(uname -m) in
+Linux-x86_64) NATIVE=amd64/sectorlisp ;;
+esac
 [ -n "$QEMU_X86" ] || echo "configure: no QEMU: the x86 tests will be skipped"
 sed -e "s|@prefix@|$prefix|g" -e "s|@CC@|$CC|g" -e "s|@AS@|$AS|g" \
     -e "s|@LD@|$LD|g" -e "s|@OBJCOPY@|$OBJCOPY|g" \
-    -e "s|@QEMU_X86@|$QEMU_X86|g" \
+    -e "s|@QEMU_X86@|$QEMU_X86|g" -e "s|@NATIVE@|$NATIVE|g" \
     "$srcdir/Makefile.in" > Makefile.tmp && mv Makefile.tmp Makefile
 echo "configure: wrote Makefile (prefix $prefix)"

@@ -1,5 +1,12 @@
 2026-12-31  David Walther
 
+	* amd64/core.S, amd64/linux.S: new.
+	* Makefile.in (check-amd64, size), configure: build and test it.
+	* tests/drive.c: skip leading blank lines.
+	* tests/expect/x86/test2.out: the boot sector's own PRINT.
+
+2026-12-31  David Walther
+
 	* docs/sectorlisp-evaluation.md: new.
 	* research/2026-12-31-sectorlisp/measure.py, sizes.tsv: new.
 	* research/2026-12-31-size-tricks/: new.

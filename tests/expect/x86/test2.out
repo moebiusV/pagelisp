@@ -1,0 +1,72 @@
+(READ)AAA
+AAA
+(READ)(1 (2 3) 4)
+(1 (2 3) 4)
+(READ)
+
+  AAA
+AAA
+(READ)
+
+  (1 (2 3) 4)
+(1 (2 3) 4)
+(CAR (READ))(1 (2 3) 4)
+1
+(CDR (READ))(1 (2 3) 4)
+((2 3) 4)
+(CONS (READ) (CONS (QUOTE A) NIL))B
+(B A)
+(CONS (READ) (CONS (QUOTE A) NIL))(1 (2 3) 4)
+((1 (2 3) 4) A)
+(ATOM (READ))A
+T
+(ATOM (READ))(1 2)
+NIL
+(EQ (QUOTE A) (READ))A
+T
+(EQ (QUOTE B) (READ))A
+NIL
+(PRINT (QUOTE A))
+A
+(PRINT (QUOTE (1 2)))
+(1 2)
+((LAMBDA () ())
+ (PRINT (QUOTE A))
+ (PRINT (QUOTE B))
+ (PRINT)
+ (PRINT (QUOTE C))
+ (PRINT (QUOTE (1 2 3)))
+ (PRINT))
+AB
+C(1 2 3)
+NIL
+(PRINT (READ))AAA
+AAA
+(PRINT (READ))(1 (2 3) 4)
+(1 (2 3) 4)
+(PRINT)
+
+
+(PRINT (PRINT))
+
+NIL
+(PRINT (PRINT (QUOTE A)))
+ANIL
+((LAMBDA (LOOP) (LOOP LOOP))
+ (QUOTE (LAMBDA (LOOP)
+          ((LAMBDA () ())
+           (PRINT (QUOTE >))
+           (PRINT (CONS (QUOTE INPUT) (CONS (READ) NIL)))
+           (PRINT)
+           (LOOP LOOP)))))
+>A
+(INPUT A)
+>B
+(INPUT B)
+>C
+(INPUT C)
+>(1 2)
+(INPUT (1 2))
+>(1 (2 3) 4)
+(INPUT (1 (2 3) 4))
+>

@@ -1,5 +1,3 @@
-
-
 (READ)AAA
 AAA
 (READ)(1 (2 3) 4)
@@ -29,9 +27,9 @@ T
 (EQ (QUOTE B) (READ))A
 NIL
 (PRINT (QUOTE A))
-A
+ANIL
 (PRINT (QUOTE (1 2)))
-(1 2)
+(1 2)NIL
 ((LAMBDA () ())
  (PRINT (QUOTE A))
  (PRINT (QUOTE B))
@@ -43,17 +41,17 @@ AB
 C(1 2 3)
 NIL
 (PRINT (READ))AAA
-AAA
+AAANIL
 (PRINT (READ))(1 (2 3) 4)
-(1 (2 3) 4)
+(1 (2 3) 4)NIL
 (PRINT)
 
-
+NIL
 (PRINT (PRINT))
 
-NIL
+NILNIL
 (PRINT (PRINT (QUOTE A)))
-ANIL
+ANILNIL
 ((LAMBDA (LOOP) (LOOP LOOP))
  (QUOTE (LAMBDA (LOOP)
           ((LAMBDA () ())

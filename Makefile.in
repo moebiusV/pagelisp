@@ -12,45 +12,77 @@ CFLAGS = -O2 -Wall -Wextra
 
 VERSION = 0.1
 IMAGES = x86/sectorlisp.bin
+PROGRAMS = amd64/sectorlisp
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
-	tests/drive.c tests/expect x86/sectorlisp.S \
+	tests/drive.c tests/expect x86/sectorlisp.S amd64/core.S amd64/linux.S \
 	$(TESTS:%=tests/%.lisp)
 
 X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
 	-drive format=raw,if=floppy,readonly=on,file=
 BOOTED = Booting from Floppy...
 
-all: $(IMAGES)
+all: $(IMAGES) @NATIVE@
 
 x86/sectorlisp.bin: x86/sectorlisp.S
 	$(AS) -o x86/sectorlisp.o x86/sectorlisp.S
 	$(LD) --oformat=binary -Ttext=0 -o $@ x86/sectorlisp.o
 
+# The Linux build is for testing; only the core is measured.
+amd64/core.o: amd64/core.S
+	$(AS) -o $@ amd64/core.S
+
+amd64/linux.o: amd64/linux.S
+	$(AS) -o $@ amd64/linux.S
+
+amd64/sectorlisp: amd64/linux.o amd64/core.o
+	$(LD) -N -Ttext=0x7fe00078 -o $@ amd64/linux.o amd64/core.o
+
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
 
-check: check-x86
+check: check-x86 check-amd64
 
-check-x86: tests/drive $(IMAGES)
-	@if [ -z "$(QEMU_X86)" ]; then echo "SKIP x86: no QEMU"; exit 0; fi; \
-	fail=0; for t in $(TESTS); do \
-		if tests/drive -w '$(BOOTED)' tests/$$t.lisp \
-		    $(X86_RUN)x86/sectorlisp.bin > tests/$$t.out 2> tests/$$t.log && \
-		    cmp -s tests/$$t.out tests/expect/$$t.out; then \
-			echo "PASS x86 $$t"; rm -f tests/$$t.out tests/$$t.log; \
-		else echo "FAIL x86 $$t (tests/$$t.out, tests/$$t.log)"; fail=1; fi; \
+# run-tests MACHINE, BOOT-MARKER-OPTION, COMMAND: compare each transcript with
+# tests/expect/NAME.out, or with tests/expect/MACHINE/NAME.out where a
+# machine differs.
+define run-tests
+	@fail=0; for t in $(TESTS); do \
+		want=tests/expect/$(1)/$$t.out; \
+		[ -f $$want ] || want=tests/expect/$$t.out; \
+		if tests/drive $(2) tests/$$t.lisp $(3) \
+		    > tests/$$t.out 2> tests/$$t.log && cmp -s tests/$$t.out $$want; \
+		then echo "PASS $(1) $$t"; rm -f tests/$$t.out tests/$$t.log; \
+		else echo "FAIL $(1) $$t (tests/$$t.out, tests/$$t.log)"; fail=1; fi; \
 	done; exit $$fail
+endef
+
+check-x86: tests/drive x86/sectorlisp.bin
+ifeq ($(QEMU_X86),)
+	@echo "SKIP x86: no QEMU"
+else
+	$(call run-tests,x86,-w '$(BOOTED)',$(X86_RUN)x86/sectorlisp.bin)
+endif
+
+check-amd64: tests/drive @NATIVE@
+ifeq (@NATIVE@,)
+	@echo "SKIP amd64: not an x86-64 Linux host"
+else
+	$(call run-tests,amd64,,amd64/sectorlisp)
+endif
 
 # Bytes of code and constants: the image up to the boot sector padding.
-size: $(IMAGES)
+size: $(IMAGES) amd64/core.o
 	@printf '%-24s %s\n' image bytes
 	@for i in $(IMAGES); do \
 		n=$$(od -An -v -tx1 $$i | tr -s ' \n' '\n' | sed '/^$$/d' | \
 		    awk '/^ce$$/ { if (++run == 8) { print NR - 8; exit } next } { run = 0 }'); \
 		printf '%-24s %s\n' $$i $$n; \
 	done
+	@$(OBJCOPY) -O binary -j .text amd64/core.o amd64/core.bin && \
+	printf '%-24s %s\n' 'amd64/core (no boot)' $$(wc -c < amd64/core.bin) && \
+	rm -f amd64/core.bin
 
 install: all
 	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(mandir)/man7
@@ -63,6 +95,7 @@ uninstall:
 
 clean:
 	rm -f x86/sectorlisp.o x86/sectorlisp.bin tests/drive
+	rm -f amd64/core.o amd64/linux.o amd64/sectorlisp
 	rm -f $(TESTS:%=tests/%.out) $(TESTS:%=tests/%.log)
 
 distclean: clean
@@ -74,4 +107,4 @@ dist:
 	tar czf pagelisp-$(VERSION).tar.gz pagelisp-$(VERSION)
 	rm -rf -- pagelisp-$(VERSION)
 
-.PHONY: all check check-x86 size install uninstall clean distclean dist
+.PHONY: all check check-x86 check-amd64 size install uninstall clean distclean dist

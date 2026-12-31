@@ -6,5 +6,6 @@ tmp/
 /config.mk
 /config.log
 /tests/drive
+/amd64/sectorlisp
 /*.tar.gz
 research/

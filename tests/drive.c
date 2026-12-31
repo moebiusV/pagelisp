@@ -9,7 +9,8 @@
  * (for a carriage return the line feed that follows it: a terminal layer may
  * send nothing for a return made at the left margin).
  * Everything printed after MARKER goes to standard output, without terminal
- * escape sequences and carriage returns.  */
+ * escape sequences, carriage returns and leading blank lines (the boot
+ * firmware's, or the interpreter's first prompt).  */
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -84,6 +85,8 @@ static size_t expect(int fd, struct buf *b, size_t from, const char *s, size_t n
 
 static void print_clean(const struct buf *b, size_t i)
 {
+	while (i < b->len && (b->s[i] == '\r' || b->s[i] == '\n'))
+		i++;
 	while (i < b->len) {
 		unsigned char c = b->s[i++];
 		if (c == 033 && i < b->len) {
