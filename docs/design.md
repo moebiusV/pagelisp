@@ -4,8 +4,10 @@ Decisions about pagelisp itself, beyond the brief in README.md.
 
 ## Tail calls
 
-pagelisp has tail calls: a call in tail position does not grow the stack, so
-a loop can be written as recursion.  Details tbd.
+pagelisp has tail calls: any call in tail position does not grow the stack,
+whether it is to the same function, to another one or to one passed in as a
+value.  This is full tail-call elimination, not only tail recursion (a
+function calling itself).  Details tbd.
 
 This goes beyond newLISP, whose semantics pagelisp otherwise follows and
 which does not eliminate tail calls.

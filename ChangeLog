@@ -1,5 +1,9 @@
 2026-12-31  David Walther
 
+	* docs/design.md (Tail calls): all calls in tail position.
+
+2026-12-31  David Walther
+
 	* docs/design.md: serial console first; firmware keyboard emulation;
 	our own drivers are outside the 4096 bytes.
 
