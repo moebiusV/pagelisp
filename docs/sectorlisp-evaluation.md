@@ -72,7 +72,8 @@ register allocation, layout and control flow, not from cleverer Lisp.
 
 ## 3. Wider catalogue
 
-From Abrash (*Zen of Assembly Language*), sizecoding.org, the NESdev 6502
+From Abrash (*Zen of Assembly Language* and the *Graphics Programming Black Book*, the
+size chapters), Nather, milliForth, sizecoding.org, the NESdev 6502
 page, Wozniak's SWEET16, Rodriguez' *Moving Forth*, Ertl on threaded code,
 uLisp and articles on ARM, AArch64 and RISC-V code size.
 
@@ -94,7 +95,31 @@ uLisp and articles on ARM, AArch64 and RISC-V code size.
   fixed interpreter and repays it only when there is enough code.
 - **Denser data**: packed symbol names (uLisp once put three characters in a
   16-bit word), tags in alignment bits, CDR coding.
+- **Look the key up in a packed table** (x86 `repnz scas`) with a parallel
+  table of 2-byte offsets; from about five cases this beats compare-and-jump.
+- **Return results in the flags**, count down to zero, keep hot variables
+  within a short displacement of one base register.
+- **Shared entry stubs and merged tails**: set a parameter, fall into the
+  common body.
+- **The address arithmetic as control.**  In "The Story of Mel" (Nather,
+  1983) Mel Kaye ends a loop with no test: the data sits at the top of memory,
+  so stepping past it carries into the opcode and makes a jump; instructions
+  double as numeric constants.
 - **Measure every change.**  Upstream reverted two "savings".
+
+### A smaller interpreter than sectorlisp: threaded Forth
+
+milliForth is a Forth in 336 bytes of x86 (sectorFORTH: under 512), against
+sectorlisp's 436-byte version that it compares itself with.  It uses threaded
+code (`lodsw`/`jmp ax` is the whole inner interpreter), about a dozen
+primitives with the rest defined in the language, a dictionary whose length
+byte carries the flags, its state in one struct off a base register, the
+input buffer at address 0, and `db 0x3d` to swallow instructions.  A Forth is
+not a Lisp, but it shows what a threaded core costs.  The author says newLISP
+itself started as a Forth (the public history read so far does not mention
+it).  A candidate design for pagelisp, to be measured against the direct
+assembly evaluator: a few threaded primitives, with the evaluator written as
+a thread.
 
 ## 4. What carries over to each machine
 
