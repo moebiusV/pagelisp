@@ -1,5 +1,9 @@
 2026-12-31  David Walther
 
+	* docs/design.md (Console): stdio is the serial line under Linux.
+
+2026-12-31  David Walther
+
 	* docs/design.md: step five, real keyboards.
 
 2026-12-31  David Walther

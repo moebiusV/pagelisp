@@ -31,7 +31,8 @@ x86_64, through a thin shim.
 ## Console and keyboards
 
 The console of every bare-metal build is a serial line first (COM1 or the
-machine's equivalent).  Keyboard input and a screen come later.
+machine's equivalent).  In the Linux ELF build, standard input and output are
+the serial line.  Keyboard input and a screen come later.
 
 The bare-metal builds work with USB keyboards, on the machines that have USB,
 through the firmware's keyboard emulation.  Any device driver of pagelisp's
