@@ -36,3 +36,9 @@ machine's equivalent).  Keyboard input and a screen come later.
 The bare-metal builds work with USB keyboards, on the machines that have USB,
 through the firmware's keyboard emulation.  Any device driver of pagelisp's
 own does not count toward the 4096 bytes.
+
+## Step five: real keyboards
+
+After the four steps in README.md comes real keyboard support: keycodes or
+scancodes rather than a terminal's characters, so that the interpreter
+responds to keys as they are pressed.  Details tbd.
