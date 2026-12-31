@@ -1,5 +1,10 @@
 2026-12-31  David Walther
 
+	* docs/design.md: serial console first; firmware keyboard emulation;
+	our own drivers are outside the 4096 bytes.
+
+2026-12-31  David Walther
+
 	* docs/design.md: bare metal does USB keyboards.
 
 2026-12-31  David Walther

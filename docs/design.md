@@ -26,9 +26,11 @@ x86_64, through a thin shim.
 | armv7 (Thumb-2) | yes | no |
 | aarch64 | yes | no |
 
-## Keyboards
+## Console and keyboards
 
-The bare-metal builds work with USB keyboards, on the machines that have USB.
-Details tbd: whether the firmware's keyboard emulation is enough or pagelisp
-carries its own USB driver, and whether that code counts toward the 4096
-bytes.  The serial port stays for the automated tests.
+The console of every bare-metal build is a serial line first (COM1 or the
+machine's equivalent).  Keyboard input and a screen come later.
+
+The bare-metal builds work with USB keyboards, on the machines that have USB,
+through the firmware's keyboard emulation.  Any device driver of pagelisp's
+own does not count toward the 4096 bytes.
