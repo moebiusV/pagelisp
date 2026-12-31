@@ -9,3 +9,19 @@ a loop can be written as recursion.  Details tbd.
 
 This goes beyond newLISP, whose semantics pagelisp otherwise follows and
 which does not eliminate tail calls.
+
+## Supported machines
+
+Every machine gets a bare-metal build, which is what the 4096-byte budget is
+measured on.  The only build that runs under an operating system is Linux on
+x86_64, through a thin shim.
+
+| Machine | Bare metal | Linux |
+|---|---|---|
+| x86 (16-bit, the reference; sectorlisp's own) | yes | no |
+| x86_64 | yes | yes |
+| PDP-11 | yes | no |
+| Commodore 128 (8502) | yes | no |
+| riscv64 | yes | no |
+| armv7 (Thumb-2) | yes | no |
+| aarch64 | yes | no |
