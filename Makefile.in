@@ -7,19 +7,22 @@ CC = @CC@
 AS = @AS@
 LD = @LD@
 OBJCOPY = @OBJCOPY@
+NM = @NM@
 QEMU_X86 = @QEMU_X86@
 CFLAGS = -O2 -Wall -Wextra
 
 VERSION = 0.1
-IMAGES = x86/sectorlisp.bin
+IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@
 PROGRAMS = amd64/sectorlisp
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
-	tests/drive.c tests/expect x86/sectorlisp.S amd64/core.S amd64/linux.S \
+	tests/drive.c tests/expect x86/sectorlisp.S amd64/core.S amd64/linux.S amd64/boot.S \
 	$(TESTS:%=tests/%.lisp)
 
 X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
+	-drive format=raw,if=floppy,readonly=on,file=
+AMD64_RUN = @QEMU_AMD64@ -icount shift=auto,sleep=off -nographic -nic none \
 	-drive format=raw,if=floppy,readonly=on,file=
 BOOTED = Booting from Floppy...
 
@@ -39,10 +42,16 @@ amd64/linux.o: amd64/linux.S
 amd64/sectorlisp: amd64/linux.o amd64/core.o
 	$(LD) -N -Ttext=0x7fe00078 -o $@ amd64/linux.o amd64/core.o
 
+amd64/boot.o: amd64/boot.S
+	$(AS) -o $@ amd64/boot.S
+
+amd64/sectorlisp.bin: amd64/boot.o amd64/core.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/core.o
+
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
 
-check: check-x86 check-amd64
+check: check-x86 check-amd64 check-amd64-bare
 
 # run-tests MACHINE, BOOT-MARKER-OPTION, COMMAND: compare each transcript with
 # tests/expect/NAME.out, or with tests/expect/MACHINE/NAME.out where a
@@ -72,17 +81,27 @@ else
 	$(call run-tests,amd64,,amd64/sectorlisp)
 endif
 
+check-amd64-bare: tests/drive @AMD64_IMAGE@
+ifeq (@AMD64_IMAGE@,)
+	@echo "SKIP amd64 bare: no qemu-system-x86_64 or x86-64 assembler"
+else
+	$(call run-tests,amd64-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/sectorlisp.bin)
+endif
+
 # Bytes of code and constants: the image up to the boot sector padding.
-size: $(IMAGES) amd64/core.o
+size: $(IMAGES) @AMD64_CORE@
 	@printf '%-24s %s\n' image bytes
-	@for i in $(IMAGES); do \
-		n=$$(od -An -v -tx1 $$i | tr -s ' \n' '\n' | sed '/^$$/d' | \
-		    awk '/^ce$$/ { if (++run == 8) { print NR - 8; exit } next } { run = 0 }'); \
-		printf '%-24s %s\n' $$i $$n; \
-	done
-	@$(OBJCOPY) -O binary -j .text amd64/core.o amd64/core.bin && \
-	printf '%-24s %s\n' 'amd64/core (no boot)' $$(wc -c < amd64/core.bin) && \
-	rm -f amd64/core.bin
+	@n=$$(od -An -v -tx1 x86/sectorlisp.bin | tr -s ' \n' '\n' | sed '/^$$/d' | \
+	    awk '/^ce$$/ { if (++run == 8) { print NR - 8; exit } next } { run = 0 }'); \
+	printf '%-24s %s\n' x86/sectorlisp.bin $$n
+ifneq (@AMD64_CORE@,)
+	@$(OBJCOPY) -O binary -j .text amd64/core.o amd64/core.bin
+	@boot=$$($(NM) amd64/boot.o | awk '/ BootEnd$$/ { print $$1 }'); \
+	core=$$(wc -c < amd64/core.bin); \
+	printf '%-24s %s\n' amd64/sectorlisp.bin $$((0x$$boot + core)) \
+	    'amd64/ core only' $$core
+	@rm -f amd64/core.bin
+endif
 
 install: all
 	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(mandir)/man7
@@ -96,6 +115,7 @@ uninstall:
 clean:
 	rm -f x86/sectorlisp.o x86/sectorlisp.bin tests/drive
 	rm -f amd64/core.o amd64/linux.o amd64/sectorlisp
+	rm -f amd64/boot.o amd64/sectorlisp.bin
 	rm -f $(TESTS:%=tests/%.out) $(TESTS:%=tests/%.log)
 
 distclean: clean
@@ -107,4 +127,4 @@ dist:
 	tar czf pagelisp-$(VERSION).tar.gz pagelisp-$(VERSION)
 	rm -rf -- pagelisp-$(VERSION)
 
-.PHONY: all check check-x86 check-amd64 size install uninstall clean distclean dist
+.PHONY: all check check-x86 check-amd64 check-amd64-bare size install uninstall clean distclean dist

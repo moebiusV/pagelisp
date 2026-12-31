@@ -21,7 +21,7 @@
 
 	.code64
 	.text
-	.globl	Lisp
+	.globl	Lisp, kEnd
 
 Lisp:	mov	$kNil,%ebp
 	xor	%ebx,%ebx
@@ -288,3 +288,4 @@ kCons:	.asciz	"CONS"
 kEq:	.asciz	"EQ"
 kAtom:	.asciz	"ATOM"
 	.byte	0
+kEnd:

@@ -1,4 +1,5 @@
 0.1 (unreleased)
+  - amd64 boots on bare metal (BIOS to long mode, serial console): 835 bytes.
   - amd64 port of sectorlisp, Linux build: all tests pass; core 607 bytes,
     not yet optimized and without a boot loader.  PRINT returns NIL, as in
     upstream's lisp.c.

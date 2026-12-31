@@ -25,6 +25,14 @@ for t in CC AS LD OBJCOPY; do
 	eval "v=\$$t"
 	[ -n "$v" ] || { echo "configure: no $t found" >&2; exit 1; }
 done
+NM=${NM:-$(find_tool nm llvm-nm)}
+QEMU_AMD64=${QEMU_AMD64:-$(find_tool qemu-system-x86_64)}
+AMD64_IMAGE= AMD64_CORE=
+case $($AS --version 2>/dev/null) in
+*x86_64*|*x86-64*)
+	AMD64_CORE=amd64/core.o
+	[ -n "$QEMU_AMD64" ] && AMD64_IMAGE=amd64/sectorlisp.bin ;;
+esac
 NATIVE=
 case $(uname -s)-$(uname -m) in
 Linux-x86_64) NATIVE=amd64/sectorlisp ;;
@@ -33,5 +41,7 @@ esac
 sed -e "s|@prefix@|$prefix|g" -e "s|@CC@|$CC|g" -e "s|@AS@|$AS|g" \
     -e "s|@LD@|$LD|g" -e "s|@OBJCOPY@|$OBJCOPY|g" \
     -e "s|@QEMU_X86@|$QEMU_X86|g" -e "s|@NATIVE@|$NATIVE|g" \
+    -e "s|@NM@|$NM|g" -e "s|@QEMU_AMD64@|$QEMU_AMD64|g" \
+    -e "s|@AMD64_IMAGE@|$AMD64_IMAGE|g" -e "s|@AMD64_CORE@|$AMD64_CORE|g" \
     "$srcdir/Makefile.in" > Makefile.tmp && mv Makefile.tmp Makefile
 echo "configure: wrote Makefile (prefix $prefix)"

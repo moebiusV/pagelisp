@@ -1,5 +1,11 @@
 2026-12-31  David Walther
 
+	* amd64/boot.S: new.
+	* amd64/core.S (kEnd): new label.
+	* Makefile.in (check-amd64-bare, size), configure: build and test it.
+
+2026-12-31  David Walther
+
 	* amd64/core.S, amd64/linux.S: new.
 	* Makefile.in (check-amd64, size), configure: build and test it.
 	* tests/drive.c: skip leading blank lines.
