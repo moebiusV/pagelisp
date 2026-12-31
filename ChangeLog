@@ -1,5 +1,10 @@
 2026-12-31  David Walther
 
+	* docs/techniques.md: new.
+	* NEWS: mention it.
+
+2026-12-31  David Walther
+
 	* docs/console.md: new.
 	* NEWS: mention it.
 
