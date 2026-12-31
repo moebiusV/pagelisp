@@ -1,0 +1,28 @@
+.TH PAGELISP 7 2026-12-31 pagelisp
+.SH NAME
+pagelisp \- a Lisp that fits in one page of memory
+.SH SYNOPSIS
+.B qemu-system-i386 \-nographic \-drive
+.BI format=raw,if=floppy,file= PREFIX /share/pagelisp/x86/sectorlisp.bin
+.SH DESCRIPTION
+The aim is the most capable Lisp whose code and constants fit in 4096 bytes,
+with the memory management, names and behaviour of newLISP.
+The only interpreter built so far is the starting point, sectorlisp, a boot
+sector for the 8086.
+.PP
+It reads one expression at a time from the console, evaluates it and prints
+the result.
+Names are upper case.
+.TP
+.B QUOTE COND LAMBDA
+special forms
+.TP
+.B CAR CDR CONS EQ ATOM READ PRINT
+functions
+.TP
+.B NIL T
+constants
+.SH BUGS
+There are no comments, numbers or error messages; an unbound name or a
+misspelt form hangs or misbehaves.
+Press Ctrl\-A x to leave QEMU.

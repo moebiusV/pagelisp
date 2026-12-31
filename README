@@ -1,0 +1,12 @@
+pagelisp - a Lisp in one page (4096 bytes of code and constants).
+
+README.md is the brief.  Starting point: sectorlisp (x86/sectorlisp.S).
+The evaluation of its techniques is docs/sectorlisp-evaluation.md.
+
+  ./configure && make && make check
+  make size
+
+make check boots the images in QEMU and compares their console transcripts
+with tests/expect.  See INSTALL and pagelisp(7).
+
+ISC licence, see COPYING.

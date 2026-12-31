@@ -1,0 +1,6 @@
+Requires a C compiler, GNU as and ld; qemu-system-i386 for make check.
+
+  ./configure [--prefix=DIR]
+  make
+  make check
+  make install

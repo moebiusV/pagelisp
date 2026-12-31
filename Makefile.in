@@ -1,0 +1,77 @@
+# pagelisp - a Lisp in one page.  ISC licence, see COPYING.
+prefix = @prefix@
+datadir = $(prefix)/share
+mandir = $(datadir)/man
+pkgdatadir = $(datadir)/pagelisp
+CC = @CC@
+AS = @AS@
+LD = @LD@
+OBJCOPY = @OBJCOPY@
+QEMU_X86 = @QEMU_X86@
+CFLAGS = -O2 -Wall -Wextra
+
+VERSION = 0.1
+IMAGES = x86/sectorlisp.bin
+TESTS = test1 test2 eval10 eval15 meta
+DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
+	README.md configure docs man tests/UPSTREAM \
+	tests/drive.c tests/expect x86/sectorlisp.S \
+	$(TESTS:%=tests/%.lisp)
+
+X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
+	-drive format=raw,if=floppy,readonly=on,file=
+BOOTED = Booting from Floppy...
+
+all: $(IMAGES)
+
+x86/sectorlisp.bin: x86/sectorlisp.S
+	$(AS) -o x86/sectorlisp.o x86/sectorlisp.S
+	$(LD) --oformat=binary -Ttext=0 -o $@ x86/sectorlisp.o
+
+tests/drive: tests/drive.c
+	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
+
+check: check-x86
+
+check-x86: tests/drive $(IMAGES)
+	@if [ -z "$(QEMU_X86)" ]; then echo "SKIP x86: no QEMU"; exit 0; fi; \
+	fail=0; for t in $(TESTS); do \
+		if tests/drive -w '$(BOOTED)' tests/$$t.lisp \
+		    $(X86_RUN)x86/sectorlisp.bin > tests/$$t.out 2> tests/$$t.log && \
+		    cmp -s tests/$$t.out tests/expect/$$t.out; then \
+			echo "PASS x86 $$t"; rm -f tests/$$t.out tests/$$t.log; \
+		else echo "FAIL x86 $$t (tests/$$t.out, tests/$$t.log)"; fail=1; fi; \
+	done; exit $$fail
+
+# Bytes of code and constants: the image up to the boot sector padding.
+size: $(IMAGES)
+	@printf '%-24s %s\n' image bytes
+	@for i in $(IMAGES); do \
+		n=$$(od -An -v -tx1 $$i | tr -s ' \n' '\n' | sed '/^$$/d' | \
+		    awk '/^ce$$/ { if (++run == 8) { print NR - 8; exit } next } { run = 0 }'); \
+		printf '%-24s %s\n' $$i $$n; \
+	done
+
+install: all
+	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(mandir)/man7
+	cp x86/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin
+	cp man/pagelisp.7 $(DESTDIR)$(mandir)/man7/pagelisp.7
+
+uninstall:
+	rm -f $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin $(DESTDIR)$(mandir)/man7/pagelisp.7
+	-rmdir $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)
+
+clean:
+	rm -f x86/sectorlisp.o x86/sectorlisp.bin tests/drive
+	rm -f $(TESTS:%=tests/%.out) $(TESTS:%=tests/%.log)
+
+distclean: clean
+	rm -f Makefile
+
+dist:
+	mkdir -p pagelisp-$(VERSION)
+	tar cf - $(DISTFILES) | (cd pagelisp-$(VERSION) && tar xf -)
+	tar czf pagelisp-$(VERSION).tar.gz pagelisp-$(VERSION)
+	rm -rf -- pagelisp-$(VERSION)
+
+.PHONY: all check check-x86 size install uninstall clean distclean dist

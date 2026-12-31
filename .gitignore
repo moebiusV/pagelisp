@@ -1,0 +1,10 @@
+tmp/
+*.o
+*.bin
+*.elf
+/Makefile
+/config.mk
+/config.log
+/tests/drive
+/*.tar.gz
+research/

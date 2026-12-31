@@ -1,0 +1,33 @@
+#!/bin/sh
+# configure - write Makefile from Makefile.in.
+# Copyright (c) 2026 David Walther.  ISC licence, see COPYING.
+prefix=/usr/local
+srcdir=$(cd "$(dirname "$0")" && pwd)
+for arg in "$@"; do
+	case $arg in
+	--prefix=*) prefix=${arg#*=} ;;
+	CC=*) CC=${arg#*=} ;;
+	--help) echo "usage: ./configure [--prefix=DIR] [CC=compiler]"; exit 0 ;;
+	*) echo "configure: unknown argument: $arg" >&2; exit 1 ;;
+	esac
+done
+find_tool() {
+	for t in "$@"; do
+		command -v "$t" >/dev/null 2>&1 && { echo "$t"; return; }
+	done
+}
+CC=${CC:-$(find_tool cc gcc clang)}
+AS=${AS:-$(find_tool as)}
+LD=${LD:-$(find_tool ld)}
+OBJCOPY=${OBJCOPY:-$(find_tool objcopy llvm-objcopy)}
+QEMU_X86=${QEMU_X86:-$(find_tool qemu-system-i386 qemu-system-x86_64)}
+for t in CC AS LD OBJCOPY; do
+	eval "v=\$$t"
+	[ -n "$v" ] || { echo "configure: no $t found" >&2; exit 1; }
+done
+[ -n "$QEMU_X86" ] || echo "configure: no QEMU: the x86 tests will be skipped"
+sed -e "s|@prefix@|$prefix|g" -e "s|@CC@|$CC|g" -e "s|@AS@|$AS|g" \
+    -e "s|@LD@|$LD|g" -e "s|@OBJCOPY@|$OBJCOPY|g" \
+    -e "s|@QEMU_X86@|$QEMU_X86|g" \
+    "$srcdir/Makefile.in" > Makefile.tmp && mv Makefile.tmp Makefile
+echo "configure: wrote Makefile (prefix $prefix)"

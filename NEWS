@@ -1,0 +1,2 @@
+0.1 (unreleased)
+  - Upstream sectorlisp builds and passes its tests in QEMU: 463 bytes.
