@@ -23,6 +23,18 @@
 	.text
 	.globl	Lisp, kEnd
 
+// Offsets of the builtin names from NIL.  They are numbers here, checked at
+// the end of the file, because the assembler gives a forward difference of
+// labels four bytes where one will do.
+	.set	oDot, -6
+	.set	oCr, -2
+	.set	oT, 4
+	.set	oRead, 17
+	.set	oPrint, 22
+	.set	oCar, 28
+	.set	oCons, 36
+	.set	oAtom, 44
+
 Lisp:	mov	$kNil,%ebp
 	xor	%ebx,%ebx
 Main:	mov	$'\r',%al
@@ -41,7 +53,9 @@ GetToken:					# -> al, token at (cx)..(di)
 	jbe	2f
 	stosb
 	mov	%eax,%esi
-2:	call	GetChar				# al = the byte just used
+2:	call	RawGet
+	call	PutChar				# echo; CR becomes LF
+	xchg	%eax,%ebx			# al = the byte just used
 	cmp	$' ',%al
 	jbe	1b
 	cmp	$')',%al
@@ -52,17 +66,82 @@ GetToken:					# -> al, token at (cx)..(di)
 	xchg	%esi,%eax
 	ret
 
-GetChar:call	RawGet
-	call	PutChar				# echo; CR becomes LF
-	xchg	%eax,%ebx
-	ret
-
 PutChar:call	RawPut
 	cmp	$'\r',%al
 	jne	1f
 	mov	$'\n',%al
 	call	RawPut
 1:	ret
+
+PrintList:
+	mov	$'(',%al
+1:	mov	4(%rsi),%edi
+	push	%rdi
+	mov	(%rsi),%esi
+	call	PutObject
+	mov	$' ',%al
+	pop	%rsi
+	test	%esi,%esi
+	js	1b
+	cmp	%ebp,%esi
+	je	2f
+	push	%rsi
+	lea	oDot(%rbp),%esi		# U+2219, the dot of a pair
+	call	PrintObject
+	pop	%rsi
+	call	PrintObject
+2:	mov	$')',%al
+	jmp	PutChar
+
+PutObject:					# PutObject(al, si)
+	call	PutChar
+PrintObject:					# PrintObject(si)
+	test	%esi,%esi
+	js	PrintList
+	lodsb
+	test	%al,%al
+	jnz	PutObject
+	ret
+
+Gc:	cmp	%edx,%edi			# Gc(di, A=dx, B=si): eax
+	jb	RetDi				# older than the evaluation
+	mov	4(%rdi),%eax
+	push	%rax
+	mov	(%rdi),%edi
+	call	Gc
+	pop	%rdi
+	push	%rax
+	call	Gc
+	pop	%rdi
+	call	Cons
+	sub	%esi,%eax
+	add	%edx,%eax
+	ret
+
+Evlis:	cmp	%ebp,%edi			# Evlis(di, env dx): eax
+	je	RetDi
+	mov	4(%rdi),%eax
+	push	%rax
+	mov	(%rdi),%eax
+	call	Eval
+	pop	%rdi
+	push	%rax
+	call	Evlis
+xCons:	pop	%rdi
+Cons:	xchg	%edi,%ecx			# Cons(di, ax): eax
+	mov	%ecx,(%rdi)
+	mov	%eax,4(%rdi)
+	lea	8(%rdi),%ecx
+RetDi:	xchg	%edi,%eax
+	ret
+
+GetList:call	GetToken
+	cmp	$')',%al
+	je	RetNil
+	call	GetObject
+	push	%rax
+	call	GetList
+	jmp	xCons
 
 Read:	call	GetToken
 GetObject:					# GetObject(al): eax
@@ -91,65 +170,31 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 3:	pop	%rcx
 	ret
 
-GetList:call	GetToken
-	cmp	$')',%al
-	je	RetNil
-	call	GetObject
-	push	%rax
-	call	GetList
-	jmp	xCons
-
-Evlis:	cmp	%ebp,%edi			# Evlis(di, env dx): eax
-	je	RetDi
-	mov	4(%rdi),%eax
-	push	%rax
-	mov	(%rdi),%eax
-	call	Eval
-	pop	%rdi
-	push	%rax
-	call	Evlis
-xCons:	pop	%rdi
-Cons:	xchg	%edi,%ecx			# Cons(di, ax): eax
-	mov	%ecx,(%rdi)
-	mov	%eax,4(%rdi)
-	lea	8(%rdi),%ecx
-RetDi:	xchg	%edi,%eax
-	ret
-
-Gc:	cmp	%edx,%edi			# Gc(di, A=dx, B=si): eax
-	jb	RetDi				# older than the evaluation
-	mov	4(%rdi),%eax
-	push	%rax
-	mov	(%rdi),%edi
-	call	Gc
-	pop	%rdi
-	push	%rax
-	call	Gc
-	pop	%rdi
-	call	Cons
-	sub	%esi,%eax
-	add	%edx,%eax
-	ret
-
+Resolve:add	%ebp,%eax			# the atom again
+	push	%rsi
+	call	Assoc
+	pop	%rsi
+Apply:	test	%eax,%eax			# Apply(fn=ax, x=si, a=dx)
+	js	Lambda
 Builtin:sub	%ebp,%eax			# offset in the symbol table
-	cmp	$kAtom-kNil,%eax		# ATOM is the last builtin
+	cmp	$oAtom,%eax		# ATOM is the last builtin
 	ja	Resolve
 	mov	(%rsi),%edi			# di = car(x)
 	je	IfAtom
-	cmp	$kPrint-kNil,%al
+	cmp	$oPrint,%al
 	je	IfPrint
-	cmp	$kRead-kNil,%al
+	cmp	$oRead,%al
 	je	Read
-	cmp	$kCar-kNil,%al
+	cmp	$oCar,%al
 	je	Car
-	cmp	$kCons-kNil,%al
+	cmp	$oCons,%al
 	jb	Cdr
 	mov	4(%rsi),%esi			# flags still those of CONS
 	lodsl					# ax = cadr(x)
 	je	Cons
 	cmp	%edi,%eax			# EQ
 	jne	RetNil
-RetT:	lea	kT-kNil(%rbp),%eax
+RetT:	lea	oT(%rbp),%eax
 	ret
 IfAtom:	test	%edi,%edi
 	jns	RetT
@@ -157,59 +202,21 @@ RetNil:	mov	%ebp,%eax
 	ret
 
 IfPrint:cmp	%ebp,%esi			# no argument: a new line
-	je	1f
-	mov	%edi,%esi
+	jne	1f
+	lea	oCr(%rbp),%edi
+1:	mov	%edi,%esi
 	call	PrintObject
 	jmp	RetNil
-1:	mov	$'\r',%al
-	call	PutChar
-	jmp	RetNil
 
-PrintList:
-	mov	$'(',%al
-1:	mov	4(%rsi),%edi
-	push	%rdi
-	mov	(%rsi),%esi
-	call	PutObject
-	mov	$' ',%al
-	pop	%rsi
-	test	%esi,%esi
-	js	1b
-	cmp	%ebp,%esi
-	je	2f
-	mov	$0xe2,%al			# U+2219, the dot of a pair
-	call	PutChar
-	mov	$0x88,%al
-	call	PutChar
-	mov	$0x99,%al
-	call	PutObject
-2:	mov	$')',%al
-	jmp	PutChar
-
-PutObject:					# PutObject(al, si)
-	call	PutChar
-PrintObject:					# PrintObject(si)
-	test	%esi,%esi
-	js	PrintList
-	lodsb
-	test	%al,%al
-	jnz	PutObject
-	ret
-
-Resolve:add	%ebp,%eax			# the atom again
-	push	%rsi
-	call	Assoc
-	pop	%rsi
-Apply:	test	%eax,%eax			# Apply(fn=ax, x=si, a=dx)
-	jns	Builtin
-	xchg	%eax,%edi
+Lambda:	xchg	%eax,%edi
 	mov	4(%rdi),%edi			# cdr(fn)
 	push	%rdi
 	mov	(%rdi),%edi			# the parameters
 Pairlis:cmp	%ebp,%edi
 	je	EvCadr
+	mov	4(%rdi),%eax
+	push	%rax
 	lodsl					# ax = car(y)
-	push	4(%rdi)
 	mov	(%rdi),%edi
 	mov	(%rsi),%esi			# cdr(y)
 	call	Cons
@@ -218,7 +225,6 @@ Pairlis:cmp	%ebp,%edi
 	call	Cons
 	xchg	%eax,%edx
 	pop	%rdi
-	mov	%edi,%edi			# push of memory took 8 bytes
 	jmp	Pairlis
 
 Assoc:	mov	%edx,%esi			# Assoc(ax, env dx): eax
@@ -276,6 +282,8 @@ Eval:	cmp	%ebp,%eax			# Eval(ax, env dx): eax
 1:	ret
 
 // The symbol table.  It must end the image: symbols are appended to it.
+kDot:	.byte	0xe2,0x88,0x99,0
+kCr:	.asciz	"\r"
 kNil:	.asciz	"NIL"
 kT:	.asciz	"T"
 kQuote:	.asciz	"QUOTE"
@@ -289,3 +297,10 @@ kEq:	.asciz	"EQ"
 kAtom:	.asciz	"ATOM"
 	.byte	0
 kEnd:
+
+	.if	(kDot-kNil-oDot) | (kCr-kNil-oCr) | (kT-kNil-oT) | (kRead-kNil-oRead) | (kPrint-kNil-oPrint)
+	.error	"builtin offsets are wrong"
+	.endif
+	.if	(kCar-kNil-oCar) | (kCons-kNil-oCons) | (kAtom-kNil-oAtom)
+	.error	"builtin offsets are wrong"
+	.endif

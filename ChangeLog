@@ -1,5 +1,11 @@
 2026-12-31  David Walther
 
+	* amd64/core.S: number the builtin offsets so they take one byte;
+	inline GetChar; print the dot of a pair and the empty line as
+	strings; order the routines for short jumps.  607 to 562 bytes.
+
+2026-12-31  David Walther
+
 	* docs/techniques.md: new.
 	* NEWS: mention it.
 
