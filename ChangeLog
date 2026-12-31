@@ -1,5 +1,9 @@
 2026-12-31  David Walther
 
+	* docs/design.md: bare metal does USB keyboards.
+
+2026-12-31  David Walther
+
 	* amd64/linux.S (ehdr, phdr): new; a 104-byte overlapped ELF header.
 	* Makefile.in (amd64/sectorlisp): link a flat binary.
 	(size): print the Linux file size.

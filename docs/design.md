@@ -25,3 +25,10 @@ x86_64, through a thin shim.
 | riscv64 | yes | no |
 | armv7 (Thumb-2) | yes | no |
 | aarch64 | yes | no |
+
+## Keyboards
+
+The bare-metal builds work with USB keyboards, on the machines that have USB.
+Details tbd: whether the firmware's keyboard emulation is enough or pagelisp
+carries its own USB driver, and whether that code counts toward the 4096
+bytes.  The serial port stays for the automated tests.
