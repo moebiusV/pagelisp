@@ -1,2 +1,5 @@
 0.1 (unreleased)
   - Upstream sectorlisp builds and passes its tests in QEMU: 463 bytes.
+  - docs/sectorlisp-evaluation.md: sectorlisp's techniques with measured
+    savings, other code-size techniques, and how they fit each target.
+  - Targets: x86, amd64, PDP-11, C128, riscv64, armv7 (Thumb-2), aarch64.

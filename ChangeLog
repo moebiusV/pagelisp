@@ -1,3 +1,9 @@
 2026-12-31  David Walther
 
+	* docs/sectorlisp-evaluation.md: new.
+	* research/2026-12-31-sectorlisp/measure.py, sizes.tsv: new.
+	* research/2026-12-31-size-tricks/: new.
+
+2026-12-31  David Walther
+
 	* Project skeleton; import sectorlisp c425dee; tests/drive.c.
