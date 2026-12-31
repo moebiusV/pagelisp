@@ -566,3 +566,24 @@ poorly; blank: not listed for that machine.  Read the entry for the conditions.
 - 6502-sizecoding-6502: http://www.sizecoding.org/wiki/6502
 - riscv-sizecoding-wiki: http://www.sizecoding.org/wiki/RISC-V
 - 6502-codebase64-base: https://codebase64.net/doku.php?id=base:6502_6510_maths
+
+## UTF-8 validation on amd64
+
+Measured as code plus tables, hand-written, all passing the same correctness
+tests (every string of up to 3 bytes, the boundary cases, random strings).
+
+| Validator | Code | Table | Needs |
+|---|---|---|---|
+| scalar, NUL-terminated string | 39 | 18 | nothing |
+| scalar, pointer and length | 54 | 18 | nothing |
+| Hoehrmann's DFA | 35 | 400 | nothing |
+| Keiser and Lemire's lookup | 244 to 260 | 48 | SSSE3 |
+
+The vector method is several times faster on long input but at least four
+times larger.  For a Lisp that reads lines from a console the 57-byte scalar
+loop is the choice.  Switching SSE on in the boot sector costs no bytes: it is
+a different constant written to CR4.
+
+Sources: J. Keiser and D. Lemire, "Validating UTF-8 in less than one
+instruction per byte", https://arxiv.org/abs/2010.03090 ; B. Hoehrmann,
+https://bjoern.hoehrmann.de/utf-8/decoder/dfa/ .
