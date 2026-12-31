@@ -17,7 +17,7 @@
 //
 // The platform supplies RawGet (byte in %al) and RawPut (byte from %al), both
 // preserving every other register, and enters at Lisp with %ecx at the
-// bottom of the cell memory and a stack.
+// bottom of the cell memory, %bl zero (no lookahead yet) and a stack.
 
 	.code64
 	.text
@@ -36,7 +36,6 @@
 	.set	oAtom, 44
 
 Lisp:	mov	$kNil,%ebp
-	xor	%ebx,%ebx
 Main:	mov	$'\r',%al
 	call	PutChar
 	call	Read
@@ -66,12 +65,11 @@ GetToken:					# -> al, token at (cx)..(di)
 	xchg	%esi,%eax
 	ret
 
-PutChar:call	RawPut
-	cmp	$'\r',%al
+PutChar:cmp	$'\r',%al
 	jne	1f
-	mov	$'\n',%al
 	call	RawPut
-1:	ret
+	mov	$'\n',%al
+1:	jmp	RawPut
 
 PrintList:
 	mov	$'(',%al
@@ -208,8 +206,7 @@ IfPrint:cmp	%ebp,%esi			# no argument: a new line
 	call	PrintObject
 	jmp	RetNil
 
-Lambda:	xchg	%eax,%edi
-	mov	4(%rdi),%edi			# cdr(fn)
+Lambda:	mov	4(%rax),%edi			# cdr(fn)
 	push	%rdi
 	mov	(%rdi),%edi			# the parameters
 Pairlis:cmp	%ebp,%edi
