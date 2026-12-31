@@ -1,5 +1,10 @@
 2026-12-31  David Walther
 
+	* docs/design.md: new; pagelisp will have tail calls.
+	* NEWS: mention it.
+
+2026-12-31  David Walther
+
 	* amd64/boot.S: new.
 	* amd64/core.S (kEnd): new label.
 	* Makefile.in (check-amd64-bare, size), configure: build and test it.
