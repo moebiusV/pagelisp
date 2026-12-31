@@ -43,3 +43,47 @@ own does not count toward the 4096 bytes.
 After the four steps in README.md comes real keyboard support: keycodes or
 scancodes rather than a terminal's characters, so that the interpreter
 responds to keys as they are pressed.  Details tbd.
+
+## newLISP semantics (x86_64 first)
+
+**Values.**  A value is a 32-bit address.  With the sign bit set it is a cell
+of two 32-bit words, otherwise a symbol.
+
+**Symbols** have a value cell beside their name.  A symbol never given a value
+is `nil`.  `nil`, `true` and the builtins are their own values and cannot be
+reassigned.  Scope is dynamic: a call saves the parameters' old values and
+restores them on return.  Names are case sensitive and newLISP's.
+
+**Builtins.**  `quote` (and `'`), `lambda`, `fn`, `define`, `set`, `setq`,
+`if`, `cond`, `let`, `begin`, `while`, `and`, `or`, `not`, `first`, `rest`,
+`cons`, `list`, `=`, `atom?`, `eval`, `apply`, `read`, `print`.
+
+**Lambda is a list.**  `(lambda (x) body...)` evaluates to itself, can be
+built and taken apart as a list, and applied.
+
+**Memory is ORO** (one reference only): every cell has one owner.  Evaluating
+yields a value owned by the caller, who frees it or hands it on; evaluating a
+symbol copies its value, including the function being called.  Freed cells go
+on a free list.  A check build verifies after every top-level expression that
+no cell is lost.
+
+**Differences from newLISP**, chosen for size:
+
+- `nil` and `()` are one object, so `(atom? '())` is `true`, `()` prints as
+  `nil` and `(cons 'a nil)` is `(a)`;
+- a lambda list begins with the symbol `lambda` or `fn`, so `(first f)` is
+  that symbol and not the parameter list;
+- there are no error messages: `(first '())` is `nil`, and applying something
+  that is not a function gives `nil`;
+- `=` takes two arguments;
+- `'x` is the list `(quote x)`, and prints that way; newLISP has a separate
+  quoted value;
+- a builtin prints as its name.
+
+## Later: a text screen
+
+A phase after USB support: an 80 by 25 grid of characters that can be peeked
+and poked, and that acts on tab, newline and line feed.  On machines with only
+a pixel framebuffer it is emulated.  Its fonts do not count toward the 4096
+bytes, any more than the built-in character generator of a machine with a text
+console does.

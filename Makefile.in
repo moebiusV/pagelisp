@@ -13,11 +13,14 @@ CFLAGS = -O2 -Wall -Wextra
 
 VERSION = 0.1
 IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@
-PROGRAMS = amd64/sectorlisp
+PROGRAMS = amd64/sectorlisp amd64/pagelisp
+NEWLISP = newlisp
+NL_TESTS = basic lambda memory sector
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
 	tests/drive.c tests/expect x86/sectorlisp.S amd64/core.S amd64/linux.S amd64/boot.S \
+	amd64/pagelisp.S tests/nl \
 	$(TESTS:%=tests/%.lisp)
 
 X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
@@ -49,10 +52,58 @@ amd64/boot.o: amd64/boot.S
 amd64/sectorlisp.bin: amd64/boot.o amd64/core.o
 	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/core.o
 
+amd64/pagelisp.o: amd64/pagelisp.S
+	$(AS) -o $@ amd64/pagelisp.S
+
+# The same with every cell accounted for after each expression.
+amd64/pagelisp-check.o: amd64/pagelisp.S
+	$(AS) --defsym CHECK=1 -o $@ amd64/pagelisp.S
+
+amd64/pagelisp: amd64/linux.o amd64/pagelisp.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp.o
+	chmod +x $@
+
+amd64/pagelisp-check: amd64/linux.o amd64/pagelisp-check.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp-check.o
+	chmod +x $@
+
+amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp.o
+
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
 
-check: check-x86 check-amd64 check-amd64-bare
+check: check-x86 check-amd64 check-amd64-bare check-pagelisp
+
+# pagelisp's transcript of tests/nl/NAME.lsp must be what newlisp prints for
+# the same lines, or tests/nl/NAME.expect where the two are meant to differ.
+# Blank lines do not count.
+define run-nl
+	@fail=0; for t in $(NL_TESTS) differ; do \
+		if [ -f tests/nl/$$t.expect ]; then cp tests/nl/$$t.expect tests/$$t.want; \
+		elif command -v $(NEWLISP) >/dev/null; then \
+			$(NEWLISP) -n tests/nl/oracle.lsp tests/nl/$$t.lsp > tests/$$t.want; \
+		else echo "SKIP $(1) $$t: no newlisp"; continue; fi; \
+		if tests/drive $(2) tests/nl/$$t.lsp $(3) 2> tests/$$t.log | sed '/^$$/d' > tests/$$t.out \
+		    && sed '/^$$/d' tests/$$t.want | cmp -s - tests/$$t.out; \
+		then echo "PASS $(1) $$t"; rm -f tests/$$t.out tests/$$t.want tests/$$t.log; \
+		else echo "FAIL $(1) $$t (tests/$$t.out, tests/$$t.want)"; fail=1; fi; \
+	done; exit $$fail
+endef
+
+check-pagelisp: tests/drive @NATIVE_PAGELISP@
+ifeq (@NATIVE_PAGELISP@,)
+	@echo "SKIP pagelisp: not an x86-64 Linux host"
+else
+	$(call run-nl,pagelisp,,amd64/pagelisp-check)
+endif
+
+check-pagelisp-bare: tests/drive @PAGELISP_IMAGE@
+ifeq (@PAGELISP_IMAGE@,)
+	@echo "SKIP pagelisp bare: no qemu-system-x86_64 or x86-64 assembler"
+else
+	$(call run-nl,pagelisp-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/pagelisp.bin)
+endif
 
 # run-tests MACHINE, BOOT-MARKER-OPTION, COMMAND: compare each transcript with
 # tests/expect/NAME.out, or with tests/expect/MACHINE/NAME.out where a
@@ -103,6 +154,12 @@ ifneq (@AMD64_CORE@,)
 	    'amd64/ core only' $$core
 	@rm -f amd64/core.bin
 endif
+ifneq (@AMD64_CORE@,)
+	@$(MAKE) -s amd64/pagelisp.o
+	@$(OBJCOPY) -O binary -j .text amd64/pagelisp.o amd64/pagelisp.text
+	@printf '%-24s %s\n' 'pagelisp core' $$(wc -c < amd64/pagelisp.text)
+	@rm -f amd64/pagelisp.text
+endif
 ifneq (@NATIVE@,)
 	@$(MAKE) -s amd64/sectorlisp
 	@printf '%-24s %s\n' 'amd64 Linux ELF file' $$(wc -c < amd64/sectorlisp)
@@ -121,6 +178,10 @@ clean:
 	rm -f x86/sectorlisp.o x86/sectorlisp.bin tests/drive
 	rm -f amd64/core.o amd64/linux.o amd64/sectorlisp
 	rm -f amd64/boot.o amd64/sectorlisp.bin
+	rm -f amd64/pagelisp.o amd64/pagelisp-check.o amd64/pagelisp
+	rm -f amd64/pagelisp-check amd64/pagelisp.bin
+	rm -f $(NL_TESTS:%=tests/%.out) $(NL_TESTS:%=tests/%.want)
+	rm -f $(NL_TESTS:%=tests/%.log) tests/differ.out tests/differ.want tests/differ.log
 	rm -f $(TESTS:%=tests/%.out) $(TESTS:%=tests/%.log)
 
 distclean: clean
@@ -132,4 +193,4 @@ dist:
 	tar czf pagelisp-$(VERSION).tar.gz pagelisp-$(VERSION)
 	rm -rf -- pagelisp-$(VERSION)
 
-.PHONY: all check check-x86 check-amd64 check-amd64-bare size install uninstall clean distclean dist
+.PHONY: all check check-pagelisp check-pagelisp-bare check-x86 check-amd64 check-amd64-bare size install uninstall clean distclean dist

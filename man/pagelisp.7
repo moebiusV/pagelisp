@@ -7,11 +7,11 @@ pagelisp \- a Lisp that fits in one page of memory
 .SH DESCRIPTION
 The aim is the most capable Lisp whose code and constants fit in 4096 bytes,
 with the memory management, names and behaviour of newLISP.
-The only interpreter built so far is the starting point, sectorlisp, a boot
-sector for the 8086.
-.PP
-It reads one expression at a time from the console, evaluates it and prints
+Two interpreters are built: the starting point, sectorlisp, and pagelisp
+itself, so far only for x86_64.
+Both read one expression at a time from the console, evaluate it and print
 the result.
+.SS sectorlisp
 Names are upper case.
 .TP
 .B QUOTE COND LAMBDA
@@ -22,7 +22,32 @@ functions
 .TP
 .B NIL T
 constants
+.SS pagelisp
+Names are newLISP's, and so is the behaviour: scope is dynamic, a lambda is a
+list, and every value has one owner.
+.TP
+.B quote \(aq lambda fn define setq if cond let begin while and or
+special forms
+.TP
+.B set first rest cons list = atom? not eval apply read print
+functions
+.TP
+.B nil true
+constants
+.PP
+It differs from newLISP:
+.B nil
+and
+.B ()
+are one object; a lambda list begins with the symbol
+.BR lambda ;
+.BI \(aq x
+is the list
+.BI (quote\  x) \fR;
+.B =
+takes two arguments; a builtin prints as its name; there are no error messages.
 .SH BUGS
-There are no comments, numbers or error messages; an unbound name or a
-misspelt form hangs or misbehaves.
+pagelisp has no integers, strings, comments or tail calls yet, and does not
+notice when memory runs out.
+In sectorlisp an unbound name or a misspelt form hangs or misbehaves.
 Press Ctrl\-A x to leave QEMU.

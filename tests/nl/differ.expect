@@ -1,0 +1,38 @@
+(quote ())
+nil
+(atom? '())
+true
+(cons 'a nil)
+(a)
+(first '())
+nil
+(rest nil)
+nil
+''a
+(quote a)
+(nothing 'at 'all)
+nil
+('not-a-function)
+nil
+(set 'first 'x)
+nil
+(first '(still first))
+still
+(set 'h (cons 'lambda '((x) (list x x))))
+(lambda (x) (list x x))
+(h 'q)
+(q q)
+(lambda () 'x)
+(lambda nil (quote x))
+(set 'f first)
+first
+(f '(m n))
+m
+(define (me y) (begin (set 'me 'gone) y))
+(lambda (y) (begin (set (quote me) (quote gone)) y))
+(me 'still)
+still
+me
+gone
+(read)(hello (world))
+(hello (world))

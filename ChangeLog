@@ -1,5 +1,16 @@
 2026-12-31  David Walther
 
+	* amd64/pagelisp.S: new.  A newLISP-like interpreter begun from
+	amd64/core.S: ORO memory with a free list, value cells and dynamic
+	binding, lambda lists, newLISP's names.
+	* tests/nl: new tests, compared with newlisp's output; differ.lsp
+	holds the documented differences.
+	* Makefile.in, configure: build pagelisp, a check build that accounts
+	for every cell, and check-pagelisp and check-pagelisp-bare.
+	* docs/design.md: newLISP semantics, and a later text screen.
+
+2026-12-31  David Walther
+
 	* amd64/core.S: number the builtin offsets so they take one byte;
 	inline GetChar; print the dot of a pair and the empty line as
 	strings; order the routines for short jumps.  607 to 562 bytes.

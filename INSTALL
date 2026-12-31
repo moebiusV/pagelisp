@@ -1,4 +1,5 @@
-Requires a C compiler, GNU as and ld; qemu-system-i386 for make check.
+Requires a C compiler, GNU as and ld; qemu-system-i386 for make check; qemu-system-x86_64 for the amd64 boot
+images; newlisp to check pagelisp against it (skipped without).
 
   ./configure [--prefix=DIR]
   make

@@ -7,5 +7,7 @@ tmp/
 /config.log
 /tests/drive
 /amd64/sectorlisp
+/amd64/pagelisp
+/amd64/pagelisp-check
 /*.tar.gz
 research/

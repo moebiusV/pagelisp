@@ -27,15 +27,17 @@ for t in CC AS LD OBJCOPY; do
 done
 NM=${NM:-$(find_tool nm llvm-nm)}
 QEMU_AMD64=${QEMU_AMD64:-$(find_tool qemu-system-x86_64)}
-AMD64_IMAGE= AMD64_CORE=
+AMD64_IMAGE= AMD64_CORE= PAGELISP_IMAGE=
 case $($AS --version 2>/dev/null) in
 *x86_64*|*x86-64*)
 	AMD64_CORE=amd64/core.o
-	[ -n "$QEMU_AMD64" ] && AMD64_IMAGE=amd64/sectorlisp.bin ;;
+	if [ -n "$QEMU_AMD64" ]; then
+		AMD64_IMAGE=amd64/sectorlisp.bin PAGELISP_IMAGE=amd64/pagelisp.bin
+	fi ;;
 esac
-NATIVE=
+NATIVE= NATIVE_PAGELISP=
 case $(uname -s)-$(uname -m) in
-Linux-x86_64) NATIVE=amd64/sectorlisp ;;
+Linux-x86_64) NATIVE=amd64/sectorlisp NATIVE_PAGELISP=amd64/pagelisp-check ;;
 esac
 [ -n "$QEMU_X86" ] || echo "configure: no QEMU: the x86 tests will be skipped"
 sed -e "s|@prefix@|$prefix|g" -e "s|@CC@|$CC|g" -e "s|@AS@|$AS|g" \
@@ -43,5 +45,7 @@ sed -e "s|@prefix@|$prefix|g" -e "s|@CC@|$CC|g" -e "s|@AS@|$AS|g" \
     -e "s|@QEMU_X86@|$QEMU_X86|g" -e "s|@NATIVE@|$NATIVE|g" \
     -e "s|@NM@|$NM|g" -e "s|@QEMU_AMD64@|$QEMU_AMD64|g" \
     -e "s|@AMD64_IMAGE@|$AMD64_IMAGE|g" -e "s|@AMD64_CORE@|$AMD64_CORE|g" \
+    -e "s|@NATIVE_PAGELISP@|$NATIVE_PAGELISP|g" \
+    -e "s|@PAGELISP_IMAGE@|$PAGELISP_IMAGE|g" \
     "$srcdir/Makefile.in" > Makefile.tmp && mv Makefile.tmp Makefile
 echo "configure: wrote Makefile (prefix $prefix)"
