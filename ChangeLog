@@ -1,5 +1,9 @@
 2026-12-31  David Walther
 
+	* docs/design.md, NEWS: call them proper tail calls.
+
+2026-12-31  David Walther
+
 	* docs/design.md (Tail calls): all calls in tail position.
 
 2026-12-31  David Walther

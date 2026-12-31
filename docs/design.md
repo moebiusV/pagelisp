@@ -2,11 +2,11 @@
 
 Decisions about pagelisp itself, beyond the brief in README.md.
 
-## Tail calls
+## Proper tail calls
 
-pagelisp has tail calls: any call in tail position does not grow the stack,
+pagelisp has proper tail calls: any call in tail position does not grow the stack,
 whether it is to the same function, to another one or to one passed in as a
-value.  This is full tail-call elimination, not only tail recursion (a
+value.  This is more than tail recursion (a
 function calling itself).  Details tbd.
 
 This goes beyond newLISP, whose semantics pagelisp otherwise follows and
