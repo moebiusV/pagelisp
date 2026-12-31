@@ -40,7 +40,8 @@ amd64/linux.o: amd64/linux.S
 	$(AS) -o $@ amd64/linux.S
 
 amd64/sectorlisp: amd64/linux.o amd64/core.o
-	$(LD) -N -Ttext=0x7fe00078 -o $@ amd64/linux.o amd64/core.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/core.o
+	chmod +x $@
 
 amd64/boot.o: amd64/boot.S
 	$(AS) -o $@ amd64/boot.S
@@ -101,6 +102,10 @@ ifneq (@AMD64_CORE@,)
 	printf '%-24s %s\n' amd64/sectorlisp.bin $$((0x$$boot + core)) \
 	    'amd64/ core only' $$core
 	@rm -f amd64/core.bin
+endif
+ifneq (@NATIVE@,)
+	@$(MAKE) -s amd64/sectorlisp
+	@printf '%-24s %s\n' 'amd64 Linux ELF file' $$(wc -c < amd64/sectorlisp)
 endif
 
 install: all
