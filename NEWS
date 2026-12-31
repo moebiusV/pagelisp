@@ -10,3 +10,4 @@
     savings, other code-size techniques, and how they fit each target.
   - Targets: x86, amd64, PDP-11, C128, riscv64, armv7 (Thumb-2), aarch64.
   - docs/design.md: pagelisp will have proper tail calls; the supported machines.
+  - docs/console.md: consoles and keyboards on each target.
