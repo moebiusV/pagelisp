@@ -119,7 +119,16 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 5:	scasb
 	jne	5b
 	jmp	1b
-3:	mov	%ebp,-4(%rdi)			# a new symbol is nil
+3:	mov	%ebp,-4(%rdi)			# a new symbol is nil,
+	mov	(%rsi),%ax			# a number is itself
+	cmp	$'-',%al
+	jne	6f
+	mov	%ah,%al
+6:	sub	$'0',%al
+	cmp	$9,%al
+	ja	7f
+	mov	%edi,-4(%rdi)
+7:	mov	%edi,%eax
 	rep	movsb
 4:	pop	%rcx
 	ret
@@ -225,27 +234,59 @@ Eval:	mov	%esi,%eax			# Eval(si): eax, owned
 	jmp	Copy
 1:	lodsl					# ax = the head
 	mov	(%rsi),%esi			# si = the arguments
-	push	%rsi
+	cmp	$kEnd,%eax			# signed: a user's symbol,
+	jl	2f
+	cmpl	$0,-4(%rax)			# holding a list, is a function
+	jns	2f				# that runs where it is
+	mov	-4(%rax),%eax
+	mov	%ebp,%edx			# nothing to free after
+	jmp	Call
+2:	push	%rsi
 	xchg	%eax,%esi
 	call	Eval
 	pop	%rsi
 	cmp	$kFunctions,%eax		# unsigned: cells are above
 	jb	Dispatch			# a special form
-	push	%rax				# the function
+	mov	%eax,%edx			# ours to free after
+// Call(function ax, arguments si, to free dx).  While it runs, a frame on the
+// stack names it: previous 0, function 8, to free 16.  A function replaced
+// meanwhile is put in "to free" by Retire.
+Call:	push	%rdx
+	push	%rax
+	pushq	Frames(%rip)
+	mov	%rsp,Frames(%rip)
 	call	Evlis
 	push	%rax				# the argument values
 	xchg	%eax,%esi
-	mov	8(%rsp),%eax
+	mov	16(%rsp),%eax
 	call	Apply
-	pop	%rdx
-	pop	%rdi
+	pop	%rdx				# the values
+	popq	Frames(%rip)
+	pop	%rdi				# the function
+	pop	%rsi				# what is to be freed
 	push	%rax
-	push	%rdi
+	push	%rsi
 	xchg	%eax,%edx
-	call	Free				# the arguments
+	call	Free				# the values
 	pop	%rax
-	call	Free				# the function
+	call	Free
 	pop	%rax
+	ret
+
+// Retire(ax): free a value a symbol no longer holds, unless a call is running
+// it: then the outermost such call frees it.
+Retire:	xor	%r8d,%r8d
+	mov	Frames(%rip),%rdi
+1:	test	%rdi,%rdi
+	jz	3f
+	cmp	%eax,8(%rdi)
+	jne	2f
+	mov	%rdi,%r8
+2:	mov	(%rdi),%rdi
+	jmp	1b
+3:	test	%r8,%r8
+	jz	Free
+	mov	%eax,16(%r8)
 	ret
 
 Evlis:	mov	%ebp,%eax			# Evlis(si): eax, owned
@@ -324,7 +365,7 @@ Assign:	cmp	$kEnd,%edi
 	mov	%eax,-4(%rdi)
 	push	%rax
 	xchg	%eax,%edx
-	call	Free				# the old value
+	call	Retire				# the old value
 	pop	%rax
 	jmp	Copy
 1:	call	Free
@@ -434,11 +475,11 @@ Begin:	mov	%ebp,%eax			# Begin(si): the last value
 1:	test	%esi,%esi
 	jns	2f
 	call	Free
-	call	Next
-	push	%rsi
-	xchg	%eax,%esi
+	push	%rsi				# the cell
+	mov	(%rsi),%esi
 	call	Eval
 	pop	%rsi
+	mov	4(%rsi),%esi			# the next one is read after
 	jmp	1b
 2:	ret
 
@@ -548,6 +589,119 @@ LetSplit:
 	call	Cons				# (name . names)
 	pop	%rdx
 	ret
+
+// (push x name [index]) and (pop name [index]) change the list a symbol
+// holds.  In a lambda list the leading symbol is not counted, so index 0 is
+// the parameters, as in newLISP.
+
+FPush:	call	Next				# x
+	push	%rsi
+	xchg	%eax,%esi
+	call	Eval
+	pop	%rsi
+	push	%rax				# the value
+	call	Next				# the name
+	push	%rax
+	call	Index
+	pop	%rdi
+	cmp	$kEnd,%edi
+	jl	1f
+	push	%rdi
+	mov	$1,%r9d				# -1 is after the last
+	call	Place
+	mov	(%rdi),%edx
+	pop	%rsi				# the name
+	pop	%rax				# the value
+	push	%rdi
+	call	Cons
+	pop	%rdi
+	mov	%eax,(%rdi)
+	mov	-4(%rsi),%eax
+	jmp	Copy				# the list
+1:	pop	%rax
+	call	Free
+	jmp	RetNil
+
+FPop:	call	Next				# the name
+	push	%rax
+	call	Index
+	pop	%rdi
+	cmp	$kEnd,%edi
+	jl	RetNil
+	xor	%r9d,%r9d			# -1 is the last
+	call	Place
+	mov	(%rdi),%eax
+	test	%eax,%eax
+	jns	RetNil
+	mov	4(%rax),%edx			# unlink the cell
+	mov	%edx,(%rdi)
+	mov	%ebp,4(%rax)
+	mov	(%rax),%edx			# take what it held
+	mov	%ebp,(%rax)
+	push	%rdx
+	call	Free
+	pop	%rax
+	ret
+
+// Index(si): edx = the value of the next argument read as a number, else 0.
+Index:	xor	%edx,%edx
+	test	%esi,%esi
+	jns	4f
+	mov	(%rsi),%esi
+	call	Eval
+	test	%eax,%eax
+	js	3f				# not a number
+	mov	%eax,%esi
+	xor	%edx,%edx
+	xor	%r8d,%r8d			# 0, or -1 to negate
+	cmpb	$'-',(%rsi)
+	jne	1f
+	inc	%esi
+	dec	%r8d
+1:	lodsb
+	sub	$'0',%al
+	cmp	$9,%al
+	ja	2f
+	imul	$10,%edx,%edx
+	movzbl	%al,%eax
+	add	%eax,%edx
+	jmp	1b
+2:	xor	%r8d,%edx
+	sub	%r8d,%edx
+	ret
+3:	call	Free
+	xor	%edx,%edx
+4:	ret
+
+// Place(symbol di, index dx, end r9): di = the link holding element dx.
+Place:	sub	$4,%edi				# the value cell
+	mov	(%rdi),%eax
+	test	%eax,%eax
+	jns	2f
+	mov	(%rax),%esi
+	cmp	$kLambda,%esi
+	je	1f
+	cmp	$kFn,%esi
+	jne	2f
+1:	lea	4(%rax),%edi			# skip "lambda"
+2:	test	%edx,%edx
+	jns	4f
+	mov	(%rdi),%eax			# from the end: count
+3:	test	%eax,%eax
+	jns	35f
+	inc	%r9d
+	mov	4(%rax),%eax
+	jmp	3b
+35:	add	%r9d,%edx
+4:	test	%edx,%edx
+	jle	5f
+	mov	(%rdi),%eax
+	test	%eax,%eax
+	jns	5f
+	lea	4(%rax),%edi
+	dec	%edx
+	jmp	4b
+5:	ret
 
 // --------------------------------------------------------------- functions
 // si = the argument values, which the caller frees: copy or Take.
@@ -698,6 +852,8 @@ Count:	test	%eax,%eax
 Base:	.long	0
 	.endif
 
+Frames:	.quad	0				# the innermost call's frame
+
 // ------------------------------------------------------------ symbol table
 // It must end the image: symbols are appended to it.  Special forms come
 // before kFunctions.
@@ -716,7 +872,8 @@ kTrue:	.asciz	"true"
 kQuote:	.asciz	"quote"
 	.word	FLambda-Lisp
 kLambda:.asciz	"lambda"
-	builtin	FLambda, fn
+	.word	FLambda-Lisp
+kFn:	.asciz	"fn"
 	builtin	FDefine, define
 	builtin	FSetq, setq
 	builtin	FIf, if
@@ -726,6 +883,8 @@ kLambda:.asciz	"lambda"
 	builtin	FWhile, while
 	builtin	FAnd, and
 	builtin	FOr, or
+	builtin	FPush, push
+	builtin	FPop, pop
 	.word	FSet-Lisp
 kFunctions:
 	.asciz	"set"

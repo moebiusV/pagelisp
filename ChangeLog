@@ -1,5 +1,14 @@
 2026-12-31  David Walther
 
+	* amd64/pagelisp.S: run a named function in place; keep a replaced
+	definition until its call returns; begin reads the next expression
+	after the current one has run; add push and pop; a number symbol is
+	its own value.
+	* amd64/boot.S: read 8 sectors.
+	* tests/nl/crawl.lsp: new.
+
+2026-12-31  David Walther
+
 	* amd64/pagelisp.S: new.  A newLISP-like interpreter begun from
 	amd64/core.S: ORO memory with a free list, value cells and dynamic
 	binding, lambda lists, newLISP's names.

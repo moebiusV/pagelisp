@@ -63,9 +63,22 @@ built and taken apart as a list, and applied.
 
 **Memory is ORO** (one reference only): every cell has one owner.  Evaluating
 yields a value owned by the caller, who frees it or hands it on; evaluating a
-symbol copies its value, including the function being called.  Freed cells go
+symbol copies its value.  Freed cells go
 on a free list.  A check build verifies after every top-level expression that
 no cell is lost.
+
+**Functions run in place.**  A function called by name is not copied: the
+evaluator walks the list the symbol holds, as newLISP does, and `begin` and
+function bodies read each next expression after the one before it has run.  A
+function can therefore rewrite itself with `push` and `pop` while running (the
+"crawler tractor").  A definition replaced during its own call is kept until
+that call returns.  Known bug: a function that pops and discards the very
+expression it is executing runs freed cells.
+
+`push` and `pop` take a list held by a symbol and an optional index; in a
+lambda list the leading symbol is not counted, so index 0 is the parameters.
+Until there are integers, a symbol written as a number is its own value, for
+use as an index.
 
 **Differences from newLISP**, chosen for size:
 

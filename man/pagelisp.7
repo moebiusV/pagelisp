@@ -26,7 +26,7 @@ constants
 Names are newLISP's, and so is the behaviour: scope is dynamic, a lambda is a
 list, and every value has one owner.
 .TP
-.B quote \(aq lambda fn define setq if cond let begin while and or
+.B quote \(aq lambda fn define setq if cond let begin while and or push pop
 special forms
 .TP
 .B set first rest cons list = atom? not eval apply read print
@@ -49,5 +49,7 @@ takes two arguments; a builtin prints as its name; there are no error messages.
 .SH BUGS
 pagelisp has no integers, strings, comments or tail calls yet, and does not
 notice when memory runs out.
+A function that pops and discards the expression it is executing runs freed
+cells.
 In sectorlisp an unbound name or a misspelt form hangs or misbehaves.
 Press Ctrl\-A x to leave QEMU.
