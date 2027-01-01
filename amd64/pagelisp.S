@@ -914,20 +914,6 @@ FDefine:call	Next				# (define name x)
 	pop	%rdi
 	jmp	*vAssign(%rbp)
 
-FSetq:	mov	%ebp,%eax			# (setq a x b y ...)
-1:	test	%esi,%esi
-	jns	2f
-	call	*vFree(%rbp)				# the earlier result
-	call	*vNext(%rbp)
-	push	%rax				# the symbol
-	call	*vEvalNext(%rbp)
-	pop	%rdi
-	push	%rsi
-	call	*vAssign(%rbp)
-	pop	%rsi
-	jmp	1b
-2:	ret
-
 FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	test	%esi,%esi
 	jns	2f				# one left: the else, or none
@@ -997,7 +983,12 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 	pop	%rax
 	ret
 
-FAnd:	lea	kTrue-kNil(%rbp),%eax
+// and, or: go on while (result is not nil) is what is on the stack.
+FAnd:	push	$1
+	lea	kTrue-kNil(%rbp),%eax
+	jmp	1f
+FOr:	push	$0
+	mov	%ebp,%eax
 1:	test	%esi,%esi
 	jns	2f
 	call	*vFree(%rbp)
@@ -1006,22 +997,13 @@ FAnd:	lea	kTrue-kNil(%rbp),%eax
 	jns	3f				# the last is run in place
 	call	*vEvalAx(%rbp)
 	cmp	%ebp,%eax
-	jne	1b
-2:	ret
-3:	xchg	%eax,%esi
-	jmp	*vStep(%rbp)
-
-FOr:	mov	%ebp,%eax
-1:	test	%esi,%esi
-	jns	2f
-	call	*vNext(%rbp)
-	test	%esi,%esi
-	jns	3f
-	call	*vEvalAx(%rbp)
-	cmp	%ebp,%eax
+	setne	%dl
+	cmp	%dl,(%rsp)
 	je	1b
-2:	ret
-3:	xchg	%eax,%esi
+2:	pop	%rdx
+	ret
+3:	pop	%rdx
+	xchg	%eax,%esi
 	jmp	*vStep(%rbp)
 
 FLet:	call	*vNext(%rbp)				# (let ((a x) ...) body...)
@@ -1280,19 +1262,25 @@ Place:	sub	$4,%edi				# the value cell
 // --------------------------------------------------------------- functions
 // si = the argument values, which the caller frees: copy or Take.
 
-FSet:	mov	%ebp,%eax			# (set 'a x 'b y ...)
-1:	test	%esi,%esi
-	jns	2f
-	call	*vFree(%rbp)
+// (set 'a x ...) takes each value from the argument list; (setq a x ...)
+// evaluates it.  Which is on the stack.
+FSet:	pushq	vTake(%rbp)
+	jmp	1f
+FSetq:	pushq	vEvalNext(%rbp)
+1:	mov	%ebp,%eax
+2:	test	%esi,%esi
+	jns	3f
+	call	*vFree(%rbp)				# the earlier result
 	call	*vNext(%rbp)
 	push	%rax				# the symbol
-	call	*vTake(%rbp)
+	call	*8(%rsp)
 	pop	%rdi
 	push	%rsi
 	call	*vAssign(%rbp)
 	pop	%rsi
-	jmp	1b
-2:	ret
+	jmp	2b
+3:	pop	%rdx
+	ret
 
 FFirst:	call	*vNext(%rbp)			# the list or string
 	cmp	%ebp,%eax
