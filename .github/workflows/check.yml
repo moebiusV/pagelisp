@@ -1,0 +1,27 @@
+name: check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install QEMU and newLISP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 newlisp
+      - name: Build
+        run: ./configure && make
+      # A skipped test would pass unseen, and here nothing should be skipped.
+      - name: Test
+        shell: bash
+        run: |
+          make check 2>&1 | tee check.log
+          ! grep '^SKIP' check.log
+      - name: Sizes
+        run: make size
+      - name: Show failed transcripts
+        if: failure()
+        run: tail -n +1 tests/*.out tests/*.log 2>/dev/null || true
