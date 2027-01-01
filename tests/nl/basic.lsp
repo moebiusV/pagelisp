@@ -46,3 +46,14 @@ true
 '(in int int2 le len leng length lengthy utf8 utf8? utf8?? = == < <= <== nil nill tru true truee)
 (set 'a 0)
 (list (set 'a 1 'b a) a b)
+(apply set '(x 5))
+x
+(apply set (list 'y (+ x 1)))
+y
+(apply set '(p 1 q 2))
+(list p q)
+(begin (set 'f set) 'ok)
+(f 'w 4)
+w
+(set 'a 1 'b 2 'c 3)
+(set 'a 5 'b (+ a 1))

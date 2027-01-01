@@ -5,6 +5,7 @@
 	(apply 'name args) now calls the function.  Error messages were one
 	byte early.
 	* tests/nl/tail.lsp: new.
+	* amd64/pagelisp.S: set takes apply's values as they are.
 	* amd64/pagelisp.S: setq removed; set assigns pair by pair.
 	* amd64/pagelisp.S, amd64/boot.S: third squeeze, 4078 to 3828
 	  bytes; boot code 291 to 266.

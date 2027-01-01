@@ -46,4 +46,7 @@ x
 (list (utf8? "é") (utf8? "\xc3"))
 (int "12x")
 (set (list 1 2) (list 3 4))
+(set 'z 7 'w)
+(list z w)
+(set)
 (read)(hello (world))

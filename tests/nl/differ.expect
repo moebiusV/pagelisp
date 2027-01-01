@@ -94,5 +94,11 @@ ERR: invalid UTF-8
 nil
 (set (list 1 2) (list 3 4))
 nil
+(set 'z 7 'w)
+nil
+(list z w)
+(7 nil)
+(set)
+nil
 (read)(hello (world))
 (hello (world))

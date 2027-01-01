@@ -33,7 +33,10 @@ Version 2, two pages: everything in version 1, and
 
 - line editing, readline style;
 - namespaces;
-- the red-black symbol tree;
+- the red-black symbol tree; if its code is small enough it replaces the
+  linear list of names;
+- floating point;
+- predicates such as `zero?` and `empty?`;
 - `define-macro`, and `setq` written with it;
 - more list, string and math functions, map and fold among them (which
   ones: details tbd).

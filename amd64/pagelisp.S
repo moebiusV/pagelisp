@@ -720,8 +720,12 @@ Invoke:	test	%eax,%eax
 	jmp	Drop				# not a function
 1:	push	%rsi
 	push	%rdx
-	call	Dispatch
-	pop	%rdx
+	cmp	$kSet,%eax			# apply's values, not code
+	jne	3f
+	call	FSetV
+	jmp	4f
+3:	call	Dispatch
+4:	pop	%rdx
 	pop	%rsi
 	push	%rax
 	call	2f
@@ -918,14 +922,19 @@ FDefine:call	*vNext(%rbp)				# (define name x)
 	pop	%rdi
 	jmp	*vAssign(%rbp)
 
-// (set 'a x 'b y ...): each pair is evaluated and assigned before the next.
-FSet:	mov	%ebp,%eax
-1:	test	%esi,%esi
-	jns	2f
+// (set 'a x 'b y ...): each pair is evaluated and assigned before the next,
+// and the last value is the result.  Under apply the arguments are values
+// already and are taken as they are.  Which of the two is on the stack.
+FSetV:	pushq	vTake(%rbp)
+	jmp	1f
+FSet:	pushq	vEvalNext(%rbp)
+1:	mov	%ebp,%eax
+2:	test	%esi,%esi
+	jns	3f
 	call	*vFree(%rbp)				# the earlier result
-	call	*vEvalNext(%rbp)
+	call	*(%rsp)
 	push	%rax				# the symbol
-	call	*vEvalNext(%rbp)
+	call	*8(%rsp)
 	pop	%rdi
 	push	%rsi
 	push	%rdi
@@ -936,8 +945,9 @@ FSet:	mov	%ebp,%eax
 	call	*vFree(%rbp)				# it may not be a symbol
 	pop	%rax
 	pop	%rsi
-	jmp	1b
-2:	ret
+	jmp	2b
+3:	pop	%rdx
+	ret
 
 FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	test	%esi,%esi
@@ -1754,7 +1764,8 @@ kLambda:.ascii	"lambda"
 	ref	FLambda
 kFn:	.ascii	"fn"
 	builtin	FDefine, define
-	builtin	FSet, set
+	ref	FSet
+kSet:	.ascii	"set"
 	builtin	FIf, if
 	builtin	FCond, cond
 	builtin	FLet, let
