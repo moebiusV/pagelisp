@@ -61,7 +61,7 @@ What that had to buy in page 1:
 newLISP; [lib/pagelisp.lsp](lib/pagelisp.lsp) holds helpers written in Lisp
 (`zero?`, `empty?`), and [lib/pagelisp2.lsp](lib/pagelisp2.lsp) adds to version 2
 `map`, `filter`, `clean`, `fold`, `pick`, `dup`, `extend`, `++`, `--`, `inc`,
-`dec` and `mod`.  Both are inside the image, outside the byte count.
+`dec` and `mod`.  Version 2 also has newLISP's `$it` and `$idx`.  Both are inside the image, outside the byte count.
 
 ## The timeline
 
@@ -311,7 +311,7 @@ ELF header and shim) **included**.
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **4,038 bytes**: boot 319 + core 3,719 (58 bytes free); Linux ELF 3,927 (169 free) |
-| **Two pages** (v2) | 8,192 bytes | **4,278 bytes**: boot 319 + core 3,959 (3,914 free); Linux ELF 4,167 (4,025 free) — `define-macro`, `lambda-macro`, `args` and the version 2 library built; rest planned |
+| **Two pages** (v2) | 8,192 bytes | **4,373 bytes**: boot 319 + core 4,054 (3,819 free); Linux ELF 4,262 (3,930 free) — `define-macro`, `lambda-macro`, `args` the version 2 library, `$it` and `$idx` built; rest planned |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the
@@ -364,7 +364,7 @@ are not yet built.  Tested in QEMU, not yet on real hardware.
 
 ## Where it is going
 
-pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (anaphoric variables, red-black symbol tree, namespaces, floating point,
+pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (red-black symbol tree, namespaces, floating point,
 line editing), build the KERNAL layer (USB/HID drivers, fixed jump table,
 scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke
 console outside the page budget), and port to x86, PDP-11, Commodore 128,

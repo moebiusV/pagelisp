@@ -1,4 +1,6 @@
 1.0 (unreleased)
+  - Version 2 has newLISP's $it and $idx.  Its core is 4054 bytes (4373 on
+    bare metal, 4262 as a Linux ELF); version 1 is unchanged.
   - Version 2 has map, filter, clean, fold, pick (newLISP's select), dup,
     extend, ++, --, inc, dec and mod, written in Lisp in lib/pagelisp2.lsp,
     at no cost in the pages.

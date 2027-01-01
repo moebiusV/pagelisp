@@ -71,8 +71,11 @@ Version 2, two pages: everything in version 1, and
 - floating point;
 - `define-macro`, and `setq` written with it;
 - `args`, as newLISP's: the arguments the parameters did not take;
-- anaphoric variables, as newLISP's `$it` and `$idx` (which ones: details
-  tbd);
+- anaphoric variables, as newLISP's `$it` and `$idx` (built): `$it` is the
+  value of an `if`'s first condition, and `$idx` counts the passes of a
+  `while` (so of `map`, `filter`, `clean` and `fold`).  Both are `nil` again
+  when the form finishes, and neither can be set.  They cost no stack in a
+  tail loop;
 - `map`, `filter` and `clean`, as newLISP's (built, in the library);
 - `fold` (built): `(fold f init list)` is a left fold, calling `(f acc x)`
   from the head; with a true fourth argument it is a right fold, calling
@@ -87,8 +90,8 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 3,959 bytes
-(4,278 with the boot code; 4,167 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 4,054 bytes
+(4,373 with the boot code; 4,262 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library

@@ -63,10 +63,13 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 // Live symbol-table addresses in zeroed RAM after kEnd.
 	.set	kLiveNil, kEnd + 128
 	.set	kLiveTable, kLiveNil + oTable
-// Version 2 ends the table with the user symbol $args.
+// Version 2 ends the table with the user symbols $args, $it and $idx, which
+// only the interpreter binds.
 	.ifdef	PAGE2
 	.set	kLiveEnd, kLiveTable + (kSymEnd - kTableInit)
 	.set	kArgs, kLiveEnd + 5
+	.set	kIt, kArgs + 10
+	.set	kIdx, kIt + 8
 	.set	kLambdaMacro, kLiveNil + (kLambdaMacroInit - kNilInit)
 	.else
 	.set	kLiveEnd, kLiveTable + (kTableEnd - kTableInit)
@@ -115,7 +118,9 @@ Lisp:	mov	$kLiveNil,%ebp
 	mov	%esi,%r14d			# the library, read first
 	.ifdef	PAGE2
 	lea	oEmpty(%rbp),%eax
-	mov	%eax,-10(%rdi)			# $args is ()
+	mov	%eax,kArgs-4			# $args is ()
+	mov	%ebp,kIt-4
+	mov	%ebp,kIdx-4
 	.endif
 	pop	%rcx
 	.ifdef	CHECK
@@ -911,6 +916,11 @@ Bind:	test	%edi,%edi
 	jg	1f				# not a list
 	call	*vFree(%rbp)
 	jmp	4f
+	.ifdef	PAGE2
+// BindOne(symbol di, value ax): bind it in this activation.
+BindOne:push	%rbp				# no parameters follow
+	jmp	BindSym
+	.endif
 BindSym:
 1:	mov	oFrames(%rbp),%rdx
 	mov	48(%rdx),%edx
@@ -1044,8 +1054,8 @@ Assign:	cmpb	$0,oState(%rbp)
 	cmp	vEnd(%rbp),%edi
 	jl	1f
 	.ifdef	PAGE2
-	cmp	$kArgs,%edi
-	je	1f
+	cmp	$kIdx,%edi			# $args, $it, $idx
+	jle	1f
 	.endif
 	push	%rax
 	xchg	%eax,-4(%rdi)
@@ -1137,10 +1147,29 @@ FSet:	pushq	vEvalNext(%rbp)
 3:	pop	%rdx
 	ret
 
+	.ifndef	PAGE2
+	.set	FIfMore, FIf
+	.endif
 FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	test	%esi,%esi
 	jns	JStep				# one left: the else, or none
 	call	*vEvalAx(%rbp)
+	.ifdef	PAGE2
+	push	%rsi				# $it is the condition, until
+	push	%rax				# this activation ends
+	call	*vCopy(%rbp)
+	mov	$kIt,%edi
+	call	BindOne
+	pop	%rax
+	pop	%rsi
+	jmp	2f				# later conditions leave $it
+FIfMore:
+	call	*vNext(%rbp)
+	test	%esi,%esi
+	jns	JStep
+	call	*vEvalAx(%rbp)
+2:
+	.endif
 	call	*vFalsy(%rbp)
 	jbe	1f
 	call	*vFree(%rbp)
@@ -1150,7 +1179,7 @@ FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	call	*vNext(%rbp)
 	pop	%rax
 	test	%esi,%esi
-	js	FIf
+	js	FIfMore
 LX4:	ret
 JStep:	xchg	%eax,%esi
 JStep1:	jmp	Step
@@ -1208,6 +1237,9 @@ FEval:	call	*vEvalNext(%rbp)
 	jmp	JStep1
 
 FWhile:	call	*vNext(%rbp)				# (while c body...)
+	.ifdef	PAGE2
+	push	$0				# $idx, the passes made
+	.endif
 	push	%rbp				# the result so far
 1:	push	%rax				# c
 	push	%rsi				# body
@@ -1216,6 +1248,13 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 	call	*vFalsy(%rbp)
 	jbe	2f
 	call	*vFree(%rbp)
+	.ifdef	PAGE2
+	mov	24(%rsp),%rax
+	incq	24(%rsp)
+	call	BoxInt
+	mov	$kIdx,%edi
+	call	BindOne
+	.endif
 	mov	16(%rsp),%eax
 	mov	(%rsp),%esi
 3:	test	%esi,%esi
@@ -1232,6 +1271,9 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 2:	pop	%rsi
 	pop	%rax
 	pop	%rax
+	.ifdef	PAGE2
+	pop	%rdx
+	.endif
 	ret
 
 LetSplit:
@@ -1289,8 +1331,8 @@ FPush:	call	*vNext(%rbp)				# x
 	cmp	vEnd(%rbp),%eax
 	jl	2f
 	.ifdef	PAGE2
-	cmp	$kArgs,%eax
-	je	2f
+	cmp	$kIdx,%eax
+	jle	2f
 	.endif
 	mov	-4(%rax),%edx			# whose value is a list or nil
 	xchg	%eax,%edx
@@ -1337,8 +1379,8 @@ FPush:	call	*vNext(%rbp)				# x
 	cmp	vEnd(%rbp),%edi
 	jl	1f
 	.ifdef	PAGE2
-	cmp	$kArgs,%edi
-	je	1f
+	cmp	$kIdx,%edi			# $args, $it, $idx
+	jle	1f
 	.endif
 	push	%rdi
 	push	$1				# -1 is after the last
@@ -2036,8 +2078,14 @@ kBadUtf8Init:
 	.ifdef	PAGE2
 kSymEnd:
 	.byte	0				# ends the last builtin
-	.long	0				# its value, nil at startup
+	.long	0				# its value, () at startup
 	.ascii	"$args"
+	.byte	0
+	.long	0				# nil at startup
+	.ascii	"$it"
+	.byte	0
+	.long	0
+	.ascii	"$idx"
 	.endif
 kTableEnd:
 	.byte	0				# ends the last name

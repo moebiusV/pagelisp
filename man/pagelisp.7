@@ -85,6 +85,36 @@ past the end it is
 .BR nil .
 .B pagelisp2
 is version 2.
+.SS Anaphoric variables (version 2)
+.B $it $idx
+.PP
+As in newLISP,
+.B $it
+is the value of an
+.BR if 's
+first condition, and
+.B $idx
+counts the passes of a
+.B while
+from 0.
+.BR map ,
+.B filter
+and
+.BR clean ,
+being written with
+.BR while ,
+set
+.B $idx
+too.
+Both are
+.B nil
+again when the form finishes.
+.BR set ,
+.B push
+and
+.B pop
+leave them alone and give
+.BR nil .
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP

@@ -1,5 +1,13 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2): add $it and $idx to the symbol table.
+	(FIf, FWhile): bind them with BindOne, new.  (Assign, FPush): refuse
+	them with $args.
+	* lib/pagelisp2.lsp: use cond, not if, around the caller's code; extend
+	evaluates its arguments at once; pick walks a list with pop.
+	* tests/nl/anaphor.lsp: new.
+	* man/pagelisp.7, docs/design.md, README.md, NEWS: update.
+
 	* lib/pagelisp2.lsp: new: map filter clean fold pick dup extend ++ --
 	inc dec mod.
 	* amd64/lib.S (PAGE2): include it.
