@@ -728,12 +728,11 @@ Invoke:	test	%eax,%eax
 4:	pop	%rdx
 	pop	%rsi
 	push	%rax
-	call	2f
+5:	call	2f
 	pop	%rax
-	ret
-Drop:	call	2f
-	mov	%ebp,%eax
 LX2:	ret
+Drop:	push	%rbp				# nil is the result
+	jmp	5b
 2:	push	%rdx
 	xchg	%esi,%eax
 	call	*vFree(%rbp)				# the values

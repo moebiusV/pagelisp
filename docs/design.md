@@ -24,10 +24,11 @@ Version 1, one page.  Measured on amd64, each step's size as first written:
 | source text checked as UTF-8                        |   +97 |
 | third squeeze                                       |  -250 |
 | `setq` removed, `set` in order                      |    -8 |
-| total                                               |  3820 |
+| `set` under `apply`, no `fn`, a shorter `Drop`      |    +7 |
+| total                                               |  3827 |
 
-276 bytes are left.  The 266 bytes of boot code are not counted, and with
-them version 1 still fits: 4086 bytes.
+269 bytes are left.  The 266 bytes of boot code are not counted, and with
+them version 1 still fits: 4093 bytes.
 
 Version 2, two pages: everything in version 1, and
 
@@ -45,6 +46,10 @@ Their sizes are not yet measured.  Line editing is not in version 1.
 Functions that can be written in Lisp are, and live in the library
 `lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?` so far.  A
 later page may build some in.
+
+The library's text will be appended to the end of the binary, and the reader
+will read it from memory before it reads the console, much as newLISP runs
+the source linked into its own executable.  Not yet built (details tbd).
 
 Drivers and fonts count toward neither.
 
