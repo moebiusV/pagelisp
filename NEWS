@@ -3,8 +3,8 @@
     The boot sector loads two, or any
     number set with BOOT_SECTORS.
   - pagelisp on amd64: newLISP semantics, with one-reference-only memory,
-    dynamic scope, symbols with values and lambda as a list.  3895 bytes of
-    code and constants after three squeezes.  Proper tail calls.  catch and throw as in newLISP;
+    dynamic scope, symbols with values and lambda as a list.  3828 bytes of
+    code and constants after three squeezes, 4094 with the boot code.  Proper tail calls.  catch and throw as in newLISP;
     popping running code is an error.  Functions run in place, so a
     function can rewrite itself with push and pop while it runs.  64-bit integers
     with arithmetic and comparisons, and length-counted strings, and

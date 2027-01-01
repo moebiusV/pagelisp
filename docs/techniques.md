@@ -590,19 +590,26 @@ https://bjoern.hoehrmann.de/utf-8/decoder/dfa/ .
 
 ## What pagelisp's squeezes saved, on amd64
 
+Third squeeze, 4078 to 3828 bytes.
+
 - Compare boxed values with the register that holds `nil` (`cmp %ebp,%eax`,
-  2 bytes) instead of with an address (5), once every symbol is above `nil`:
-  with its companions (slot for the table's end, `and` to clear), 68 bytes.
+  2 bytes) instead of with an address (5), once every symbol is above `nil`;
+  with it, a slot for the table's end and `and` to clear memory.
 - One body for `set`/`setq`, `and`/`or`, the five comparisons (the builtin's
   own name says which), `atom?`/`not`, the two paths of `catch`, and the
   loops of `print` and `string`.
-- A long jump to a `ret` or to "return nil" retargeted to the nearest copy:
-  44 bytes.
+- A long jump to a `ret` or to "return nil" retargeted to the nearest copy.
 - A built-in table entry without its NUL: the next entry's first byte, the
   high byte of a handler offset taken from the start of the code, is below
-  0x20: 37 bytes.
-- Boot code: the GDT's pointer in the unused first descriptor, one far jump
-  into the high alias, page entries stored from registers: 25 bytes.
+  0x20.
+- Small ones: `xchg` with %eax where the source is dead; `push`/`pop` of a
+  frame pointer across a call instead of loading it again; a helper with one
+  caller written in line; `cmp $8,%dh` for "at least 0x800"; `shr`/`jc` to
+  test a low bit.
+- A table that needs alignment put first in the section, so that no padding
+  precedes it (padding elsewhere had been hiding the last savings).
+- Boot code, 291 to 266: the GDT's pointer in the unused first descriptor,
+  one far jump into the high alias, page entries stored from registers.
 
 Tried and dropped, as they saved nothing once their helpers were counted:
 a loop for the `\u` encoder, and one pop-and-print loop for string escapes.
