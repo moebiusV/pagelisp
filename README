@@ -1,6 +1,6 @@
 pagelisp - a Lisp in one page (4096 bytes of code and constants).
 
-README.md is the brief.  Starting point: sectorlisp (x86/sectorlisp.S).
+docs/brief.md is the brief, README.md the front page.  Starting point: sectorlisp (x86/sectorlisp.S).
 The evaluation of its techniques is docs/sectorlisp-evaluation.md.
 
   ./configure && make && make check

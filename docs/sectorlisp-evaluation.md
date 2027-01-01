@@ -1,6 +1,6 @@
 # How sectorlisp got small, and what carries over
 
-Step zero and zero-b of README.md.  Source: `x86/sectorlisp.S` (upstream
+Step zero and zero-b of brief.md.  Source: `x86/sectorlisp.S` (upstream
 c425dee), every upstream revision of it, and Tunney's write-ups.  Byte counts
 are of code and constants, measured by building each
 revision with GNU as and ld.

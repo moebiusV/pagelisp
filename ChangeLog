@@ -12,6 +12,8 @@
 	(size): print the boot code, without the zeros of HEADER.
 	(VERSION): 1.0.
 	* .gitignore: *.img.
+	* README.md: new front page; the brief moved to docs/brief.md.
+	* _config.yml: new, for GitHub Pages.
 	* INSTALL, man/pagelisp.7, docs/design.md, NEWS: accordingly, and
 	number the versions by 512-byte sectors.
 

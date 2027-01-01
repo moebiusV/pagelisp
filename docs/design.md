@@ -1,6 +1,6 @@
 # pagelisp design decisions
 
-Decisions about pagelisp itself, beyond the brief in README.md.
+Decisions about pagelisp itself, beyond the brief in brief.md.
 
 ## Versions
 
@@ -109,7 +109,7 @@ own does not count toward the 4096 bytes.
 
 ## Step five: real keyboards
 
-After the four steps in README.md comes real keyboard support: keycodes or
+After the four steps in brief.md comes real keyboard support: keycodes or
 scancodes rather than a terminal's characters, so that the interpreter
 responds to keys as they are pressed.  Details tbd.
 
