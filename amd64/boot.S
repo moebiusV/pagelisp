@@ -67,25 +67,28 @@ _start:	cli
 	add	$0x20,%ax
 	dec	%si
 	jnz	1b
-	mov	%ds,%ax				# es back to 0
-	mov	%ax,%es
+	push	%ds				# es back to 0
+	pop	%es
 	in	$0x92,%al			# A20
 	or	$2,%al
 	out	%al,$0x92
 	mov	$PML4,%di
-	xor	%ax,%ax
+	xor	%eax,%eax
 	mov	$0x1800,%cx
 	rep	stosw
 	movw	$PDPT+3,PML4
-	movw	$PD+3,PDPT
-	movw	$PD+3,PDPT+8
-	movw	$PD+3,PDPT+16
-	movb	$0x83,PD			# 2 MB page at 0
-	movb	$0x83,PD+511*8
+	mov	$PD+3,%ax
+	mov	%ax,PDPT
+	mov	%ax,PDPT+8
+	mov	%ax,PDPT+16
+	mov	$0x83,%al
+	mov	%al,PD				# 2 MB page at 0
+	mov	%al,PD+511*8
 	movl	$0x200083,PD+8			# and the next
-	mov	$0x20,%eax			# PAE
+	xor	%eax,%eax
+	mov	$0x20,%al			# PAE
 	mov	%eax,%cr4
-	mov	$PML4,%eax
+	mov	$PML4,%ax
 	mov	%eax,%cr3
 	mov	$0xc0000080,%ecx		# EFER
 	rdmsr
@@ -93,19 +96,18 @@ _start:	cli
 	wrmsr
 	mov	$0x80000001,%eax		# paging and protection at once
 	mov	%eax,%cr0
-	lgdtl	Gdtr-HIGH
-	ljmp	$8,$(Long-HIGH)
+	lgdtl	Gdt-HIGH
+	ljmpl	$8,$High			# into the high alias
 
-Gdt:	.quad	0
-	.quad	0x00209a0000000000		# 64-bit code
-Gdtr:	.word	Gdtr-Gdt-1
+// The first descriptor is never used: it holds the table's own pointer.
+Gdt:	.word	2*8-1
 	.long	Gdt-HIGH
+	.word	0
+	.quad	0x00209a0000000000		# 64-bit code
 
 	.code64
-Long:	mov	$0x80000,%esp
-	mov	$High,%eax
-	jmp	*%rax
-High:	mov	$kEnd,%edi			# room for symbols, zeroed
+High:	mov	$0x80000,%esp
+	mov	$kEnd,%edi			# room for symbols, zeroed
 	mov	$0x8000,%ecx
 	xor	%eax,%eax
 	rep	stosb
@@ -113,7 +115,7 @@ High:	mov	$kEnd,%edi			# room for symbols, zeroed
 	jmp	Lisp
 
 RawGet:	push	%rdx
-	mov	$0x3fd,%edx
+	mov	$0x3fd,%dx
 1:	in	%dx,%al
 	test	$1,%al				# byte waiting
 	jz	1b
@@ -124,7 +126,7 @@ RawGet:	push	%rdx
 
 RawPut:	push	%rdx
 	push	%rax
-	mov	$0x3fd,%edx
+	mov	$0x3fd,%dx
 1:	in	%dx,%al
 	test	$0x20,%al			# transmitter empty
 	jz	1b
