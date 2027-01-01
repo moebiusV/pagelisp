@@ -3,9 +3,15 @@
 A Lisp in one page of memory: a newLISP-like interpreter in 3737 bytes of
 x86-64 code and constants, which boots a PC by itself or runs under Linux.
 
-It starts from [sectorlisp](https://justine.lol/sectorlisp2/), the Lisp that
-fits in a boot sector, and grows it into something closer to a working
-language while staying inside 4096 bytes.
+## Why
+
+The aim is the most modern and functional Lisp interpreter that fits in one
+page of RAM, 4096 bytes.  The starting point is
+[sectorlisp](https://justine.lol/sectorlisp2/), a Lisp with a garbage
+collector that fits in a boot sector.  The memory management, names and
+behaviour to reach for are [newLISP](http://www.newlisp.org/)'s.
+
+## An example
 
 ```lisp
 (define (sq x) (* x x))
@@ -34,6 +40,35 @@ language while staying inside 4096 bytes.
 
 [pagelisp(7)](man/pagelisp.7) lists the language and where it differs from
 newLISP.
+
+## How it fits
+
+- **newLISP's memory model is also the small one.**  Every value has one
+  owner, so a value is freed as soon as its owner is done with it and freed
+  cells go on a free list.  There is no collector, no mark bits and no search
+  for roots.  The price is that reading a variable copies it.
+- **The type is the sign bit.**  A value is a 32-bit address: negative for a
+  cell of two words, otherwise a symbol.  This comes from sectorlisp.
+- **The symbol table ends the image.**  A builtin is its name and a two-byte
+  offset to its handler.
+- **Frequent calls are indirect.**  A call through a table held near `nil`
+  takes 3 bytes instead of 5.  The table is stored as two-byte offsets and
+  unpacked at startup.
+- **An error is a state, not a jump.**  While one is pending, every evaluation
+  gives `nil` and changes nothing, so each call returns the ordinary way and
+  frees what it owns.
+- **Where newLISP's behaviour costs bytes, pagelisp differs.**  `nil` and `()`
+  are one object, `'x` is the list `(quote x)`, and most mistakes give `nil`
+  instead of an error.
+- **What can be Lisp is Lisp.**  Such functions live in
+  [lib/pagelisp.lsp](lib/pagelisp.lsp), outside the byte count.
+- **Every feature is measured, then the whole is squeezed.**  The
+  [design notes](docs/design.md) give the bytes each one cost as first
+  written, and what each round of squeezing won back.
+
+The behaviour is checked by running the same programs through pagelisp and
+through newLISP and comparing what they print.  Where the two are meant to
+differ, the expected output is written down in the tests.
 
 ## Versions
 
