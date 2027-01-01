@@ -151,6 +151,9 @@ int main(int argc, char **argv)
 		while (receive(out[0], &b, SETTLE_MS))
 			;
 	}
+	/* The reply to the last line ends in a newline: wait for it, however
+	 * long the machine computes in silence, then for quiet. */
+	expect(out[0], &b, seen, "\n", 1);
 	while (receive(out[0], &b, QUIET_MS))
 		;
 	fclose(input);
