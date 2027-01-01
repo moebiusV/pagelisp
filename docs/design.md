@@ -65,10 +65,16 @@ Version 2, two pages: everything in version 1, and
 - `args`, as newLISP's: the arguments the parameters did not take;
 - anaphoric variables, as newLISP's `$it` and `$idx` (which ones: details
   tbd);
-- more list, string and math functions, map and fold among them (which
-  ones: details tbd).
+- `map`, `filter` and `clean`, as newLISP's;
+- `fold`: by default in the efficient direction, a left fold, which walks the
+  list once from its head without growing the stack; a final argument
+  selects the right fold (its spelling and the other arguments: details
+  tbd);
+- more string and math functions (which ones: details tbd).
 
-Their sizes are not yet measured.  Line editing is not in version 1.
+`define-macro` and `args` are built: they cost 161 bytes, and the version 2
+core is 3,889 bytes.  The rest is not yet measured.  Line editing is not in
+version 1.
 
 Functions that can be written in Lisp are, and live in the library
 `lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?` so far.  A
@@ -143,6 +149,12 @@ restores them on return.  Names are case sensitive and newLISP's.
 **Builtins.**  `quote` (and `'`), `lambda`, `define`, `set`,
 `if`, `cond`, `let`, `begin`, `while`, `and`, `or`, `not`, `first`, `rest`,
 `cons`, `list`, `=`, `atom?`, `eval`, `apply`, `read`, `print`.
+
+Version 2 also has `define-macro`, `lambda-macro` and `args`, as newLISP's.
+A macro gets its arguments unevaluated and its value is not evaluated again.
+`(args)` is what the parameters did not take; `(args i)` counts from the end
+when `i` is negative, and an index past the end gives `nil` where newLISP
+raises an error.
 
 There is no `setq`: `set` evaluates and assigns one pair at a time, as
 newLISP's does, so `(set 'a 1 'b a)` gives `b` the value 1.  Later `setq`

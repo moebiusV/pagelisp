@@ -1,5 +1,15 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S [PAGE2] (define-macro, lambda-macro, args): new.
+	(Values, BindArgs, FArgs, FDefineMacro): new.  The table ends with the
+	user symbol $args.  push and pop count from a lambda-macro's parameters.
+	* tests/nl/macro.lsp, tests/nl/macro.expect: new.
+	* Makefile.in (NL2_TESTS): add macro.
+	* docs/design.md, man/pagelisp.7: document them; map, filter, clean and
+	fold are the version 2 list functions.
+
+2027-01-01  David Walther
+
 	* Makefile.in: build version 2 (amd64/pagelisp2, pagelisp2.bin), the
 	same source with PAGE2 defined; test it like version 1; refuse a core
 	over 4096 or 8192 bytes; report and install both.

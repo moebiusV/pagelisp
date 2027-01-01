@@ -66,6 +66,21 @@ executed (other than to
 .B push
 it), division or remainder by zero, arithmetic on a non\-number, and invalid
 UTF\-8 in source text.
+.SS Macros (version 2)
+.B define\-macro lambda\-macro args
+.PP
+As in newLISP.
+A macro gets its arguments unevaluated.
+.B (args)
+is the arguments the parameters did not take, and
+.BI (args\  i)
+the one at
+.IR i ,
+from the end when negative;
+past the end it is
+.BR nil .
+.B pagelisp2
+is version 2.
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP

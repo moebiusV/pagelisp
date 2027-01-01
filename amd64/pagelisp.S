@@ -63,7 +63,14 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 // Live symbol-table addresses in zeroed RAM after kEnd.
 	.set	kLiveNil, kEnd + 128
 	.set	kLiveTable, kLiveNil + oTable
+// Version 2 ends the table with the user symbol $args.
+	.ifdef	PAGE2
+	.set	kLiveEnd, kLiveTable + (kSymEnd - kTableInit)
+	.set	kArgs, kLiveEnd + 5
+	.set	kLambdaMacro, kLiveNil + (kLambdaMacroInit - kNilInit)
+	.else
 	.set	kLiveEnd, kLiveTable + (kEnd - kTableInit)
+	.endif
 	.set	kNil, kLiveNil
 	.set	kTrue, kLiveNil + (kTrueInit - kNilInit)
 	.set	kQuote, kLiveNil + (kQuoteInit - kNilInit)
@@ -100,6 +107,9 @@ Lisp:	mov	$kLiveNil,%ebp
 	lea	oTable(%rbp),%edi
 	mov	$kEnd-kTableInit,%ecx
 	rep	movsb
+	.ifdef	PAGE2
+	mov	%ebp,-9(%rdi)			# $args is nil
+	.endif
 	pop	%rcx
 	.ifdef	CHECK
 	mov	%ecx,Base(%rip)
@@ -756,7 +766,11 @@ Call:	push	$0
 	push	%rax
 	pushq	oFrames(%rbp)
 	mov	%rsp,oFrames(%rbp)
+	.ifdef	PAGE2
+	call	Values
+	.else
 	call	Evlis
+	.endif
 	xchg	%eax,%esi			# the argument values
 	popq	oFrames(%rbp)
 	pop	%rax				# the function
@@ -834,6 +848,9 @@ Lambda:	push	%rax				# the function
 	xchg	%eax,%edi
 	mov	%edx,%esi
 	call	Bind
+	.ifdef	PAGE2
+	call	BindArgs			# si = what is left
+	.endif
 	pop	%rax
 	call	*vFree(%rbp)				# the list of values
 	pop	%rsi
@@ -887,6 +904,7 @@ Bind:	test	%edi,%edi
 	jg	1f				# not a list
 	call	*vFree(%rbp)
 	jmp	4f
+BindSym:
 1:	mov	oFrames(%rbp),%rdx
 	mov	48(%rdx),%edx
 	push	%rdx
@@ -924,6 +942,44 @@ Evlis:	mov	%ebp,%eax			# Evlis(si): eax, owned
 	pop	%rax
 	jmp	*vCons(%rbp)
 
+	.ifdef	PAGE2
+// Values(function ax, arguments si): eax = what the parameters get: a copy
+// of the arguments for a lambda-macro, else their values.
+Values:	test	%eax,%eax
+	jns	Evlis
+	cmpl	$kLambdaMacro,(%rax)
+	jne	Evlis
+	mov	%esi,%eax
+	jmp	*vCopy(%rbp)
+
+// BindArgs(si): bind $args to a copy of the values no parameter took.
+BindArgs:
+	mov	%esi,%eax
+	call	*vCopy(%rbp)
+	cmp	%ebp,%eax
+	jne	1f
+	cmp	%ebp,kArgs-4			# nil already: nothing to save
+	je	2f
+1:	push	%rbp				# no parameters follow
+	mov	$kArgs,%edi
+	jmp	BindSym
+2:	ret
+
+// (args) and (args i): $args, or its element i, from the end if negative.
+FArgs:	test	%esi,%esi
+	js	1f
+	mov	kArgs-4,%eax
+	jmp	*vCopy(%rbp)
+1:	call	Num
+	xchg	%eax,%edx
+	mov	$kArgs-4,%edi
+	xor	%esi,%esi
+	call	PlaceAt
+	mov	(%rdi),%esi
+	call	*vNext(%rbp)
+	jmp	*vCopy(%rbp)
+
+	.endif
 // Retire(ax): free a value a symbol no longer holds, unless a frame is running
 // it: then the outermost such frame frees it.
 Retire:	xor	%edx,%edx
@@ -975,7 +1031,16 @@ FLambda:push	%rax				# (lambda . args), itself
 	pop	%rax
 	jmp	*vCons(%rbp)
 
+	.ifdef	PAGE2
+FDefineMacro:
+	mov	$kLambdaMacro,%eax
+	jmp	1f
+FDefine:lea	oLambda(%rbp),%eax
+1:	push	%rax				# the head
+	call	*vNext(%rbp)
+	.else
 FDefine:call	*vNext(%rbp)				# (define name x)
+	.endif
 	test	%eax,%eax			# (define (name . params) ...)
 	js	1f
 	push	%rax
@@ -994,9 +1059,16 @@ FDefine:call	*vNext(%rbp)				# (define name x)
 	pop	%rax
 	call	*vCons(%rbp)			# (params . body)
 	xchg	%eax,%edx
+	.ifdef	PAGE2
+	mov	8(%rsp),%eax			# under the name
+	.else
 	lea	oLambda(%rbp),%eax
+	.endif
 	call	*vCons(%rbp)
 2:	pop	%rdi
+	.ifdef	PAGE2
+	pop	%rdx
+	.endif
 	jmp	Assign
 
 // (set 'a x 'b y ...): each pair is evaluated and assigned before the next,
@@ -1348,8 +1420,13 @@ Place:	sub	$4,%edi				# the value cell
 	test	%eax,%eax
 	jns	2f
 	cmpl	$kLambda,(%rax)
+	.ifdef	PAGE2
+	je	1f
+	cmpl	$kLambdaMacro,(%rax)
+	.endif
 	jne	2f
 1:	lea	4(%rax),%edi			# skip "lambda"
+PlaceAt:
 2:	test	%edx,%edx
 	jns	4f
 	mov	(%rdi),%eax			# from the end: count
@@ -1846,9 +1923,18 @@ kPopInit:
 	builtin	FCatch, catch
 	builtin	FEval, eval
 	builtin	FApply, apply
+	.ifdef	PAGE2
+	ref	FLambda
+kLambdaMacroInit:
+	.ascii	"lambda-macro"
+	builtin	FDefineMacro, define-macro
+	.endif
 	ref	FFirst
 kFunctionsInit:
 	.ascii	"first"
+	.ifdef	PAGE2
+	builtin	FArgs, args
+	.endif
 	builtin	FRest, rest
 	builtin	FCons, cons
 	builtin	FList, list
@@ -1889,6 +1975,12 @@ kNotNumberInit:
 	ref	RetNil
 kBadUtf8Init:
 	.ascii	"ERR: invalid UTF-8"
+	.ifdef	PAGE2
+kSymEnd:
+	.byte	0				# ends the last builtin
+	.long	0				# its value, nil at startup
+	.ascii	"$args"
+	.endif
 kEnd:	.byte	0				# ends the last name
 
 	.if	(kTableInit-kNilInit-oTable) | (kTrueInit-kNilInit-oTrue) | (kQuoteInit-kNilInit-oQuote)
