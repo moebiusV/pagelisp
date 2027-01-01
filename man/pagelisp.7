@@ -15,6 +15,10 @@ used Lisp instead of BASIC as its built-in language?  It aims to be a
 pleasant-to-use, boot-to-REPL Lisp whose code and constants fit in
 one 4096-byte page of memory (version 1) or two (8192 bytes, version 2,
 matching C64 BASIC V2's 8 KB ROM).
+Fonts and USB/HID drivers are excluded from that byte count, since a real
+C64's two-page BASIC ROM accessed its character ROM, screen memory, and
+keyboard matrix directly in hardware rather than carrying what modern
+machines must emulate.
 It was inspired by sectorlisp (for bare-metal size discipline) and newLISP
 (for one-reference-only memory management, dynamic scope, integers, UTF-8
 strings, and ergonomics), rather than grown from sectorlisp's metacircular

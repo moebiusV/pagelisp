@@ -36,12 +36,14 @@ See [pagelisp(7)](man/pagelisp.7) for the full language summary and the delibera
 
 ## Pages
 
-One page is **4,096 bytes** of code and constants (excluding boot code, drivers, and fonts):
+One page is **4,096 bytes** of code and constants:
 
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **3,728 bytes** (368 bytes free) |
 | **Two pages** (v2) | 8,192 bytes | planned: line editing, namespaces, symbol tree, floats, `define-macro`, more list/string/math functions |
+
+Boot code, fonts, and USB/HID drivers are excluded from the byte count to match the two-page (8 KB) C64 BASIC ROM comparison: on a real C64, the ROM talked to the character-generator ROM, screen memory, and keyboard matrix directly in hardware, so on a modern machine we do not charge the language budget for the fonts and drivers needed to emulate that hardware.
 
 ## Size timeline
 

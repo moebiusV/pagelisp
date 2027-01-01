@@ -4,12 +4,17 @@ Decisions about pagelisp itself, beyond the brief in brief.md.
 
 ## Pages
 
-One page is **4,096 bytes** of code and constants (boot code, drivers, and
-fonts are not counted).  The project is a historical what-if recreation —
-**what if the Commodore 64 had used Lisp instead of BASIC as its built-in
-language?** — aiming for a pleasant-to-use, boot-to-REPL Lisp in one page
-(version 1) or two pages (8,192 bytes, version 2, matching C64 BASIC V2's
-8 KB ROM).
+One page is **4,096 bytes** of code and constants.  The project is a
+historical what-if recreation — **what if the Commodore 64 had used Lisp
+instead of BASIC as its built-in language?** — aiming for a pleasant-to-use,
+boot-to-REPL Lisp in one page (version 1) or two pages (8,192 bytes,
+version 2, matching C64 BASIC V2's 8 KB ROM).
+
+Fonts and USB/HID drivers (and boot code) are not counted against the one-
+or two-page budget: on a real C64, the 8 KB BASIC ROM accessed the
+character-generator ROM, screen memory, and keyboard matrix directly in
+hardware, so on modern machines we do not count what must be emulated to
+provide that hardware.
 
 pagelisp was **not grown from sectorlisp**; it was inspired by both
 sectorlisp (minimal bare-metal size discipline) and newLISP (ORO memory
@@ -190,10 +195,14 @@ console does.
 
 ## Where drivers go
 
-Hardware support, USB keyboard and mouse included, does not count toward the
-4096 bytes.  On the PC it belongs with the boot code: the boot code comes
-first, the drivers follow it (past the first sector, which has no room for
-them, so the boot code loads them), and the interpreter comes after.
+Hardware support, fonts and USB/HID keyboard and mouse drivers included, does
+not count toward the one- or two-page budget (4,096 or 8,192 bytes).  On a
+real C64, the two-page BASIC ROM accessed the character-generator ROM, screen
+memory, and keyboard matrix directly in hardware; on modern machines, those
+drivers and fonts only emulate what the C64 had in silicon.  On the PC they
+belong with the boot code: the boot code comes first, the drivers follow it
+(past the first sector, which has no room for them, so the boot code loads
+them), and the interpreter comes after.
 
 ## Namespaces and the symbol tree
 

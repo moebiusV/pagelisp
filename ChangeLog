@@ -1,5 +1,11 @@
 2027-01-01  David Walther
 
+	* README.md, docs/design.md, man/pagelisp.7: note why fonts and
+	USB/HID drivers sit outside the one- or two-page budget (the C64's
+	8 KB BASIC ROM accessed character ROM, screen, and keyboard directly).
+
+2027-01-01  David Walther
+
 	* README.md, README, docs/design.md, man/pagelisp.7, NEWS: frame
 	pagelisp as a historical what-if recreation of the Commodore 64 using
 	Lisp instead of BASIC (matching BASIC V2's 8 KB / two-page ROM budget).
