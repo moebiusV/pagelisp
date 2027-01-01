@@ -5,10 +5,10 @@ must fit inside it — boot code included: newLISP's behaviour, integers,
 strings, UTF-8, tail calls, and a separate `()` from `nil`.  And an
 instruction set in which a single call costs five bytes.
 
-The verdict, for the impatient: **4,017 bytes** of x86-64 code and constants
-on bare metal (**319** bytes of BIOS boot code plus a **3,698-byte**
-interpreter core — **79 bytes free** in one page), or **3,906 bytes** as a
-Linux ELF executable (**190 free**).  It boots a PC by itself or runs under
+The verdict, for the impatient: **4,038 bytes** of x86-64 code and constants
+on bare metal (**319** bytes of BIOS boot code plus a **3,719-byte**
+interpreter core — **58 bytes free** in one page), or **3,927 bytes** as a
+Linux ELF executable (**169 free**).  It boots a PC by itself or runs under
 Linux.
 
 ```lisp
@@ -80,7 +80,8 @@ Every figure is the size of the x86-64 interpreter core (`pagelisp core` from
 | 3,728 | fifth squeeze: `vAdvance` for `vAssign`, folded nil returns, tighter `PutChar` |
 | 3,768 | `nil` and `()` part company, and a sixth squeeze |
 | 3,769 | `FRest`/`FIf` semantics fixed; `FInt`, `FNot`, `FMod`, `Arith` squeezed (`linux.S` −17 B) |
-| **3,698** | seventh squeeze: `vAdvance` for `vStep`, drop `Scratch`, `CopyBox`/`Rel` layout, `boot.S` −7 B, `linux.S` −4 B linked |
+| 3,698 | seventh squeeze: `vAdvance` for `vStep`, drop `Scratch`, `CopyBox`/`Rel` layout, `boot.S` −7 B, `linux.S` −4 B linked |
+| **3,719** | the library moves into the image and is read before the console |
 
 Who took the bytes, and how were they got back?
 
@@ -261,22 +262,22 @@ leak).  The images boot in QEMU from a floppy, a hard disk and a USB stick
 
 ## The reconstruction
 
-Where all **3,698** bytes of the interpreter core were found at the scene:
+Where all **3,719** bytes of the interpreter core were found at the scene:
 
 | part | bytes |
 |---|---:|
 | UTF-8 range table | 18 |
-| startup and read-eval-print loop | 102 |
-| reader: tokens, lists, strings, escapes, numbers | 574 |
+| startup and read-eval-print loop | 105 |
+| reader: tokens, lists, strings, escapes, numbers | 586 |
 | printer and string unpacking | 260 |
-| output, cells, free, copy | 168 |
+| output, cells, free, copy | 174 |
 | evaluator: calls, frames, bindings (incl. `CopyBox`) | 625 |
 | special forms, `push`, `pop`, `catch` | 809 |
 | list and string functions, comparisons | 356 |
 | arithmetic | 158 |
 | `length`, `append`, `int`, UTF-8 check, `print` | 225 |
 | tables: escapes, call offsets, symbols, error messages | 403 |
-| **total** | **3,698** |
+| **total** | **3,719** |
 
 There is no data section and no runtime library.  The entire interpreter is
 [amd64/pagelisp.S](amd64/pagelisp.S).
@@ -307,8 +308,8 @@ ELF header and shim) **included**.
 
 | Target | Budget | Current |
 |---|---|---|
-| **One page** (v1) | 4,096 bytes | **4,017 bytes**: boot 319 + core 3,698 (79 bytes free); Linux ELF 3,906 (190 free) |
-| **Two pages** (v2) | 8,192 bytes | **4,257 bytes**: boot 319 + core 3,938 (3,935 free); Linux ELF 4,146 (4,046 free) — `define-macro`, `lambda-macro`, `args` built; rest planned |
+| **One page** (v1) | 4,096 bytes | **4,038 bytes**: boot 319 + core 3,719 (58 bytes free); Linux ELF 3,927 (169 free) |
+| **Two pages** (v2) | 8,192 bytes | **4,278 bytes**: boot 319 + core 3,959 (3,914 free); Linux ELF 4,167 (4,025 free) — `define-macro`, `lambda-macro`, `args` built; rest planned |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the
@@ -361,8 +362,7 @@ are not yet built.  Tested in QEMU, not yet on real hardware.
 
 ## Where it is going
 
-pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: embed
-`lib/pagelisp.lsp` into the image, build out page 2 (`map`/`filter`/`clean`/
+pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (`map`/`filter`/`clean`/
 `fold`, anaphoric variables, red-black symbol tree, namespaces, floating point,
 line editing), build the KERNAL layer (USB/HID drivers, fixed jump table,
 scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke

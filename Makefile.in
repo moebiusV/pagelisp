@@ -25,7 +25,7 @@ TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
 	tests/drive.c tests/expect x86/sectorlisp.S amd64/core.S amd64/linux.S amd64/boot.S \
-	amd64/pagelisp.S tests/nl tests/library.lsp lib \
+	amd64/pagelisp.S amd64/lib.S tests/nl tests/library.lsp lib \
 	$(TESTS:%=tests/%.lisp)
 
 X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
@@ -74,8 +74,8 @@ text-bytes = $$($(OBJCOPY) -O binary -j .text $(1) /dev/stdout | wc -c)
 check-bare = @n=$$(($(boot-bytes) + $(text-bytes))); \
 	if [ $$n -gt $(2) ]; then \
 		echo "$@: $$n bytes with boot code, more than $(2)" >&2; exit 1; fi
-# check-elf LIMIT: the whole file.
-check-elf = @n=$$(wc -c < $@); \
+# check-elf LIMIT: the whole file but the embedded library.
+check-elf = @n=$$(($$(wc -c < $@) - $(call text-bytes,amd64/lib.o))); \
 	if [ $$n -gt $(1) ]; then \
 		echo "$@: $$n bytes, more than $(1)" >&2; exit 1; fi
 
@@ -96,19 +96,23 @@ amd64/pagelisp.o: amd64/pagelisp.S
 amd64/pagelisp-check.o: amd64/pagelisp.S
 	$(AS) --defsym CHECK=1 -o $@ amd64/pagelisp.S
 
-amd64/pagelisp: amd64/linux.o amd64/pagelisp.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp.o
+amd64/pagelisp: amd64/linux.o amd64/pagelisp.o amd64/lib.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp.o amd64/lib.o
 	$(call check-elf,4096)
 	chmod +x $@
 
-amd64/pagelisp-check: amd64/linux.o amd64/pagelisp-check.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp-check.o
+amd64/pagelisp-check: amd64/linux.o amd64/pagelisp-check.o amd64/lib.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp-check.o amd64/lib.o
 	chmod +x $@
 
-amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o
-	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp.o
+amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o amd64/lib.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp.o amd64/lib.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp.o,4096)
+
+# The library follows the core in every pagelisp image.
+amd64/lib.o: amd64/lib.S lib/pagelisp.lsp
+	$(AS) -o $@ amd64/lib.S
 
 # Version 2, two pages: the same source with PAGE2 defined.
 amd64/pagelisp2.o: amd64/pagelisp.S
@@ -117,17 +121,17 @@ amd64/pagelisp2.o: amd64/pagelisp.S
 amd64/pagelisp2-check.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 --defsym CHECK=1 -o $@ amd64/pagelisp.S
 
-amd64/pagelisp2: amd64/linux.o amd64/pagelisp2.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2.o
+amd64/pagelisp2: amd64/linux.o amd64/pagelisp2.o amd64/lib.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2.o amd64/lib.o
 	$(call check-elf,8192)
 	chmod +x $@
 
-amd64/pagelisp2-check: amd64/linux.o amd64/pagelisp2-check.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2-check.o
+amd64/pagelisp2-check: amd64/linux.o amd64/pagelisp2-check.o amd64/lib.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2-check.o amd64/lib.o
 	chmod +x $@
 
-amd64/pagelisp2.bin: amd64/boot.o amd64/pagelisp2.o
-	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp2.o
+amd64/pagelisp2.bin: amd64/boot.o amd64/pagelisp2.o amd64/lib.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp2.o amd64/lib.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp2.o,8192)
 
@@ -157,11 +161,10 @@ ifeq (@NATIVE_PAGELISP@,)
 	@echo "SKIP pagelisp: not an x86-64 Linux host"
 else
 	$(call run-nl,pagelisp,,amd64/pagelisp-check,$(NL_TESTS) differ)
-	@cat lib/pagelisp.lsp tests/library.lsp > tests/library.in; \
-	if tests/drive tests/library.in amd64/pagelisp-check | sed '/^$$/d' \
+	@if tests/drive tests/library.lsp amd64/pagelisp-check | sed '/^$$/d' \
 	    | cmp -s - tests/expect/library.out; \
-	then echo "PASS pagelisp library"; rm -f tests/library.in; \
-	else echo "FAIL pagelisp library (tests/library.in)"; exit 1; fi
+	then echo "PASS pagelisp library"; \
+	else echo "FAIL pagelisp library"; exit 1; fi
 endif
 
 check-pagelisp-bare: tests/drive @PAGELISP_IMAGE@
@@ -169,11 +172,10 @@ ifeq (@PAGELISP_IMAGE@,)
 	@echo "SKIP pagelisp bare: no qemu-system-x86_64 or x86-64 assembler"
 else
 	$(call run-nl,pagelisp-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/pagelisp.bin,$(NL_TESTS) differ)
-	@cat lib/pagelisp.lsp tests/library.lsp > tests/library-bare.in; \
-	if tests/drive -w '$(BOOTED)' tests/library-bare.in $(AMD64_RUN)amd64/pagelisp.bin | sed '/^$$/d' \
+	@if tests/drive -w '$(BOOTED)' tests/library.lsp $(AMD64_RUN)amd64/pagelisp.bin | sed '/^$$/d' \
 	    | cmp -s - tests/expect/library.out; \
-	then echo "PASS pagelisp-bare library"; rm -f tests/library-bare.in; \
-	else echo "FAIL pagelisp-bare library (tests/library-bare.in)"; exit 1; fi
+	then echo "PASS pagelisp-bare library"; \
+	else echo "FAIL pagelisp-bare library"; exit 1; fi
 endif
 
 check-pagelisp2: tests/drive $(NATIVE_PAGELISP2)
@@ -181,11 +183,10 @@ ifeq (@NATIVE_PAGELISP@,)
 	@echo "SKIP pagelisp2: not an x86-64 Linux host"
 else
 	$(call run-nl,pagelisp2,,amd64/pagelisp2-check,$(NL_TESTS) differ $(NL2_TESTS))
-	@cat lib/pagelisp.lsp tests/library.lsp > tests/library2.in; \
-	if tests/drive tests/library2.in amd64/pagelisp2-check | sed '/^$$/d' \
+	@if tests/drive tests/library.lsp amd64/pagelisp2-check | sed '/^$$/d' \
 	    | cmp -s - tests/expect/library.out; \
-	then echo "PASS pagelisp2 library"; rm -f tests/library2.in; \
-	else echo "FAIL pagelisp2 library (tests/library2.in)"; exit 1; fi
+	then echo "PASS pagelisp2 library"; \
+	else echo "FAIL pagelisp2 library"; exit 1; fi
 endif
 
 check-pagelisp2-bare: tests/drive $(PAGELISP2_IMAGE)
@@ -193,11 +194,10 @@ ifeq (@PAGELISP_IMAGE@,)
 	@echo "SKIP pagelisp2 bare: no qemu-system-x86_64 or x86-64 assembler"
 else
 	$(call run-nl,pagelisp2-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/pagelisp2.bin,$(NL_TESTS) differ $(NL2_TESTS))
-	@cat lib/pagelisp.lsp tests/library.lsp > tests/library2-bare.in; \
-	if tests/drive -w '$(BOOTED)' tests/library2-bare.in $(AMD64_RUN)amd64/pagelisp2.bin | sed '/^$$/d' \
+	@if tests/drive -w '$(BOOTED)' tests/library.lsp $(AMD64_RUN)amd64/pagelisp2.bin | sed '/^$$/d' \
 	    | cmp -s - tests/expect/library.out; \
-	then echo "PASS pagelisp2-bare library"; rm -f tests/library2-bare.in; \
-	else echo "FAIL pagelisp2-bare library (tests/library2-bare.in)"; exit 1; fi
+	then echo "PASS pagelisp2-bare library"; \
+	else echo "FAIL pagelisp2-bare library"; exit 1; fi
 endif
 
 # The image on a stick of 1 MB, which has no geometry, and of 64 MB.
@@ -259,8 +259,8 @@ endif
 size-bare = core=$$($(OBJCOPY) -O binary -j .text $(2) /dev/stdout | wc -c); n=$$(($(boot-bytes) + core)); \
 	printf '%-24s %s\n' '$(1) core' $$core; \
 	printf '%-24s %s (%s free)\n' '$(1) boot + core' $$n $$(($(3) - n))
-# size-elf NAME, PAGES-BYTES
-size-elf = n=$$(wc -c < amd64/$(1)); \
+# size-elf NAME, PAGES-BYTES: without the embedded library.
+size-elf = n=$$(($$(wc -c < amd64/$(1)) - $(call text-bytes,amd64/lib.o))); \
 	printf '%-24s %s (%s free)\n' '$(1) Linux ELF file' $$n $$(($(2) - n))
 
 # Bytes of code and constants: the image up to the boot sector padding.
@@ -290,6 +290,7 @@ ifneq (@NATIVE@,)
 	@$(MAKE) -s amd64/pagelisp amd64/pagelisp2
 	@$(call size-elf,pagelisp,4096)
 	@$(call size-elf,pagelisp2,8192)
+	@printf '%-24s %s (not counted)\n' 'embedded library' $(call text-bytes,amd64/lib.o)
 endif
 
 install: all
@@ -328,7 +329,7 @@ clean:
 	rm -f amd64/pagelisp.o amd64/pagelisp-check.o amd64/pagelisp
 	rm -f amd64/pagelisp-check amd64/pagelisp.bin
 	rm -f amd64/pagelisp2.o amd64/pagelisp2-check.o amd64/pagelisp2
-	rm -f amd64/pagelisp2-check amd64/pagelisp2.bin
+	rm -f amd64/pagelisp2-check amd64/pagelisp2.bin amd64/lib.o
 	rm -f tests/library2.in tests/library2-bare.in
 	rm -f $(NL2_TESTS:%=tests/%.out) $(NL2_TESTS:%=tests/%.want)
 	rm -f $(NL2_TESTS:%=tests/%.log)

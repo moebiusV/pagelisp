@@ -1,5 +1,14 @@
 2027-01-01  David Walther
 
+	* amd64/lib.S: new; lib/pagelisp.lsp, a carriage return and a NUL
+	follow the core in the image; kEnd moves here.
+	* amd64/pagelisp.S (Lisp, Advance, PutChar): read the source at %r14
+	before the console; write nothing until it ends.  (kTableEnd): new.
+	* Makefile.in: link amd64/lib.o; do not count it toward a page; the
+	library tests no longer type the library in.
+	* tests/expect/library.out, man/pagelisp.7, README.md, docs/design.md,
+	NEWS: update.
+
 	* amd64/boot.S (Boot, Chs, Loaded): shr/jnc, mov $18,%cl, keep last
 	head in high byte of %di, reuse %al for PD+10 (326 to 319 bytes).
 	* amd64/linux.S (RawGet): dec/jnz instead of cmp $1/jne (-1 byte;

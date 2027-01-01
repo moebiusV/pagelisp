@@ -55,11 +55,12 @@ first written:
 | `nil` and `()` apart, after a sixth squeeze         |   +40 |
 | fix `FRest`/`FIf`; squeeze `FInt`, `FNot`, `xchg`   |    +1 |
 | seventh squeeze (`vAdvance`, `CopyBox`/`Rel`, drop `Scratch`) |   -71 |
-| total                                               |  3698 |
+| the library embedded, read before the console       |   +21 |
+| total                                               |  3719 |
 
 The table is the core alone.  With the 319 bytes of boot code version 1 is
-4,017 bytes, so **79 bytes are left**.  The Linux ELF file is 3,906 bytes
-(190 left).  The build refuses either over 4,096.
+4,038 bytes, so **58 bytes are left**.  The Linux ELF file is 3,927 bytes
+(169 left).  The build refuses either over 4,096.
 
 Version 2, two pages: everything in version 1, and
 
@@ -80,17 +81,18 @@ Version 2, two pages: everything in version 1, and
 - more string and math functions (which ones: details tbd).
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 3,938 bytes
-(4,257 with the boot code; 4,146 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 3,959 bytes
+(4,278 with the boot code; 4,167 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
 `lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?` so far.  A
 later page may build some in.
 
-The library's text will be appended to the end of the binary, and the reader
-will read it from memory before it reads the console, much as newLISP runs
-the source linked into its own executable.  Not yet built (details tbd).
+The library's text follows the interpreter in the image, and the reader reads
+it from memory before it reads the console, much as newLISP runs the source
+linked into its own executable.  Nothing is echoed or printed until it is
+read.  An expression left open in the library goes on into the console.
 
 Drivers and fonts count toward neither.
 

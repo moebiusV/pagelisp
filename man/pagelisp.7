@@ -98,10 +98,9 @@ not evaluated.
 .SS Library
 Functions written in Lisp:
 .B zero? empty?
-They are in
-.IR PREFIX /share/pagelisp/lib/pagelisp.lsp ;
-give it to the interpreter ahead of your own input, for example
-.B cat pagelisp.lsp \- | pagelisp
+They are part of the image and are read at startup, silently.
+Their source is
+.IR PREFIX /share/pagelisp/lib/pagelisp.lsp .
 .SH BOOTING
 .B amd64/pagelisp.bin
 and

@@ -1,4 +1,8 @@
 1.0 (unreleased)
+  - The library, lib/pagelisp.lsp, is part of every pagelisp image and is read
+    silently before the console: zero? and empty? are there at boot.  Its text
+    is not counted toward a page.  Version 1 is 4038 bytes on bare metal (58
+    free) and 3927 as a Linux ELF (169 free); version 2 is 4278 and 4167.
   - Seventh size squeeze: swap vStep for vAdvance in the vtable, drop
     Scratch in favour of *vChars, share JStep/JMakeString/JBoxInt/RetT0/5b,
     move RetNil0/CopyBox/Rel/FAnd/FOr/FEval for short branches, tighten

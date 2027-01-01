@@ -17,7 +17,7 @@
 // Memory is ORO: every cell has one owner.  Eval returns a value the caller
 // owns and must Free or hand on.
 //
-// ebp nil    ecx top of the cells    bl lookahead
+// ebp nil    ecx top of the cells    bl lookahead    r14d source
 // Eval, Step, Copy, Cons and the printer keep ecx, ebp and ebx only.
 //
 // The platform supplies RawGet (byte in %al) and RawPut (byte from %al), both
@@ -69,7 +69,7 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kArgs, kLiveEnd + 5
 	.set	kLambdaMacro, kLiveNil + (kLambdaMacroInit - kNilInit)
 	.else
-	.set	kLiveEnd, kLiveTable + (kEnd - kTableInit)
+	.set	kLiveEnd, kLiveTable + (kTableEnd - kTableInit)
 	.endif
 	.set	kNil, kLiveNil
 	.set	kEmpty, kLiveNil + oEmpty
@@ -110,11 +110,12 @@ Lisp:	mov	$kLiveNil,%ebp
 	mov	$kLiveEnd,%eax
 	stosl					# vEnd at -31(%rbp)
 	lea	oTable(%rbp),%edi
-	mov	$kEnd-kTableInit,%cx
+	mov	$kTableEnd+1-kTableInit,%cx
 	rep	movsb
+	mov	%esi,%r14d			# the library, read first
 	.ifdef	PAGE2
 	lea	oEmpty(%rbp),%eax
-	mov	%eax,-9(%rdi)			# $args is ()
+	mov	%eax,-10(%rdi)			# $args is ()
 	.endif
 	pop	%rcx
 	.ifdef	CHECK
@@ -180,8 +181,15 @@ Delim:	cmp	$'!',%dl			# CF=1 iff <= ' '
 	cmp	$3,%dl				# CF=1 iff ' ( )
 1:	ret
 
-// Advance: al = the lookahead byte, bl = the next one, echoed.
-Advance:call	RawGet
+// Advance: al = the lookahead byte, bl = the next one, echoed.  It comes
+// from the source at r14 up to its NUL, then from the console.
+Advance:mov	(%r14),%al
+	test	%al,%al
+	jz	5f
+	inc	%r14d
+	jmp	6f
+5:	call	RawGet
+6:
 	push	%rdi
 	xor	%edi,%edi
 	xchg	%edi,oRun(%rbp)
@@ -548,6 +556,7 @@ Chars:	lea	SCRATCH(%rcx),%edi
 	jz	1f
 	cmp	%ebp,%eax
 	jb	Unpack
+CharRet:
 1:	ret
 
 // Unpack2(ax): si and di around a string's bytes, in the second buffer.
@@ -578,6 +587,8 @@ PutChar:push	%rdi
 	pop	%rdi
 	ret
 2:	pop	%rdi
+	cmpb	$0,(%r14)			# nothing shows while the
+	jnz	CharRet				# library is read
 	cmp	$'\r',%al
 	jne	1f
 	call	RawPut
@@ -2028,7 +2039,8 @@ kSymEnd:
 	.long	0				# its value, nil at startup
 	.ascii	"$args"
 	.endif
-kEnd:	.byte	0				# ends the last name
+kTableEnd:
+	.byte	0				# ends the last name
 
 	.if	(kTableInit-kNilInit-oTable) | (kTrueInit-kNilInit-oTrue) | (kQuoteInit-kNilInit-oQuote) | (kEmptyInit-kNilInit-oEmpty)
 	.error	"symbol offsets are wrong"
