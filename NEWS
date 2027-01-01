@@ -1,4 +1,12 @@
 1.0 (unreleased)
+  - Seventh size squeeze: swap vStep for vAdvance in the vtable, drop
+    Scratch in favour of *vChars, share JStep/JMakeString/JBoxInt/RetT0/5b,
+    move RetNil0/CopyBox/Rel/FAnd/FOr/FEval for short branches, tighten
+    Advance/Intern/Digits/PrintQuoted/Lambda/PopIt/CharEnd/Compare/FInt/
+    FString/Lisp, shrink boot.S by 7 bytes (319) and linux.S by 1 byte
+    (-4 bytes linked via .balign 4).  Version 1 is 4017 bytes on bare metal
+    (boot 319 + core 3698, 79 free) and 3906 bytes as a Linux ELF (190 free).
+    Version 2 core is 3938 bytes (4257 bare metal, 4146 Linux ELF).
   - Fix (rest 'foo)/(rest nil) returning foo/nil (now nil, () gives ()) and
     (if '() x) returning nil (now ()); protect $args from user mutation and
     make (args -N) past the front return nil (checking oState after Num).

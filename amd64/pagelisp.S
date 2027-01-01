@@ -55,7 +55,7 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	vEvalNext, -71
 	.set	vEvalAx, -79
 	.set	vTake, -87
-	.set	vStep, -95
+	.set	vAdvance, -95
 	.set	vEval, -103
 	.set	vPutChar, -111
 	.set	vFalsy, -119
@@ -110,7 +110,7 @@ Lisp:	mov	$kLiveNil,%ebp
 	mov	$kLiveEnd,%eax
 	stosl					# vEnd at -31(%rbp)
 	lea	oTable(%rbp),%edi
-	mov	$kEnd-kTableInit,%ecx
+	mov	$kEnd-kTableInit,%cx
 	rep	movsb
 	.ifdef	PAGE2
 	lea	oEmpty(%rbp),%eax
@@ -154,8 +154,8 @@ GetToken:					# -> al, token at (cx)..(di)
 	cmp	$' ',%al
 	jbe	2f
 	stosb
-	mov	%eax,%esi
-2:	call	Advance			# al = the byte just used
+	xchg	%eax,%esi
+2:	call	*vAdvance(%rbp)			# al = the byte just used
 	cmp	$' ',%al
 	jbe	1b
 	cmp	$'{',%al
@@ -183,7 +183,8 @@ Delim:	cmp	$'!',%dl			# CF=1 iff <= ' '
 // Advance: al = the lookahead byte, bl = the next one, echoed.
 Advance:call	RawGet
 	push	%rdi
-	mov	oRun(%rbp),%edi
+	xor	%edi,%edi
+	xchg	%edi,oRun(%rbp)
 	test	%al,%al
 	jns	2f
 	test	%edi,%edi			# collect a run of 80..FF
@@ -203,8 +204,7 @@ Advance:call	RawGet
 	jnc	4f
 	mov	$kBadUtf8,%eax			# read on, evaluate nothing
 	call	Raise
-4:	andl	$0,oRun(%rbp)
-	pop	%rdx
+4:	pop	%rdx
 	pop	%rsi
 	pop	%rax
 3:	pop	%rdi
@@ -256,7 +256,6 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 	dec	%edi
 	jmp	1b
 3:	mov	%ebp,-4(%rdi)			# a new symbol is nil
-	mov	%edi,%eax
 	rep	movsb
 4:	pop	%rcx
 	ret
@@ -284,10 +283,11 @@ GetObject:					# GetObject(al): eax
 
 // {raw text}, in which braces nest.
 ReadBraces:
-	call	Scratch
+	xor	%eax,%eax
+	call	*vChars(%rbp)
 	push	$1
 	pop	%rdx
-1:	call	Advance
+1:	call	*vAdvance(%rbp)
 	cmp	$'{',%al
 	jne	2f
 	inc	%edx
@@ -320,13 +320,13 @@ MakeString:
 	ret
 
 ReadString:
-	call	Scratch
-1:	call	Advance
+	call	*vChars(%rbp)
+1:	call	*vAdvance(%rbp)
 	cmp	$'"',%al
 	je	MakeString
 	cmp	$'\\',%al
 	jne	2f
-	call	Advance
+	call	*vAdvance(%rbp)
 	cmp	$'u',%al
 	je	5f
 	cmp	$'x',%al
@@ -375,7 +375,7 @@ ReadString:
 9:	shr	$6,%eax
 	or	$0xc0,%al
 10:	stosb
-	mov	%edx,%eax
+	xchg	%edx,%eax
 	and	$0x3f,%al
 	or	$0x80,%al
 	jmp	2b
@@ -384,10 +384,9 @@ ReadString:
 Digits:	push	%rsi
 	push	%rdi
 	movzbl	%al,%edi
-	shr	$8,%eax
-	movzbl	%al,%esi
+	movzbl	%ah,%esi
 2:	imul	%edi,%edx
-	call	Advance
+	call	*vAdvance(%rbp)
 	sub	$'0',%al
 	cmp	$9,%al
 	jbe	1f
@@ -501,7 +500,7 @@ PrintQuoted:
 1:	cmp	%edi,%esi
 	je	5f
 	lodsb
-	mov	%al,%dl
+	xchg	%eax,%edx
 	push	%rsi
 	mov	$kEscapes,%esi
 6:	lodsw
@@ -509,29 +508,29 @@ PrintQuoted:
 	je	7f
 	cmp	%ah,%dl
 	jne	6b
-	mov	%al,%dl
+	xchg	%eax,%edx
 	pop	%rsi
 	jmp	3f
 7:	pop	%rsi
 	xchg	%edx,%eax
 	cmp	$32,%al
 	jae	4f
-	movzbl	%al,%eax			# \0dd
+	xchg	%edx,%eax
+3:	mov	$'\\',%al
+	call	*vPutChar(%rbp)
+	xchg	%edx,%eax
+	cmp	$32,%al
+	jae	4f
+	xor	%ah,%ah				# \0dd
 	mov	$10,%dl
 	div	%dl
 	add	$0x3030,%ax
 	xchg	%eax,%edx
-	mov	$'\\',%al
-	call	*vPutChar(%rbp)
 	mov	$'0',%al
 	call	*vPutChar(%rbp)
 	mov	%dl,%al
 	call	*vPutChar(%rbp)
 	mov	%dh,%al
-	jmp	4f
-3:	mov	$'\\',%al
-	call	*vPutChar(%rbp)
-	mov	%dl,%al
 4:	call	*vPutChar(%rbp)
 	jmp	1b
 5:	mov	$'"',%al
@@ -542,13 +541,9 @@ PrintQuoted:
 // length, the others the next one's address and four bytes.  Its value is the first cell's address with the
 // sign bit off and bit 0 on; an integer's is its cell with the sign bit off.
 
-// Scratch: si and di at the start of the string buffer.
-Scratch:lea	SCRATCH(%rcx),%edi
-	mov	%edi,%esi
-	ret
-
 // Chars(ax): si and di around the string's bytes, none if not a string.
-Chars:	call	Scratch
+Chars:	lea	SCRATCH(%rcx),%edi
+	mov	%edi,%esi
 	test	$1,%al
 	jz	1f
 	cmp	%ebp,%eax
@@ -668,18 +663,6 @@ Copy:	test	%eax,%eax
 	call	*vCopy(%rbp)			# the car
 	pop	%rdx
 	jmp	*vCons(%rbp)
-CopyBox:cmp	%ebp,%eax
-	jae	2f				# a symbol
-	test	$1,%al
-	jnz	1f
-	call	IntOf
-	jmp	BoxInt
-1:	push	%rsi
-	call	Scratch
-	call	Unpack
-	call	MakeString
-	pop	%rsi
-2:	ret
 
 // ---------------------------------------------------------------- evaluator
 // Eval makes an activation on the stack and calls Step.  A tail expression is
@@ -694,6 +677,9 @@ CopyBox:cmp	%ebp,%eax
 //	48 saves		(symbol old symbol old ...)
 // A frame made while arguments are evaluated has only the first five.
 
+RetNil0:mov	%ebp,%eax
+	ret
+
 Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 	jne	RetNil0
 	test	%esi,%esi
@@ -706,7 +692,7 @@ Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 	push	$0
 	pushq	oFrames(%rbp)
 	mov	%rsp,oFrames(%rbp)
-	call	*vStep(%rbp)
+	call	Step
 1:	mov	40(%rsp),%esi
 	test	%esi,%esi
 	jns	2f
@@ -733,10 +719,20 @@ Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 	pop	%rax
 	popq	oFrames(%rbp)
 	add	$48,%rsp
-LX1:	ret
-
-RetNil0:mov	%ebp,%eax
 	ret
+
+CopyBox:cmp	%ebp,%eax
+	jae	2f				# a symbol
+	test	$1,%al
+	jnz	1f
+	call	IntOf
+	jmp	BoxInt
+1:	push	%rsi
+	call	*vChars(%rbp)
+	call	MakeString
+	pop	%rsi
+2:
+LX1:	ret
 
 Step:	mov	%esi,%eax			# Step(si): eax
 	test	%esi,%esi
@@ -834,18 +830,13 @@ FApply:	call	*vEvalNext(%rbp)
 Lambda:	push	%rax				# the function
 	push	%rsi				# the values
 	mov	oFrames(%rbp),%rdi
-	mov	16(%rdi),%eax
-	andl	$0,40(%rdi)
-	push	%rdx
-	push	%rdi
-	call	*vFree(%rbp)
-	pop	%rdi
-	pop	%rdx
-	mov	%edx,16(%rdi)
-	pop	%rdx				# the values
-	pop	%rax
 	mov	%eax,8(%rdi)
-	xchg	%eax,%esi
+	andl	$0,40(%rdi)
+	xchg	%edx,16(%rdi)
+	xchg	%edx,%eax
+	call	*vFree(%rbp)
+	pop	%rdx				# the values
+	pop	%rsi				# the function
 	call	*vNext(%rbp)				# "lambda"
 	call	*vNext(%rbp)				# ax = params, si = body
 	push	%rsi
@@ -877,7 +868,7 @@ Body:	mov	%ebp,%eax
 	mov	%esi,40(%rdi)
 	mov	(%rsi),%esi
 	mov	%esi,32(%rdi)
-	jmp	*vStep(%rbp)
+	jmp	Step
 
 FLet:	call	*vNext(%rbp)			# (let ((a x) ...) body...)
 	push	%rsi				# (let (a x ...) body...)
@@ -954,12 +945,12 @@ Values:	test	%eax,%eax
 	jns	Evlis
 	cmpl	$kLambdaMacro,(%rax)
 	jne	Evlis
-	mov	%esi,%eax
+	xchg	%esi,%eax
 	jmp	*vCopy(%rbp)
 
 // BindArgs(si): bind $args to a copy of the values no parameter took.
 BindArgs:
-	mov	%esi,%eax
+	xchg	%esi,%eax
 	call	*vCopy(%rbp)
 	cmp	$kEmpty,%eax
 	jne	1f
@@ -1062,7 +1053,7 @@ FQuote:	call	*vNext(%rbp)
 	jmp	*vCopy(%rbp)
 
 FLambda:push	%rax				# (lambda . args), itself
-	mov	%esi,%eax
+	xchg	%esi,%eax
 	call	*vCopy(%rbp)
 	xchg	%eax,%edx
 	pop	%rax
@@ -1137,21 +1128,21 @@ FSet:	pushq	vEvalNext(%rbp)
 
 FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	test	%esi,%esi
-	jns	2f				# one left: the else, or none
+	jns	JStep				# one left: the else, or none
 	call	*vEvalAx(%rbp)
 	call	*vFalsy(%rbp)
 	jbe	1f
 	call	*vFree(%rbp)
 	call	*vNext(%rbp)
-	jmp	2f
+	jmp	JStep
 1:	push	%rax
 	call	*vNext(%rbp)
 	pop	%rax
 	test	%esi,%esi
 	js	FIf
 LX4:	ret
-2:	xchg	%eax,%esi
-	jmp	*vStep(%rbp)
+JStep:	xchg	%eax,%esi
+JStep1:	jmp	Step
 
 FCond:	call	*vNext(%rbp)				# (cond (c body...) ...)
 	cmp	%ebp,%eax
@@ -1171,6 +1162,39 @@ FCond:	call	*vNext(%rbp)				# (cond (c body...) ...)
 	mov	%edx,%esi
 	call	*vFree(%rbp)
 	jmp	Body
+
+// and, or: go on while (result is not nil) is what is on the stack.
+FAnd:	push	$1
+	lea	oTrue(%rbp),%eax
+	jmp	1f
+FOr:	push	$0
+	mov	%ebp,%eax
+1:	test	%esi,%esi
+	jns	2f
+	call	*vFree(%rbp)
+	call	*vNext(%rbp)
+	test	%esi,%esi
+	jns	3f				# the last is run in place
+	call	*vEvalAx(%rbp)
+	call	*vFalsy(%rbp)
+	seta	%dl
+	cmp	%dl,(%rsp)
+	je	1b
+2:	pop	%rdx
+	ret
+3:	pop	%rdx
+	jmp	JStep
+
+// (eval x) and (apply f values) are forms so that they can end in a tail.
+FEval:	call	*vEvalNext(%rbp)
+	mov	%eax,%esi
+	mov	oFrames(%rbp),%rdi		# keep the code while it runs
+	mov	16(%rdi),%edx
+	push	%rdi
+	call	*vCons(%rbp)
+	pop	%rdi
+	mov	%eax,16(%rdi)
+	jmp	JStep1
 
 FWhile:	call	*vNext(%rbp)				# (while c body...)
 	push	%rbp				# the result so far
@@ -1198,40 +1222,6 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 	pop	%rax
 	pop	%rax
 	ret
-
-// and, or: go on while (result is not nil) is what is on the stack.
-FAnd:	push	$1
-	lea	oTrue(%rbp),%eax
-	jmp	1f
-FOr:	push	$0
-	mov	%ebp,%eax
-1:	test	%esi,%esi
-	jns	2f
-	call	*vFree(%rbp)
-	call	*vNext(%rbp)
-	test	%esi,%esi
-	jns	3f				# the last is run in place
-	call	*vEvalAx(%rbp)
-	call	*vFalsy(%rbp)
-	seta	%dl
-	cmp	%dl,(%rsp)
-	je	1b
-2:	pop	%rdx
-	ret
-3:	pop	%rdx
-	xchg	%eax,%esi
-	jmp	*vStep(%rbp)
-
-// (eval x) and (apply f values) are forms so that they can end in a tail.
-FEval:	call	*vEvalNext(%rbp)
-	mov	%eax,%esi
-	mov	oFrames(%rbp),%rdi		# keep the code while it runs
-	mov	16(%rdi),%edx
-	push	%rdi
-	call	*vCons(%rbp)
-	pop	%rdi
-	mov	%eax,16(%rdi)
-	jmp	*vStep(%rbp)
 
 LetSplit:
 	test	%esi,%esi
@@ -1395,15 +1385,13 @@ PopIt:	push	%rax
 	jmp	1b
 2:	mov	4(%rax),%edx			# unlink the cell
 	mov	%edx,(%rdi)
-	mov	(%rax),%edx			# take what it held
-	mov	oFree(%rbp),%edi
-	mov	%edi,(%rax)
+	mov	oFree(%rbp),%edx		# take what it held
+	xchg	%edx,(%rax)
 	mov	%eax,oFree(%rbp)
 	xchg	%edx,%eax
 	jmp	9f
 8:	mov	$kPopRunning,%eax
 	call	Raise
-	jmp	9f
 7:	mov	%ebp,%eax
 9:	pop	%rdx
 	ret
@@ -1525,69 +1513,6 @@ FNot:	call	*vNext(%rbp)
 5:	mov	%ebp,%eax
 	ret
 
-FFirst:	call	*vNext(%rbp)			# the list or string
-	cmp	%ebp,%eax
-	jb	1f
-	xchg	%eax,%esi
-	jmp	*vTake(%rbp)
-1:	test	$1,%al
-	jz	5b
-	call	*vChars(%rbp)
-	call	CharEnd
-	mov	%edx,%edi
-	jmp	MakeString
-
-FRest:	call	*vNext(%rbp)
-	cmp	%ebp,%eax
-	jb	1f
-	test	%eax,%eax
-	js	2f
-	call	*vFalsy(%rbp)
-	jne	5b
-	ret
-2:	xchg	%eax,%esi
-	call	*vNext(%rbp)
-	xchg	%esi,%eax
-	jmp	*vCopy(%rbp)
-1:	test	$1,%al
-	jz	5b
-	call	*vChars(%rbp)
-	call	CharEnd
-	mov	%edx,%esi
-	jmp	MakeString
-
-// Scratch: (moved above Unpack)
-// CharEnd(si, di): dx = the end of the first character.
-CharEnd:mov	%esi,%edx
-	cmp	%edi,%edx
-	je	2f
-1:	inc	%edx
-	cmp	%edi,%edx
-	je	2f
-	mov	(%rdx),%al
-	and	$0xc0,%al
-	cmp	$0x80,%al
-	je	1b
-2:	ret
-
-FCons:	call	*vTake(%rbp)
-	push	%rax
-	lea	oEmpty(%rbp),%edx
-	test	%esi,%esi
-	jns	2f
-	call	*vTake(%rbp)
-	test	%eax,%eax
-	js	1f
-	cmp	%edx,%eax
-	je	2f
-	call	*vCons(%rbp)				# an atom: make it a list
-1:	xchg	%eax,%edx
-2:	pop	%rax
-	jmp	*vCons(%rbp)
-
-FList:	xchg	%esi,%eax
-	jmp	*vCopy(%rbp)
-
 // Comparisons.  The builtin's own name, which ax points at, says what is
 // asked: its first letter is the wanted result, '<' '=' or '>', and a second
 // letter '=' allows equal too.
@@ -1613,11 +1538,70 @@ Rel:	movzwl	(%rax),%eax
 3:	xchg	%eax,%edx
 	jmp	1b
 4:	pop	%rax
-	mov	%ebp,%eax
-	ret
+	jmp	5b
 2:	pop	%rax
-RetT:	lea	oTrue(%rbp),%eax
+	jmp	RetT0
+
+FFirst:	call	*vNext(%rbp)			# the list or string
+	cmp	%ebp,%eax
+	jb	1f
+	xchg	%eax,%esi
+	jmp	*vTake(%rbp)
+1:	test	$1,%al
+	jz	5b
+	call	*vChars(%rbp)
+	call	CharEnd
+	mov	%edx,%edi
+	jmp	JMakeString
+
+FRest:	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jb	1f
+	test	%eax,%eax
+	js	2f
+	call	*vFalsy(%rbp)
+	jne	5b
 	ret
+2:	xchg	%eax,%esi
+	call	*vNext(%rbp)
+	xchg	%esi,%eax
+	jmp	*vCopy(%rbp)
+1:	test	$1,%al
+	jz	5b
+	call	*vChars(%rbp)
+	call	CharEnd
+	mov	%edx,%esi
+JMakeString:
+	jmp	MakeString
+
+// CharEnd(si, di): dx = the end of the first character.
+CharEnd:mov	%esi,%edx
+	cmp	%edi,%edx
+	je	2f
+1:	inc	%edx
+	cmp	%edi,%edx
+	je	2f
+	cmpb	$0xc0,(%rdx)			# signed: 80..BF are below
+	jl	1b
+2:	ret
+
+FCons:	call	*vTake(%rbp)
+	push	%rax
+	lea	oEmpty(%rbp),%edx
+	test	%esi,%esi
+	jns	2f
+	call	*vTake(%rbp)
+	test	%eax,%eax
+	js	1f
+	cmp	%edx,%eax
+	je	2f
+	call	*vCons(%rbp)				# an atom: make it a list
+1:	xchg	%eax,%edx
+2:	pop	%rax
+	jmp	*vCons(%rbp)
+
+FList:	xchg	%esi,%eax
+	jmp	*vCopy(%rbp)
 
 // Compare(ax, dx): al = -1, 0 or 1, or 2 for things without an order.
 Compare:cmp	%edx,%eax
@@ -1636,7 +1620,7 @@ Compare:cmp	%edx,%eax
 	pop	%rdi
 	test	%al,%al
 	jnz	5f
-	mov	%edi,%eax
+	xchg	%edi,%eax
 	jmp	Compare
 2:	cmp	%ebp,%eax			# both boxed, and alike?
 	jae	5f
@@ -1654,8 +1638,7 @@ Compare:cmp	%edx,%eax
 	cmp	(%rdx),%rax
 	setg	%al
 	setl	%dl
-	sub	%dl,%al
-	ret
+	jmp	8f
 3:	push	%rsi				# two strings
 	push	%rax
 	xchg	%edx,%eax
@@ -1680,7 +1663,7 @@ Compare:cmp	%edx,%eax
 	pop	%rsi
 	seta	%al
 	setb	%dl
-	sub	%dl,%al
+8:	sub	%dl,%al
 	ret
 5:	mov	$2,%al
 	ret
@@ -1731,7 +1714,7 @@ Arith:	call	Num
 	call	*(%rsp)
 	jmp	1b
 2:	pop	%rdx
-	jmp	BoxInt
+	jmp	JBoxInt
 
 // Num(si): rax = the next argument, which must be an integer.
 Num:	call	*vNext(%rbp)
@@ -1759,24 +1742,25 @@ FLength:call	*vNext(%rbp)
 	call	*vChars(%rbp)
 	sub	%esi,%edi
 	xchg	%eax,%edi
-8:	jmp	BoxInt
+JBoxInt:jmp	BoxInt
 1:	xor	%edx,%edx
 2:	inc	%edx
 	mov	4(%rax),%eax
 	test	%eax,%eax
 	js	2b
 	xchg	%eax,%edx
-	jmp	8b
+	jmp	JBoxInt
 
 FInt:	call	*vNext(%rbp)
 	cmp	%ebp,%eax
 	jae	LX6
 	test	$1,%al
-	jz	CopyBox
-	call	*vChars(%rbp)
+	jnz	1f
+	jmp	*vCopy(%rbp)
+1:	call	*vChars(%rbp)
 	movb	$0,(%rdi)
 	call	ParseNum
-	jnc	8b
+	jnc	JBoxInt
 	jmp	LX6
 
 FAppend:test	%esi,%esi
@@ -1807,8 +1791,8 @@ FString:lea	SCRATCH(%rcx),%edi
 	push	%rdi
 	mov	%edi,oOut(%rbp)
 	call	ShowAll
-	mov	oOut(%rbp),%edi
-	andl	$0,oOut(%rbp)
+	xor	%edi,%edi
+	xchg	%edi,oOut(%rbp)
 	pop	%rsi
 	jmp	MakeString
 
@@ -1944,7 +1928,7 @@ kVTableInit:
 	.word	Falsy-Lisp
 	.word	PutChar-Lisp
 	.word	Eval-Lisp
-	.word	Step-Lisp
+	.word	Advance-Lisp
 	.word	Take-Lisp
 	.word	EvalAx-Lisp
 	.word	EvalNext-Lisp

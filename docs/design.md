@@ -29,7 +29,7 @@ sectorlisp (minimal bare-metal size discipline) and newLISP (ORO memory
 management, dynamic scope, integers, UTF-8 strings, and practical ergonomics),
 with a very different goal from sectorlisp's minimalist metacircular
 evaluator.  The repository also builds `x86/sectorlisp.bin` (463 bytes) and
-`amd64/sectorlisp.bin` (558-byte core, 884 bytes with boot code) as reference
+`amd64/sectorlisp.bin` (558-byte core, 877 bytes with boot code) as reference
 baselines.
 
 Version 1, one page (4,096 bytes).  Measured on amd64, each step's size as
@@ -54,11 +54,12 @@ first written:
 | fifth squeeze (`vAdvance`, folded nil, `PutChar`)   |    -9 |
 | `nil` and `()` apart, after a sixth squeeze         |   +40 |
 | fix `FRest`/`FIf`; squeeze `FInt`, `FNot`, `xchg`   |    +1 |
-| total                                               |  3769 |
+| seventh squeeze (`vAdvance`, `CopyBox`/`Rel`, drop `Scratch`) |   -71 |
+| total                                               |  3698 |
 
-The table is the core alone.  With the 326 bytes of boot code version 1 is
-4,095 bytes, so **1 byte is left**.  The Linux ELF file is 3,981 bytes
-(115 left).  The build refuses either over 4,096.
+The table is the core alone.  With the 319 bytes of boot code version 1 is
+4,017 bytes, so **79 bytes are left**.  The Linux ELF file is 3,906 bytes
+(190 left).  The build refuses either over 4,096.
 
 Version 2, two pages: everything in version 1, and
 
@@ -79,8 +80,8 @@ Version 2, two pages: everything in version 1, and
 - more string and math functions (which ones: details tbd).
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 4,011 bytes
-(4,337 with the boot code; 4,223 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 3,938 bytes
+(4,257 with the boot code; 4,146 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library

@@ -5,10 +5,10 @@ must fit inside it — boot code included: newLISP's behaviour, integers,
 strings, UTF-8, tail calls, and a separate `()` from `nil`.  And an
 instruction set in which a single call costs five bytes.
 
-The verdict, for the impatient: **4,095 bytes** of x86-64 code and constants
-on bare metal (**326** bytes of BIOS boot code plus a **3,769-byte**
-interpreter core — **1 byte free** in one page), or **3,981 bytes** as a
-Linux ELF executable (**115 free**).  It boots a PC by itself or runs under
+The verdict, for the impatient: **4,017 bytes** of x86-64 code and constants
+on bare metal (**319** bytes of BIOS boot code plus a **3,698-byte**
+interpreter core — **79 bytes free** in one page), or **3,906 bytes** as a
+Linux ELF executable (**190 free**).  It boots a PC by itself or runs under
 Linux.
 
 ```lisp
@@ -40,7 +40,7 @@ It had two very different inspirations:
   length-counted UTF-8 strings, and readable names.
 
 The repository also builds `x86/sectorlisp.bin` (463 bytes) and
-`amd64/sectorlisp.bin` (558-byte core, 884 bytes with boot code) alongside
+`amd64/sectorlisp.bin` (558-byte core, 877 bytes with boot code) alongside
 pagelisp as reference baselines — a very different mission from sectorlisp's
 minimalist metacircular evaluator.
 
@@ -79,7 +79,8 @@ Every figure is the size of the x86-64 interpreter core (`pagelisp core` from
 | 3,737 | the fourth squeeze |
 | 3,728 | fifth squeeze: `vAdvance` for `vAssign`, folded nil returns, tighter `PutChar` |
 | 3,768 | `nil` and `()` part company, and a sixth squeeze |
-| **3,769** | `FRest`/`FIf` semantics fixed; `FInt`, `FNot`, `FMod`, `Arith` squeezed (`linux.S` −17 B) |
+| 3,769 | `FRest`/`FIf` semantics fixed; `FInt`, `FNot`, `FMod`, `Arith` squeezed (`linux.S` −17 B) |
+| **3,698** | seventh squeeze: `vAdvance` for `vStep`, drop `Scratch`, `CopyBox`/`Rel` layout, `boot.S` −7 B, `linux.S` −4 B linked |
 
 Who took the bytes, and how were they got back?
 
@@ -95,7 +96,7 @@ call   *vCons(%rbp)        ; ff 55 c9        3 bytes
 call   Cons                ; e8 xx xx xx xx  5 bytes
 ```
 
-**162** call/jump sites take the short form.  The pointers do not ship as
+**165** call/jump sites take the short form.  The pointers do not ship as
 pointers: the image holds twelve 2-byte offsets, and a loop of `lodsw`,
 `add`, `stosq` inflates them into 96 bytes of RAM.
 
@@ -103,7 +104,7 @@ pointers: the image holds twelve 2-byte offsets, and a loop of `lodsw`,
 
 `%ebp` permanently holds the address of `nil`.  Returning `nil` is
 `mov %ebp,%eax`, two bytes where loading the constant takes five; testing for
-it is `cmp %ebp,%eax`, also two.  Those two instructions appear **30** times.
+it is `cmp %ebp,%eax`, also two.  Those two instructions appear **29** times.
 
 Then everything else is put *near* `nil`.  The symbol table is copied into
 zeroed RAM at startup with the interpreter's variables just below it, so every
@@ -207,7 +208,7 @@ U+10FFFF are all rejected.
 - Printing a number recurses once per digit: each call pushes a remainder and
   prints it on the way back.  No digit buffer.
 - A routine's last act is `jmp`, not `call` then `ret`: the table of pointers
-  makes that a 3-byte tail call, used **25** times.
+  makes that a 3-byte tail call, used **22** times.
 - Routines fall into one another.  `Read` runs into `GetObject`, `Unpack2`
   into `Unpack`, `Num` into `IntOf`, `DivZero` into `Raise`, `FNot` into
   `mov %ebp,%eax; ret`.
@@ -226,9 +227,11 @@ U+10FFFF are all rejected.
 
 ### The small fry
 
-`xchg` with `%eax` is one byte against `mov`'s two: **64** of them.  `push`
+`xchg` with `%eax` is one byte against `mov`'s two: **70** of them.  `push`
 and `pop` move values in one byte; `push $10` then `pop %rdi` is three bytes
-against five (and saved **17 bytes** in [amd64/linux.S](amd64/linux.S)).
+against five (and saved **17 bytes** in [amd64/linux.S](amd64/linux.S), with
+`dec`/`jnz` in `RawGet` saving another byte and 3 bytes of `.balign 4`
+padding).
 `lodsb`, `stosb`, `scasw` and `repe cmpsb` each do in one or two bytes what
 takes a load, an increment and a branch.  `PutChar` loads `oOut(%rbp)` once
 and tests it in `%edi`.
@@ -258,22 +261,22 @@ leak).  The images boot in QEMU from a floppy, a hard disk and a USB stick
 
 ## The reconstruction
 
-Where all **3,769** bytes of the interpreter core were found at the scene:
+Where all **3,698** bytes of the interpreter core were found at the scene:
 
 | part | bytes |
 |---|---:|
 | UTF-8 range table | 18 |
-| startup and read-eval-print loop | 103 |
-| reader: tokens, lists, strings, escapes, numbers | 595 |
-| printer and string unpacking | 272 |
-| output, cells, free, copy | 204 |
-| evaluator: calls, frames, bindings | 603 |
-| special forms, `push`, `pop`, `catch` | 867 |
-| list and string functions, comparisons | 315 |
-| arithmetic | 161 |
-| `length`, `append`, `int`, UTF-8 check, `print` | 228 |
+| startup and read-eval-print loop | 102 |
+| reader: tokens, lists, strings, escapes, numbers | 574 |
+| printer and string unpacking | 260 |
+| output, cells, free, copy | 168 |
+| evaluator: calls, frames, bindings (incl. `CopyBox`) | 625 |
+| special forms, `push`, `pop`, `catch` | 809 |
+| list and string functions, comparisons | 356 |
+| arithmetic | 158 |
+| `length`, `append`, `int`, UTF-8 check, `print` | 225 |
 | tables: escapes, call offsets, symbols, error messages | 403 |
-| **total** | **3,769** |
+| **total** | **3,698** |
 
 There is no data section and no runtime library.  The entire interpreter is
 [amd64/pagelisp.S](amd64/pagelisp.S).
@@ -295,7 +298,7 @@ Now [amd64/boot.S](amd64/boot.S) reserves the FAT32 BPB area, reads sectors
 by number (`INT 13h AH=42h`) where the BIOS allows — falling back to CHS on
 error or when extensions are absent — refuses to believe in a track with
 nothing on it, and carries a partition table entry.  The stick boots.  The
-boot code is **326 bytes** (and clears `%cl` before `rep stosw`).
+boot code is **319 bytes** (`shr`/`jnc`, tight `Chs`, `mov %al,PD+10`).
 
 ## Pages
 
@@ -304,8 +307,8 @@ ELF header and shim) **included**.
 
 | Target | Budget | Current |
 |---|---|---|
-| **One page** (v1) | 4,096 bytes | **4,095 bytes**: boot 326 + core 3,769 (1 byte free); Linux ELF 3,981 (115 free) |
-| **Two pages** (v2) | 8,192 bytes | **4,337 bytes**: boot 326 + core 4,011 (3,855 free); Linux ELF 4,223 (3,969 free) — `define-macro`, `lambda-macro`, `args` built; rest planned |
+| **One page** (v1) | 4,096 bytes | **4,017 bytes**: boot 319 + core 3,698 (79 bytes free); Linux ELF 3,906 (190 free) |
+| **Two pages** (v2) | 8,192 bytes | **4,257 bytes**: boot 319 + core 3,938 (3,935 free); Linux ELF 4,146 (4,046 free) — `define-macro`, `lambda-macro`, `args` built; rest planned |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the

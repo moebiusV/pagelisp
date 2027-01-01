@@ -1,5 +1,20 @@
 2027-01-01  David Walther
 
+	* amd64/boot.S (Boot, Chs, Loaded): shr/jnc, mov $18,%cl, keep last
+	head in high byte of %di, reuse %al for PD+10 (326 to 319 bytes).
+	* amd64/linux.S (RawGet): dec/jnz instead of cmp $1/jne (-1 byte;
+	eliminates 3 bytes of .balign 4 padding before kUtf8, -4 bytes linked).
+	* amd64/pagelisp.S: swap vStep for vAdvance in the vtable; drop
+	Scratch and reuse *vChars; move RetNil0 before Eval, CopyBox between
+	Eval and Step, Rel after FNot, and FAnd/FOr/FEval after FCond; share
+	JStep, JStep1, JMakeString, JBoxInt, and Compare's trailing sub/ret;
+	tighten Lisp, GetToken, Advance, Intern, ReadString, Digits,
+	PrintQuoted, Lambda, FLambda, PopIt, CharEnd, FInt, FString, and
+	PAGE2 Values/BindArgs (v1 core 3769 to 3698, v2 core 4011 to 3938).
+	* README.md, docs/design.md, NEWS: update sizes, counts, and table.
+
+2027-01-01  David Walther
+
 	* amd64/pagelisp.S (FRest): return () for () and nil for any other
 	non-list/non-string symbol (not the symbol itself).
 	(FIf): preserve the falsy condition when no else branch is present.

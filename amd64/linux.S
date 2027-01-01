@@ -56,8 +56,8 @@ Fail:	push	$1
 RawGet:	push	%rax			# its low byte is the buffer
 	xor	%eax,%eax			# read
 	call	Io
-	cmp	$1,%rax
-	jne	1f				# end of input
+	dec	%rax
+	jnz	1f				# end of input
 	pop	%rax
 	ret
 1:	xor	%edi,%edi

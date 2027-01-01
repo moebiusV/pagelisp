@@ -46,8 +46,8 @@ Boot:	cli
 	jc	Chs
 	cmp	$0xaa55,%bx
 	jne	Chs
-	test	$1,%cl
-	jz	Chs
+	shr	$1,%cl
+	jnc	Chs
 	mov	$SECTORS,%cx
 	mov	$Packet-HIGH,%si
 1:	mov	$0x42,%ah
@@ -65,11 +65,10 @@ Chs:	push	%dx
 	jc	4f
 	and	$0x3f,%cx
 	jnz	3f
-4:	mov	$18,%cx
+4:	mov	$18,%cl
 	mov	$1,%dh
 3:	mov	%cx,%bp				# sectors a track
-	shr	$8,%dx
-	mov	%dx,%di				# the last head
+	mov	%dx,%di				# last head in high byte
 	pop	%dx
 	xor	%dh,%dh				# head 0
 	mov	$SECTORS,%si
@@ -86,7 +85,7 @@ Chs:	push	%dx
 	mov	$1,%cl				# the next head
 	inc	%dh
 	mov	%di,%ax
-	cmp	%al,%dh
+	cmp	%ah,%dh
 	jbe	2f
 	xor	%dh,%dh				# the next cylinder
 	inc	%ch
@@ -112,8 +111,8 @@ Loaded:	push	%ds				# es = 0
 	mov	%al,PD				# 2 MB page at 0
 	mov	%al,PD+511*8
 	mov	%al,PD+8			# and the next
-	movb	$0x20,PD+10
 	mov	$0x20,%ax			# PAE (upper eax is 0)
+	mov	%al,PD+10
 	mov	%eax,%cr4
 	mov	$PML4,%ax
 	mov	%eax,%cr3
