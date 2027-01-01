@@ -10,5 +10,7 @@ tmp/
 /amd64/sectorlisp
 /amd64/pagelisp
 /amd64/pagelisp-check
+/amd64/pagelisp2
+/amd64/pagelisp2-check
 /*.tar.gz
 research/

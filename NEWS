@@ -1,4 +1,6 @@
 1.0 (unreleased)
+  - Version 2, two pages, builds beside version 1 as amd64/pagelisp2 and
+    amd64/pagelisp2.bin.  The build refuses a core larger than its pages.
   - Core squeezed from 3737 to 3728 bytes (368 bytes free in a 4096-byte
     page): swap vAssign for vAdvance in the vtable, fold FInt and FThrow nil
     returns, and tighten PutChar.

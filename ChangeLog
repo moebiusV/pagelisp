@@ -1,5 +1,14 @@
 2027-01-01  David Walther
 
+	* Makefile.in: build version 2 (amd64/pagelisp2, pagelisp2.bin), the
+	same source with PAGE2 defined; test it like version 1; refuse a core
+	over 4096 or 8192 bytes; report and install both.
+	* .gitignore: add the version 2 programs.
+	* docs/design.md, README.md: args and anaphoric variables are in
+	version 2.
+
+2027-01-01  David Walther
+
 	* docs/design.md, docs/console.md, README.md: document the C64
 	three-ROM KERNAL split (drivers, fixed jump table, compact scalable
 	vector font + boot-time rasterizer in one page, and RAM-shadow RGBA

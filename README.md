@@ -41,7 +41,7 @@ One page is **4,096 bytes** of code and constants:
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **3,728 bytes** (368 bytes free) |
-| **Two pages** (v2) | 8,192 bytes | planned: line editing, namespaces, symbol tree, floats, `define-macro`, more list/string/math functions |
+| **Two pages** (v2) | 8,192 bytes | planned: line editing, namespaces, symbol tree, floats, `define-macro`, `args`, anaphoric variables, more list/string/math functions |
 
 Boot code, fonts, and USB/HID drivers are excluded from the byte count to match the C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the language interpreter, the KERNAL (`$E000–$FFFF`, 8 KB) held boot init, screen/keyboard/I/O drivers, and a fixed jump table, and the Character Generator (`$D000–$DFFF`, 4 KB) held the glyphs accessed directly by hardware.  pagelisp mirrors that design — interpreter core in 1–2 pages, drivers and console I/O in a separate KERNAL layer behind a fixed jump table, and a compact scalable DOS-style vector font plus boot-time rasterizer fitting inside one 4,096-byte page (cached once at boot for fast `fg`/`bg`/`alpha` cell blits).
 
@@ -182,7 +182,7 @@ make install
 
 ## Roadmap
 
-pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: embed `lib/pagelisp.lsp` into the image, build out page 2 (line editing, namespaces, symbol tree, floats, `define-macro`, more builtins), build the KERNAL layer (USB/HID drivers, fixed jump table, scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke console outside the page budget), and port to x86, PDP-11, Commodore 128, riscv64, armv7, and aarch64.
+pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: embed `lib/pagelisp.lsp` into the image, build out page 2 (line editing, namespaces, symbol tree, floats, `define-macro`, `args`, anaphoric variables, more builtins), build the KERNAL layer (USB/HID drivers, fixed jump table, scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke console outside the page budget), and port to x86, PDP-11, Commodore 128, riscv64, armv7, and aarch64.
 
 ## Documents
 

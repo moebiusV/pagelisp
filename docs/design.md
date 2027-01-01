@@ -62,6 +62,9 @@ Version 2, two pages: everything in version 1, and
   linear list of names;
 - floating point;
 - `define-macro`, and `setq` written with it;
+- `args`, as newLISP's: the arguments the parameters did not take;
+- anaphoric variables, as newLISP's `$it` and `$idx` (which ones: details
+  tbd);
 - more list, string and math functions, map and fold among them (which
   ones: details tbd).
 
