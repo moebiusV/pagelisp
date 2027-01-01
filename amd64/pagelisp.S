@@ -38,11 +38,11 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	oThrown, -14			# the message, or what was thrown
 	.set	oFrames, -22			# the innermost frame
 	.set	oOut, -26			# where PutChar writes, if not 0
-	.set	SCRATCH, 0x10000		# string space above the cells
-	.set	SCRATCH2, 0x20000		# and for the printer
+	.set	SCRATCH, 0x30000		# string space above the cells
+	.set	SCRATCH2, 0x50000		# and for the printer
 	.set	vEnd, -34
 	.set	oRun, -30			# the end of the run, or 0
-	.set	SCRATCH3, 0x30000		# bytes 80..FF being read
+	.set	SCRATCH3, 0x70000		# bytes 80..FF being read
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
@@ -103,15 +103,27 @@ GetToken:					# -> al, token at (cx)..(di)
 2:	call	Advance				# al = the byte just used
 	cmp	$' ',%al
 	jbe	1b
-	cmp	$')',%al
-	jbe	3f
 	cmp	$'{',%al
 	je	3f
-	cmp	$')',%bl
-	ja	1b
+	mov	%al,%dl
+	call	Delim
+	jc	3f
+	mov	%bl,%dl
+	call	Delim
+	jnc	1b
 3:	movb	$0,(%rdi)
 	xchg	%esi,%eax
 	ret
+
+// Delim(dl): CF=1 iff dl is whitespace or a delimiter (' " ( )).
+Delim:	cmp	$'!',%dl			# CF=1 iff <= ' '
+	jb	1f
+	cmp	$'"',%dl
+	stc
+	je	1f
+	sub	$'\'',%dl
+	cmp	$3,%dl				# CF=1 iff ' ( )
+1:	ret
 
 // Advance: al = the lookahead byte, bl = the next one, echoed.
 Advance:call	RawGet
@@ -1127,11 +1139,37 @@ FPush:	call	*vNext(%rbp)				# x
 	jns	2f
 	mov	(%rdi),%eax
 	cmp	vEnd(%rbp),%eax
-	jle	2f
+	jl	2f
+	mov	-4(%rax),%edx			# whose value is a list or nil
+	test	%edx,%edx
+	js	5f
+	cmp	%ebp,%edx
+	jne	2f
+5:	push	%rsi				# (pop ...)
+	push	%rax				# dest symbol
+	mov	4(%rdi),%esi
+	call	Index				# eval dest index before popping
+	pop	%rdi				# dest symbol
+	pop	%rsi				# (pop ...)
+	cmpb	$0,oState(%rbp)
+	jne	7f
+	mov	-4(%rdi),%eax
+	test	%eax,%eax
+	js	6f
+	cmp	%ebp,%eax
+	jne	7f				# dest became non-list
+6:	push	%rdi				# dest symbol
+	push	%rdx				# dest index
 	mov	4(%rsi),%esi			# it is not discarded, so it
 	push	$1				# may be popped while running
 	call	PopIt
-	jmp	3f
+	pop	%rdx
+	pop	%rdi
+	pop	%rsi				# rest of push args (unused)
+	push	%rax				# popped value
+	jmp	4f
+7:	pop	%rsi
+	jmp	RetNil
 2:	call	*vEval(%rbp)
 3:	pop	%rsi
 	push	%rax				# the value
@@ -1139,7 +1177,7 @@ FPush:	call	*vNext(%rbp)				# x
 	push	%rax
 	call	Index
 	pop	%rdi
-	cmpb	$0,oState(%rbp)
+4:	cmpb	$0,oState(%rbp)
 	jne	1f
 	cmp	vEnd(%rbp),%edi
 	jl	1f
@@ -1150,7 +1188,11 @@ FPush:	call	*vNext(%rbp)				# x
 	mov	(%rdi),%edx
 	pop	%rsi				# the name
 	pop	%rax				# the value
-	push	%rdi
+	test	%edx,%edx
+	js	8f
+	cmp	%ebp,%edx
+	jne	Drop1				# do not build an improper pair
+8:	push	%rdi
 	call	*vCons(%rbp)
 	pop	%rdi
 	mov	%eax,(%rdi)
@@ -1217,29 +1259,30 @@ FCatch:	call	*vNext(%rbp)				# the expression
 	call	*vEval(%rbp)
 	pop	%rdi
 	cmpb	$ERROR,oState(%rbp)
-	ja	2f
+	jb	1f
 	je	3f
+	call	Caught				# thrown
 1:	cmp	%ebp,%edi
 	je	LX5
-4:	call	*vAssign(%rbp)
-	call	*vFree(%rbp)
+	call	4f
 	jmp	RetT
-2:	call	Caught				# thrown
-	jmp	1b
 3:	cmp	%ebp,%edi			# an error
 	je	LX5
 	call	Caught
+	call	4f
+	mov	%ebp,%eax
+LX5:	ret
+4:	push	%rdi
 	call	*vAssign(%rbp)
 	call	*vFree(%rbp)
-	jmp	5f
+	pop	%rax
+	jmp	*vFree(%rbp)
 // Caught(ax, di): free ax; ax = what was thrown, and nothing is any more.
 Caught:	push	%rdi
 	call	*vFree(%rbp)
 	pop	%rdi
 	mov	oThrown(%rbp),%eax
 	movb	$0,oState(%rbp)
-LX5:	ret
-5:	mov	%ebp,%eax
 	ret
 
 FThrow:	call	*vTake(%rbp)
@@ -1298,7 +1341,9 @@ FFirst:	call	*vNext(%rbp)			# the list or string
 	jb	1f
 	xchg	%eax,%esi
 	jmp	*vTake(%rbp)
-1:	call	Chars
+1:	test	$1,%al
+	jz	RetNil
+	call	Chars
 	call	CharEnd
 	mov	%edx,%edi
 	jmp	MakeString
@@ -1312,7 +1357,9 @@ FRest:	call	*vNext(%rbp)
 	jns	RetNil
 	xchg	%esi,%eax
 	jmp	*vCopy(%rbp)
-1:	call	Chars
+1:	test	$1,%al
+	jz	RetNil
+	call	Chars
 	call	CharEnd
 	mov	%edx,%esi
 	jmp	MakeString
@@ -1528,7 +1575,9 @@ IntOf:	cmp	%ebp,%eax
 1:	mov	$kNotNumber,%eax
 	jmp	Raise
 DivZero:mov	$kDivZero,%eax
-Raise:	mov	%eax,oThrown(%rbp)
+Raise:	cmpb	$0,oState(%rbp)
+	jne	LX6
+	mov	%eax,oThrown(%rbp)
 	movb	$ERROR,oState(%rbp)
 LX6:	mov	%ebp,%eax
 	ret
@@ -1553,8 +1602,11 @@ FAppend:test	%esi,%esi
 	jns	LX6
 	mov	(%rsi),%eax
 	cmp	%ebp,%eax
-	jb	FString
-	push	%rbp				# the result
+	jae	0f
+	test	$1,%al
+	jz	LX6
+	jmp	FString
+0:	push	%rbp				# the result
 	mov	%rsp,%rdi			# di = the link to fill
 1:	test	%esi,%esi
 	jns	3f

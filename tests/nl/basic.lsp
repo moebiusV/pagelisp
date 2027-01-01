@@ -57,3 +57,4 @@ y
 w
 (set 'a 1 'b 2 'c 3)
 (set 'a 5 'b (+ a 1))
+(list 'foo! '$x 'a%b '!= 'a"b")

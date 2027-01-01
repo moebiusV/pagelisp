@@ -102,3 +102,51 @@ nil
 nil
 (read)(hello (world))
 (hello (world))
+(catch 1 '(a b))
+true
+(catch (throw 'x) (list 1 2))
+true
+(catch (/ 1 0) "bad")
+nil
+(first 42)
+nil
+(rest 42)
+nil
+(append 1 2)
+nil
+(catch (/ 1 0 "a") 'e)
+nil
+e
+ERR: division by zero
+(catch (/ 1 "a" 0) 'e)
+nil
+e
+ERR: number expected
+(set 'a 42)
+42
+(push 'x a)
+nil
+a
+42
+(set 'l '(1 2))
+(1 2)
+(define (f) (begin (catch (push (pop f 1) l (throw 'boom)) 'e) (print 'after)))
+(lambda nil (begin (catch (push (pop f 1) l (throw (quote boom))) (quote e)) (print (quote after))))
+(f)
+afterafter
+(define (f2) (begin (catch (push (pop f2 1) l (begin (set 'l 42) 0)) 'e) (print 'after2)))
+(lambda nil (begin (catch (push (pop f2 1) l (begin (set (quote l) 42) 0)) (quote e)) (print (quote after2))))
+(f2)
+after2after2
+(set 'a 42)
+42
+(define (f3) (push (pop f3 1) a))
+(lambda nil (push (pop f3 1) a))
+(f3)
+ERR: pop of running code
+(begin (define (dbl n s) (if (= n 0) s (dbl (- n 1) (append s s)))) 'ok)
+ok
+(begin (set 'big (dbl 16 "a")) (list (length big) (= (first big) "a")))
+(65536 true)
+(set 'big nil)
+nil
