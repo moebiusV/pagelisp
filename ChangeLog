@@ -1,5 +1,14 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2): contexts.  (Resolve, InContext, IsGlobal,
+	PrintPrefix, FContext, FContextP, FGlobal, FSym, FSymbols, Dict): new.
+	(Intern): may only look.
+	* amd64/boot.S (SECTORS): 32.
+	* lib/pagelisp2.lsp: in the context pagelisp; add term, symbols and
+	$dict; the _ prefixes go.
+	* tests/nl/context.lsp, tests/nl/context.expect: new.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* amd64/pagelisp.S (PAGE2, FSetq): new.
 	* lib/pagelisp2.lsp (setq): remove; now builtin.
 	* tests/nl/setq.lsp: more cases.

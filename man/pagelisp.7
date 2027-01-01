@@ -115,6 +115,36 @@ and
 .B pop
 leave them alone and give
 .BR nil .
+.SS Contexts (version 2)
+.B context context? global sym term symbols
+.PP
+As in newLISP.
+A name is resolved when it is read:
+.B (context \(aqFoo)
+makes what is read afterwards belong to
+.BR Foo ,
+.B Foo:x
+names its
+.BR x ,
+and only builtins, contexts and names given to
+.B global
+are seen from every context.
+Calling a context runs its default functor
+.B Foo:Foo
+if that is set, and otherwise treats it as a hash table:
+.B (Foo "key" value)
+sets,
+.B (Foo "key")
+gets,
+.B (Foo)
+lists the pairs, and
+.B (Foo list\-of\-pairs)
+sets several.
+.B sym
+takes a string of at most 255 bytes;
+.B symbols
+does not list
+.BR MAIN .
 .SS setq (version 2)
 .B setq
 is a builtin, as in newLISP: pairs of an unevaluated name and a value, with
@@ -163,10 +193,8 @@ and
 work on integers.
 .PP
 The library is part of the image and is read at startup, silently.
-Its names begin with
-.BR _ ,
-and scope is dynamic: a function passed to it should not use such names for
-its free variables.
+Version 2 keeps the library's own names in the context
+.BR pagelisp .
 The source is in
 .IR PREFIX /share/pagelisp/lib/ .
 .SH BOOTING

@@ -1,4 +1,8 @@
 1.0 (unreleased)
+  - Version 2 has newLISP's contexts, with default functors and hash tables,
+    and sym, term and symbols.  Its core is 4932 bytes (5251 on bare metal,
+    5140 as a Linux ELF).
+  - The boot sector loads 32 sectors, room for the pages and the library.
   - Version 2 has setq, builtin.  Its core is 4162 bytes (4481 on bare
     metal, 4370 as a Linux ELF).
   - Fix silent corruption by strings over 96 KiB: they are now an error,

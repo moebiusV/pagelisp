@@ -66,7 +66,10 @@ The table is the core alone.  With the 319 bytes of boot code version 1 is
 Version 2, two pages: everything in version 1, and
 
 - line editing, readline style;
-- namespaces;
+- namespaces (built): newLISP's contexts, as far as `context`, `context?`,
+  `global`, `C:name`, the default functor `C:C`, `(C key value)` as a hash
+  table, `sym`, `term` and `symbols`.  `sym` takes a string.  Contexts made
+  with `new`, the `:` operator and listing `MAIN`'s symbols: details tbd;
 - the red-black symbol tree; if its code is small enough it replaces the
   linear list of names;
 - floating point;
@@ -95,16 +98,16 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 4,162 bytes
-(4,481 with the boot code; 4,370 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 4,932 bytes
+(5,251 with the boot code; 5,140 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
 `lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?`.  Version 2
 also reads `lib/pagelisp2.lsp`, which holds the list, string and number
-functions above.  A later page may build some in.  Scope is dynamic, so the
-library's own names begin with `_`: a function passed to it should not use
-such names for its free variables.  Namespaces will remove the restriction.
+functions above.  A later page may build some in.  In version 2 the
+library's own names are in the context `pagelisp`, so that a function passed
+to it cannot be confused by them, though scope is dynamic.
 
 The library's text follows the interpreter in the image, and the reader reads
 it from memory before it reads the console, much as newLISP runs the source
@@ -297,8 +300,8 @@ after.
 
 ## Namespaces and the symbol tree
 
-pagelisp will have namespaces (newLISP's contexts), and will keep symbols in a
-red-black tree, as newLISP does.  Details tbd.
+Version 2 has namespaces (newLISP's contexts).  pagelisp will keep symbols in
+a red-black tree, as newLISP does.  Details tbd.
 
 ## Text and bytes
 

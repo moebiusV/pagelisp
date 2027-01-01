@@ -1,0 +1,126 @@
+(define Foo:Foo)
+nil
+(Foo "a" 1)
+1
+(Foo "b" "two")
+"two"
+(Foo 5 'five)
+five
+(Foo "a")
+1
+(Foo 5)
+five
+(Foo "zz")
+nil
+(Foo)
+(("5" five) ("a" 1) ("b" "two"))
+(Foo "a" nil)
+nil
+(Foo)
+(("5" five) ("b" "two"))
+(Foo '(("x" 10) ("y" 20)))
+Foo
+(Foo)
+(("5" five) ("b" "two") ("x" 10) ("y" 20))
+Foo
+Foo
+Foo:Foo
+nil
+Foo:_b
+"two"
+(set 'x 1)
+1
+(set 'gg 5)
+5
+(global 'gg)
+gg
+(context 'Bar)
+Bar
+x
+nil
+gg
+5
+'x
+x
+'MAIN:x
+MAIN:x
+'Foo:q
+Foo:q
+(context)
+Bar
+(Foo "b")
+"two"
+(set 'y 2)
+2
+(define (f a) (list a y))
+(lambda (a) (list a y))
+f
+(lambda (a) (list a y))
+(list 'y 'gg 'print 'nil)
+(y gg print nil)
+(context 'MAIN)
+MAIN
+y
+nil
+Bar:y
+2
+(Bar:f 9)
+(9 2)
+(context Bar)
+Bar
+y
+2
+(context MAIN)
+MAIN
+(context)
+MAIN
+(sym "z")
+z
+(sym "z" 'Foo)
+Foo:z
+(term 'Foo:bar)
+"bar"
+(term 'x)
+"x"
+(sym "hello world")
+hello world
+(term (sym "n" 'Bar))
+"n"
+(context? Foo)
+true
+(context? 5)
+nil
+(context? x)
+nil
+(set 'Foo:w 3)
+3
+Foo:w
+3
+(context 'Baz)
+Baz
+(define (f) 1)
+(lambda () 1)
+(context 'MAIN)
+MAIN
+(Baz:f)
+1
+Baz
+Baz
+(Baz "k" 1)
+1
+(define Qux:Qux)
+nil
+(Qux "k")
+nil
+(define (Fn:Fn n) (* n 2))
+(lambda (n) (* n 2))
+(Fn 21)
+42
+(define Hash:Hash)
+nil
+(Hash "n" '(1 2))
+(1 2)
+(Hash "n")
+(1 2)
+(map (lambda (l) (list l x f)) '(a b))
+((a 1 nil) (b 1 nil))

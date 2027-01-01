@@ -67,13 +67,17 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 // Live symbol-table addresses in zeroed RAM after kEnd.
 	.set	kLiveNil, kEnd + 128
 	.set	kLiveTable, kLiveNil + oTable
-// Version 2 ends the table with the user symbols $args, $it and $idx, which
-// only the interpreter binds.
+// Version 2 ends the table with user symbols of its own.  Those up to MAIN
+// only the interpreter changes.
 	.ifdef	PAGE2
 	.set	kLiveEnd, kLiveTable + (kSymEnd - kTableInit)
-	.set	kArgs, kLiveEnd + 5
-	.set	kIt, kArgs + 10
-	.set	kIdx, kIt + 8
+	.set	kArgs, kLiveTable + (lArgs - kTableInit)
+	.set	kIt, kLiveTable + (lIt - kTableInit)
+	.set	kIdx, kLiveTable + (lIdx - kTableInit)
+	.set	kCtx, kLiveTable + (lCtx - kTableInit)
+	.set	kGlobals, kLiveTable + (lGlobals - kTableInit)
+	.set	kMain, kLiveTable + (lMain - kTableInit)
+	.set	kDict, kLiveTable + (lDict - kTableInit)
 	.set	kLambdaMacro, kLiveNil + (kLambdaMacroInit - kNilInit)
 	.else
 	.set	kLiveEnd, kLiveTable + (kTableEnd - kTableInit)
@@ -126,6 +130,11 @@ Lisp:	mov	$kLiveNil,%ebp
 	mov	%eax,kArgs-4			# $args is ()
 	mov	%ebp,kIt-4
 	mov	%ebp,kIdx-4
+	movl	$kMain,kCtx-4
+	mov	%ebp,kGlobals-4
+	movl	$kMain,kMain-4
+	mov	%ebp,kDict-4
+	xor	%r15d,%r15d			# Intern creates
 	.endif
 	pop	%rcx
 	.ifdef	CHECK
@@ -273,10 +282,285 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 	jb	5b
 	dec	%edi
 	jmp	1b
-3:	mov	%ebp,-4(%rdi)			# a new symbol is nil
+3:
+	.ifdef	PAGE2
+	test	%r15b,%r15b			# only looking: none
+	jz	7f
+	xor	%eax,%eax
+	jmp	4f
+7:
+	.endif
+	mov	%ebp,-4(%rdi)			# a new symbol is nil
 	rep	movsb
 4:	pop	%rcx
 	ret
+
+	.ifdef	PAGE2
+// ---------------------------------------------------------------- contexts
+// A context is a symbol whose value is itself.  The symbol x of the context C
+// is the symbol named "C:x"; those of MAIN have their bare names.  A name is
+// resolved when it is read.
+
+// Resolve(cx..di = a token): eax = its symbol, as read now.
+Resolve:mov	%ecx,%esi
+1:	inc	%esi				# a colon, not first or last
+	lea	1(%rsi),%eax
+	cmp	%edi,%eax
+	jae	4f
+	cmpb	$':',(%rsi)
+	jne	1b
+	lea	-4(%rsi),%eax
+	cmp	%ecx,%eax
+	jne	2f
+	cmpl	$0x4e49414d,(%rcx)		# "MAIN:x" is x
+	jne	2f
+	push	%rcx
+	lea	5(%rcx),%ecx
+	call	Intern
+	pop	%rcx
+	ret
+2:	push	%rdi
+	mov	%esi,%edi
+	call	Intern				# the context: make it one
+	cmp	vEnd(%rbp),%eax
+	jl	3f
+	cmp	%ebp,-4(%rax)
+	jne	3f
+	mov	%eax,-4(%rax)
+3:	pop	%rdi
+	jmp	Intern
+4:	cmpl	$kMain,kCtx-4			# a bare name
+	je	Intern
+	push	%rdi
+	mov	$1,%r15b
+	call	Intern				# is there one already,
+	mov	$0,%r15b
+	pop	%rdi
+	test	%eax,%eax
+	jz	5f
+	call	IsGlobal			# seen everywhere?
+	je	9f
+5:	mov	kCtx-4,%eax
+// InContext(ax = a context, cx..di = a name): eax = its symbol "ax:name".
+InContext:
+	push	%rcx
+	mov	%edi,%edx			# the end of the name
+	mov	%ecx,%esi
+	lea	SCRATCH2(%rcx),%edi
+	mov	%edi,%ecx
+	push	%rsi
+	mov	%eax,%esi
+6:	lodsb
+	cmp	$0x20,%al
+	jb	7f
+	stosb
+	jmp	6b
+7:	mov	$':',%al
+	stosb
+	pop	%rsi
+8:	movsb
+	cmp	%edx,%esi
+	jb	8b
+	call	Intern
+	pop	%rcx
+9:	ret
+
+// IsGlobal(ax = a symbol): ZF set if every context sees it: a builtin, one of
+// the interpreter's, a context or a name given to global.  Clobbers dx.
+IsGlobal:
+	cmp	$kMain,%eax
+	jle	2f
+	cmp	-4(%rax),%eax
+	je	3f
+	mov	kGlobals-4,%edx
+1:	test	%edx,%edx
+	jns	4f
+	cmp	%eax,(%rdx)
+	je	3f
+	mov	4(%rdx),%edx
+	jmp	1b
+2:	cmp	%eax,%eax
+3:	ret
+4:	test	%ebp,%ebp
+	ret
+
+// PrintPrefix(si = a symbol about to be printed): outside MAIN, leave out the
+// current context's "C:", and mark MAIN's own with "MAIN:".
+PrintPrefix:
+	cmpl	$kMain,kCtx-4
+	je	7f
+	push	%rax
+	push	%rdx
+	push	%rdi
+	mov	kCtx-4,%edx
+	mov	%esi,%edi
+1:	mov	(%rdx),%al
+	cmp	$0x20,%al
+	jb	2f
+	cmp	%al,(%rdi)
+	jne	3f
+	inc	%edx
+	inc	%edi
+	jmp	1b
+2:	cmpb	$':',(%rdi)
+	jne	3f
+	lea	1(%rdi),%esi
+	jmp	6f
+3:	mov	%esi,%eax
+	call	IsGlobal
+	je	6f
+	mov	%esi,%edi
+4:	mov	(%rdi),%al			# another context's: as is
+	inc	%edi
+	cmp	$':',%al
+	je	6f
+	cmp	$0x20,%al
+	jae	4b
+	mov	$kMain,%edi
+5:	mov	(%rdi),%al
+	call	*vPutChar(%rbp)
+	inc	%edi
+	cmpb	$0x20,(%rdi)
+	jae	5b
+	mov	$':',%al
+	call	*vPutChar(%rbp)
+6:	pop	%rdi
+	pop	%rdx
+	pop	%rax
+7:	ret
+
+// (context), (context 'C), (context C): change to C, or say where we are.
+FContext:
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	je	3f
+	test	%eax,%eax
+	jns	1f
+	call	*vEvalAx(%rbp)			# 'C
+	test	%eax,%eax
+	jns	1f
+	call	*vFree(%rbp)
+	jmp	3f
+1:	cmp	vEnd(%rbp),%eax			# signed: not a builtin or
+	jl	3f				# a boxed value
+	mov	-4(%rax),%edx
+	cmp	%ebp,%edx
+	je	2f
+	cmp	vEnd(%rbp),%edx			# a variable holding one
+	jl	3f
+	cmp	-4(%rdx),%edx
+	jne	3f
+	mov	%edx,%eax
+2:	mov	%eax,-4(%rax)
+	mov	%eax,kCtx-4
+3:	mov	kCtx-4,%eax
+	ret
+
+// (context? x)
+FContextP:
+	call	*vNext(%rbp)
+	cmp	vEnd(%rbp),%eax
+	jl	1f
+	cmp	-4(%rax),%eax
+	je	RetT0
+1:	mov	%ebp,%eax
+	ret
+
+// (global 'a 'b ...): the last symbol given.  What is no user symbol is left.
+FGlobal:mov	%ebp,%eax
+1:	test	%esi,%esi
+	jns	3f
+	push	%rax
+	call	*vNext(%rbp)			# borrowed
+	cmp	vEnd(%rbp),%eax
+	jl	2f
+	push	%rax
+	mov	kGlobals-4,%edx
+	call	*vCons(%rbp)
+	mov	%eax,kGlobals-4
+	pop	%rax
+	add	$8,%rsp
+	jmp	1b
+2:	pop	%rax
+	jmp	1b
+3:	ret
+
+// (sym string [context]): the symbol of that name; nil for an empty or long
+// one, or one with control characters.
+FSym:	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	3f
+	test	$1,%al
+	jz	3f
+	push	%rsi
+	mov	%ecx,%edi
+	call	Unpack
+	pop	%rsi
+	mov	%edi,%eax
+	sub	%ecx,%eax
+	dec	%eax
+	cmp	$254,%eax
+	ja	3f
+	mov	%ecx,%edx
+1:	cmpb	$0x20,(%rdx)
+	jb	3f
+	inc	%edx
+	cmp	%edi,%edx
+	jb	1b
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	je	Resolve
+	cmp	vEnd(%rbp),%eax
+	jl	3f
+	cmp	-4(%rax),%eax
+	jne	3f
+	cmp	$kMain,%eax
+	je	Intern
+	jmp	InContext
+3:	mov	%ebp,%eax
+	ret
+
+// ($symbols context): its symbols, in no useful order.  MAIN's: details tbd.
+FSymbols:
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jne	1f
+	mov	kCtx-4,%eax
+1:	lea	oEmpty(%rbp),%edx
+	cmp	vEnd(%rbp),%eax
+	jl	7f
+	push	%rdx				# the result
+	mov	%eax,%edx
+	mov	$kLiveEnd+1,%esi
+2:	add	$4,%esi
+	cmpb	$0,(%rsi)
+	je	6f
+	mov	%esi,%edi
+	push	%rdx
+3:	mov	(%rdx),%al
+	cmp	$0x20,%al
+	jb	4f
+	cmp	%al,(%rdi)
+	jne	5f
+	inc	%edx
+	inc	%edi
+	jmp	3b
+4:	cmpb	$':',(%rdi)
+	jne	5f
+	mov	8(%rsp),%edx			# cons it on the result
+	mov	%esi,%eax
+	call	*vCons(%rbp)
+	mov	%eax,8(%rsp)
+5:	pop	%rdx
+8:	lodsb
+	test	%al,%al
+	jnz	8b
+	jmp	2b
+6:	pop	%rax
+	ret
+7:	mov	%edx,%eax
+	ret
+	.endif
 
 Read:	call	GetToken
 GetObject:					# GetObject(al): eax
@@ -297,7 +581,11 @@ GetObject:					# GetObject(al): eax
 1:	mov	%ecx,%esi			# the token: a number?
 	call	ParseNum
 	jnc	BoxInt
+	.ifdef	PAGE2
+	jmp	Resolve
+	.else
 	jmp	Intern
+	.endif
 
 // {raw text}, in which braces nest.
 ReadBraces:
@@ -470,6 +758,9 @@ PrintObject:					# PrintObject(si)
 	js	PrintList
 	cmp	%ebp,%esi			# a boxed value is below
 	jb	PrintBox
+	.ifdef	PAGE2
+	call	PrintPrefix
+	.endif
 1:	lodsb
 	cmp	$0x20,%al
 	jb	2f
@@ -816,6 +1107,10 @@ Invoke:	test	%eax,%eax
 	jb	Drop
 	cmp	vEnd(%rbp),%eax
 	jl	1f
+	.ifdef	PAGE2
+	cmp	-4(%rax),%eax			# a context holds itself
+	je	Dict
+	.endif
 	mov	-4(%rax),%eax			# a function's name
 	test	%eax,%eax
 	js	Lambda
@@ -840,6 +1135,19 @@ Drop:	push	%rbp				# nil is the result
 	call	*vFree(%rbp)			# the values
 	pop	%rax
 	jmp	*vFree(%rbp)
+
+	.ifdef	PAGE2
+// A context called: run $dict with it before the values.
+Dict:	push	%rdx
+	mov	%esi,%edx
+	call	*vCons(%rbp)
+	xchg	%eax,%esi
+	pop	%rdx
+	mov	kDict-4,%eax
+	test	%eax,%eax
+	js	Lambda
+	jmp	Drop
+	.endif
 
 Dispatch:
 	movzwl	-2(%rax),%edx			# the two bytes before the name
@@ -1068,7 +1376,7 @@ Assign:	cmpb	$0,oState(%rbp)
 	cmp	vEnd(%rbp),%edi
 	jl	1f
 	.ifdef	PAGE2
-	cmp	$kIdx,%edi			# $args, $it, $idx
+	cmp	$kMain,%edi			# $args .. MAIN
 	jle	1f
 	.endif
 	push	%rax
@@ -1371,7 +1679,7 @@ FPush:	call	*vNext(%rbp)				# x
 	cmp	vEnd(%rbp),%eax
 	jl	2f
 	.ifdef	PAGE2
-	cmp	$kIdx,%eax
+	cmp	$kMain,%eax
 	jle	2f
 	.endif
 	mov	-4(%rax),%edx			# whose value is a list or nil
@@ -1419,7 +1727,7 @@ FPush:	call	*vNext(%rbp)				# x
 	cmp	vEnd(%rbp),%edi
 	jl	1f
 	.ifdef	PAGE2
-	cmp	$kIdx,%edi			# $args, $it, $idx
+	cmp	$kMain,%edi			# $args .. MAIN
 	jle	1f
 	.endif
 	push	%rdi
@@ -2069,12 +2377,17 @@ kLambdaMacroInit:
 	.ascii	"lambda-macro"
 	builtin	FDefineMacro, define-macro
 	builtin	FSetq, setq
+	builtin	FContext, context
 	.endif
 	ref	FFirst
 kFunctionsInit:
 	.ascii	"first"
 	.ifdef	PAGE2
 	builtin	FArgs, args
+	builtin	FContextP, "context?"
+	builtin	FGlobal, global
+	builtin	FSym, sym
+	builtin	FSymbols, "$symbols"
 	.endif
 	builtin	FRest, rest
 	builtin	FCons, cons
@@ -2123,13 +2436,26 @@ kTooLongInit:
 kSymEnd:
 	.byte	0				# ends the last builtin
 	.long	0				# its value, () at startup
-	.ascii	"$args"
+lArgs:	.ascii	"$args"
 	.byte	0
 	.long	0				# nil at startup
-	.ascii	"$it"
+lIt:	.ascii	"$it"
 	.byte	0
 	.long	0
-	.ascii	"$idx"
+lIdx:	.ascii	"$idx"
+	.byte	0
+	.long	0				# the current context
+lCtx:	.ascii	"$ctx"
+	.byte	0
+	.long	0				# the names seen in every context
+lGlobals:
+	.ascii	"$global"
+	.byte	0
+	.long	0				# MAIN, a context: itself
+lMain:	.ascii	"MAIN"
+	.byte	0
+	.long	0				# what calling a context runs
+lDict:	.ascii	"$dict"
 	.endif
 kTableEnd:
 	.byte	0				# ends the last name
