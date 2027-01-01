@@ -36,22 +36,23 @@
 	.set	oOut, -26			# where PutChar writes, if not 0
 	.set	SCRATCH, 0x10000		# string space above the cells
 	.set	SCRATCH2, 0x20000		# and for the printer
+	.set	vEnd, -34
 	.set	oRun, -30			# the end of the run, or 0
 	.set	SCRATCH3, 0x30000		# bytes 80..FF being read
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
-	.set	vNext, -38
-	.set	vFree, -46
-	.set	vCons, -54
-	.set	vCopy, -62
-	.set	vEvalNext, -70
-	.set	vEvalAx, -78
-	.set	vTake, -86
-	.set	vStep, -94
-	.set	vEval, -102
-	.set	vPutChar, -110
-	.set	vAssign, -118
+	.set	vNext, -42
+	.set	vFree, -50
+	.set	vCons, -58
+	.set	vCopy, -66
+	.set	vEvalNext, -74
+	.set	vEvalAx, -82
+	.set	vTake, -90
+	.set	vStep, -98
+	.set	vEval, -106
+	.set	vPutChar, -114
+	.set	vAssign, -122
 // While oState is not 0, Eval gives nil and nothing is changed, so every call
 // returns the ordinary way, until a catch or the top level takes it.
 
@@ -155,7 +156,7 @@ GetObject:					# GetObject(al): eax
 	mov	%ebp,%edx
 	call	*vCons(%rbp)
 	xchg	%eax,%edx
-	mov	$kQuote,%eax
+	lea	kQuote-kNil(%rbp),%eax
 	jmp	*vCons(%rbp)
 1:	mov	%ecx,%esi			# the token: a number?
 	call	ParseNum
@@ -304,8 +305,8 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 	sub	%ecx,%edi
 	inc	%edi
 	mov	%edi,%edx			# length with the NUL
-	mov	$kTable,%edi
-1:	cmp	$kEnd,%edi			# builtins have 2 bytes before
+	lea	kTable-kNil(%rbp),%edi
+1:	cmp	vEnd(%rbp),%edi			# builtins have 2 bytes before
 	jb	2f				# the name, others 4
 	add	$2,%edi
 2:	add	$2,%edi
@@ -347,7 +348,7 @@ PrintList:
 PrintObject:					# PrintObject(si)
 	test	%esi,%esi
 	js	PrintList
-	cmp	$Lisp,%esi			# a boxed value is below
+	cmp	%ebp,%esi			# a boxed value is below
 	jb	PrintBox
 1:	lodsb
 	test	%al,%al
@@ -435,7 +436,7 @@ PrintQuoted:
 
 // Display(ax): as print shows it, a string without quotes.
 Display:mov	%eax,%esi
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jae	PrintObject
 	test	$1,%al
 	jz	PrintObject
@@ -473,7 +474,7 @@ Unpack:	bts	$31,%eax
 
 // MakeString(si, di): eax = a string of the bytes from si up to di.
 MakeString:
-	movl	$0,(%rdi)
+	andl	$0,(%rdi)
 	sub	%esi,%edi
 	push	%rdi				# the length
 	xor	%eax,%eax
@@ -539,12 +540,12 @@ Free:	test	%eax,%eax			# Free(ax); clobbers ax dx di
 	call	*vFree(%rbp)
 	pop	%rax
 	jmp	*vFree(%rbp)
-FreeBox:cmp	$Lisp,%eax
+FreeBox:cmp	%ebp,%eax
 	jae	3f				# a symbol
 	test	$1,%al
 	jnz	1f
 	bts	$31,%eax
-	movl	$0,(%rax)			# one cell
+	andl	$0,(%rax)			# one cell
 	jmp	2f
 1:	bts	$31,%eax
 	dec	%eax
@@ -569,7 +570,7 @@ Copy:	test	%eax,%eax			# Copy(ax): eax
 	call	*vCopy(%rbp)				# the car
 	pop	%rdx
 	jmp	*vCons(%rbp)
-CopyBox:cmp	$Lisp,%eax
+CopyBox:cmp	%ebp,%eax
 	jae	2f				# a symbol
 	test	$1,%al
 	jnz	1f
@@ -669,15 +670,15 @@ Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 Step:	mov	%esi,%eax			# Step(si): eax
 	test	%esi,%esi
 	js	1f
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jb	CopyBox
-	cmp	$kEnd,%eax			# builtins are themselves
+	cmp	vEnd(%rbp),%eax			# builtins are themselves
 	jb	RetAx
 	mov	-4(%rax),%eax
 	jmp	*vCopy(%rbp)
 1:	lodsl					# ax = the head
 	mov	(%rsi),%esi			# si = the arguments
-	cmp	$kEnd,%eax			# signed: a user's symbol,
+	cmp	vEnd(%rbp),%eax			# signed: a user's symbol,
 	jl	2f
 	cmpl	$0,-4(%rax)			# holding a list, is a function
 	jns	2f				# that runs where it is
@@ -685,7 +686,7 @@ Step:	mov	%esi,%eax			# Step(si): eax
 	mov	%ebp,%edx			# nothing to free after
 	jmp	Call
 2:	call	*vEvalAx(%rbp)
-	cmp	$Lisp,%eax			# a number is no function
+	cmp	%ebp,%eax			# a number is no function
 	jb	4f
 	cmp	$kFunctions,%eax		# unsigned: cells are above
 	jb	Dispatch			# a special form
@@ -709,9 +710,9 @@ Call:	push	$0
 // Invoke(function ax, values si, to free dx)
 Invoke:	test	%eax,%eax
 	js	Lambda
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jb	Drop
-	cmp	$kEnd,%eax
+	cmp	vEnd(%rbp),%eax
 	jl	1f
 	mov	-4(%rax),%eax			# a function's name
 	test	%eax,%eax
@@ -741,7 +742,7 @@ Lambda:	push	%rax				# the function
 	push	%rsi				# the values
 	mov	oFrames(%rbp),%rdi
 	mov	16(%rdi),%eax
-	movl	$0,40(%rdi)
+	andl	$0,40(%rdi)
 	push	%rdx
 	call	*vFree(%rbp)
 	pop	%rdx
@@ -791,7 +792,7 @@ Bind:	test	%edi,%edi
 	push	%rax
 	call	*vTake(%rbp)				# its value
 	pop	%rdi
-	cmp	$kEnd,%edi			# signed: not a builtin,
+	cmp	vEnd(%rbp),%edi			# signed: not a builtin,
 	jg	1f				# not a list
 	call	*vFree(%rbp)
 	jmp	4f
@@ -861,7 +862,7 @@ Dispatch:
 // now owns.  Anything else than a user's symbol is left alone and gives nil.
 Assign:	cmpb	$0,oState(%rbp)
 	jne	1f
-	cmp	$kEnd,%edi
+	cmp	vEnd(%rbp),%edi
 	jl	1f
 	mov	-4(%rdi),%edx
 	mov	%eax,-4(%rdi)
@@ -910,7 +911,7 @@ FDefine:call	Next				# (define name x)
 	pop	%rax
 	call	*vCons(%rbp)				# (params . body)
 	xchg	%eax,%edx
-	mov	$kLambda,%eax
+	lea	kLambda-kNil(%rbp),%eax
 	call	*vCons(%rbp)
 	pop	%rdi
 	jmp	*vAssign(%rbp)
@@ -998,7 +999,7 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 	pop	%rax
 	ret
 
-FAnd:	mov	$kTrue,%eax
+FAnd:	lea	kTrue-kNil(%rbp),%eax
 1:	test	%esi,%esi
 	jns	2f
 	call	*vFree(%rbp)
@@ -1124,7 +1125,7 @@ FPush:	call	*vNext(%rbp)				# x
 	pop	%rdi
 	cmpb	$0,oState(%rbp)
 	jne	1f
-	cmp	$kEnd,%edi
+	cmp	vEnd(%rbp),%edi
 	jl	1f
 	push	%rdi
 	push	$1				# -1 is after the last
@@ -1154,7 +1155,7 @@ PopIt:	call	*vNext(%rbp)				# the name
 	pop	%rdi
 	cmpb	$0,oState(%rbp)
 	jne	9f
-	cmp	$kEnd,%edi
+	cmp	vEnd(%rbp),%edi
 	jl	9f
 	xor	%esi,%esi			# -1 is the last
 	call	Place
@@ -1298,7 +1299,7 @@ FSet:	mov	%ebp,%eax			# (set 'a x 'b y ...)
 2:	ret
 
 FFirst:	call	*vNext(%rbp)			# the list or string
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jb	1f
 	xchg	%eax,%esi
 	jmp	*vTake(%rbp)
@@ -1308,7 +1309,7 @@ FFirst:	call	*vNext(%rbp)			# the list or string
 	jmp	MakeString
 
 FRest:	call	*vNext(%rbp)
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jb	1f
 	xchg	%eax,%esi
 	call	*vNext(%rbp)
@@ -1339,7 +1340,7 @@ Chars:	lea	SCRATCH(%rcx),%edi
 	mov	%edi,%esi
 	test	$1,%al
 	jz	1f
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jb	Unpack
 1:	ret
 
@@ -1390,7 +1391,7 @@ Rel:	push	%rax
 	mov	%ebp,%eax
 	ret
 2:	pop	%rax
-RetT:	mov	$kTrue,%eax
+RetT:	lea	kTrue-kNil(%rbp),%eax
 	ret
 
 // Compare(ax, dx): al = -1, 0 or 1, or 2 for things without an order.
@@ -1412,9 +1413,9 @@ Compare:cmp	%edx,%eax
 	jnz	5f
 	mov	%edi,%eax
 	jmp	Compare
-2:	cmp	$Lisp,%eax			# both boxed, and alike?
+2:	cmp	%ebp,%eax			# both boxed, and alike?
 	jae	5f
-	cmp	$Lisp,%edx
+	cmp	%ebp,%edx
 	jae	5f
 	mov	%eax,%edi
 	xor	%edx,%edi
@@ -1512,7 +1513,7 @@ Arith:	call	Num
 
 // Num(si): rax = the next argument, which must be an integer.
 Num:	call	*vNext(%rbp)
-IntOf:	cmp	$Lisp,%eax
+IntOf:	cmp	%ebp,%eax
 	jae	1f
 	test	$1,%al
 	jnz	1f
@@ -1546,7 +1547,7 @@ FLength:call	*vNext(%rbp)
 FAppend:test	%esi,%esi
 	jns	RetNil
 	mov	(%rsi),%eax
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jb	FString
 	push	%rbp				# the result
 	mov	%rsp,%rdi			# di = the link to fill
@@ -1574,12 +1575,12 @@ FString:lea	SCRATCH(%rcx),%edi
 	pop	%rsi
 	jmp	1b
 2:	mov	oOut(%rbp),%edi
-	movl	$0,oOut(%rbp)
+	andl	$0,oOut(%rbp)
 	pop	%rsi
 	jmp	MakeString
 
 FInt:	call	*vNext(%rbp)
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jae	RetNil
 	test	$1,%al
 	jz	CopyBox
@@ -1695,7 +1696,7 @@ Check:	push	%rcx
 6:	ret
 Count:	test	%eax,%eax
 	js	8f
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jae	7f
 	inc	%r8d
 	test	$1,%al
@@ -1729,27 +1730,12 @@ Base:	.long	0
 	.endm
 
 	.word	RetNil-kNil
-kPopRunning:
-	.asciz	"ERR: pop of running code"
-	.word	RetNil-kNil
-kNoCatch:
-	.asciz	"ERR: throw without catch"
-	.word	RetNil-kNil
 // Upper limits of the ranges of (first<<8 | second), alternately bad and
 // good.  The alignment matters: the entry found is told by the address.
 	.balign	4
 kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 kEscapes:				# letter, byte
 	.byte	'n',10,'r',13,'t',9,'b',8,'f',12,0
-	.word	RetNil-kNil
-kDivZero:
-	.asciz	"ERR: division by zero"
-	.word	RetNil-kNil
-kNotNumber:
-	.asciz	"ERR: number expected"
-	.word	RetNil-kNil
-kBadUtf8:
-	.asciz	"ERR: invalid UTF-8"
 
 	.quad	Assign
 	.quad	PutChar
@@ -1762,6 +1748,7 @@ kBadUtf8:
 	.quad	Cons
 	.quad	Free
 	.quad	Next
+	.long	kEnd				# vEnd
 	.long	0				# oRun
 	.long	0				# oOut
 	.quad	0				# oFrames
@@ -1821,4 +1808,20 @@ kFunctions:
 	builtin	FInt, int
 	builtin	FUtf8p, "utf8?"
 	builtin	FThrow, throw
+// Messages are entries too: above nil, so that each is a symbol.
+	.word	RetNil-kNil
+kPopRunning:
+	.asciz	"ERR: pop of running code"
+	.word	RetNil-kNil
+kNoCatch:
+	.asciz	"ERR: throw without catch"
+	.word	RetNil-kNil
+kDivZero:
+	.asciz	"ERR: division by zero"
+	.word	RetNil-kNil
+kNotNumber:
+	.asciz	"ERR: number expected"
+	.word	RetNil-kNil
+kBadUtf8:
+	.asciz	"ERR: invalid UTF-8"
 kEnd:
