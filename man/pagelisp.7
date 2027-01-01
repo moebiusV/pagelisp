@@ -65,6 +65,13 @@ take a whole UTF\-8 character.
 tells whether a string is well\-formed UTF\-8.
 The program text must be UTF\-8; an expression holding bytes that are not is
 not evaluated.
+.SS Library
+Functions written in Lisp:
+.B zero? empty?
+They are in
+.IR PREFIX /share/pagelisp/lib/pagelisp.lsp ;
+give it to the interpreter ahead of your own input, for example
+.B cat pagelisp.lsp \- | pagelisp
 .SH BUGS
 pagelisp has no integers, strings or comments yet, and does not notice when
 memory or the stack runs out.

@@ -36,12 +36,15 @@ Version 2, two pages: everything in version 1, and
 - the red-black symbol tree; if its code is small enough it replaces the
   linear list of names;
 - floating point;
-- predicates such as `zero?` and `empty?`;
 - `define-macro`, and `setq` written with it;
 - more list, string and math functions, map and fold among them (which
   ones: details tbd).
 
 Their sizes are not yet measured.  Line editing is not in version 1.
+
+Functions that can be written in Lisp are, and live in the library
+`lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?` so far.  A
+later page may build some in.
 
 Drivers and fonts count toward neither.
 

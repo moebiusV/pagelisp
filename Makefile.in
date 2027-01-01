@@ -20,7 +20,7 @@ TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
 	tests/drive.c tests/expect x86/sectorlisp.S amd64/core.S amd64/linux.S amd64/boot.S \
-	amd64/pagelisp.S tests/nl \
+	amd64/pagelisp.S tests/nl tests/library.lsp lib \
 	$(TESTS:%=tests/%.lisp)
 
 X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
@@ -105,6 +105,11 @@ ifeq (@NATIVE_PAGELISP@,)
 	@echo "SKIP pagelisp: not an x86-64 Linux host"
 else
 	$(call run-nl,pagelisp,,amd64/pagelisp-check)
+	@cat lib/pagelisp.lsp tests/library.lsp > tests/library.in; \
+	if tests/drive tests/library.in amd64/pagelisp-check | sed '/^$$/d' \
+	    | cmp -s - tests/expect/library.out; \
+	then echo "PASS pagelisp library"; rm -f tests/library.in; \
+	else echo "FAIL pagelisp library (tests/library.in)"; exit 1; fi
 endif
 
 check-pagelisp-bare: tests/drive @PAGELISP_IMAGE@
@@ -177,11 +182,14 @@ endif
 install: all
 	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(mandir)/man7
 	cp x86/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin
+	mkdir -p $(DESTDIR)$(pkgdatadir)/lib
+	cp lib/pagelisp.lsp $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp
 	cp man/pagelisp.7 $(DESTDIR)$(mandir)/man7/pagelisp.7
 
 uninstall:
 	rm -f $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin $(DESTDIR)$(mandir)/man7/pagelisp.7
-	-rmdir $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)
+	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp
+	-rmdir $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(pkgdatadir)
 
 clean:
 	rm -f x86/sectorlisp.o x86/sectorlisp.bin tests/drive
