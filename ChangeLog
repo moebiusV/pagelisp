@@ -1,5 +1,12 @@
 2027-01-01  David Walther
 
+	* lib/pagelisp2.lsp: new: map filter clean fold pick dup extend ++ --
+	inc dec mod.
+	* amd64/lib.S (PAGE2): include it.
+	* Makefile.in (amd64/lib2.o): new; link it into version 2; install it.
+	* tests/nl/lib.lsp, tests/nl/pick.lsp, tests/nl/pick.expect: new.
+	* man/pagelisp.7, docs/design.md, README.md, NEWS: update.
+
 	* amd64/lib.S: new; lib/pagelisp.lsp, a carriage return and a NUL
 	follow the core in the image; kEnd moves here.
 	* amd64/pagelisp.S (Lisp, Advance, PutChar): read the source at %r14

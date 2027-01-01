@@ -73,12 +73,18 @@ Version 2, two pages: everything in version 1, and
 - `args`, as newLISP's: the arguments the parameters did not take;
 - anaphoric variables, as newLISP's `$it` and `$idx` (which ones: details
   tbd);
-- `map`, `filter` and `clean`, as newLISP's;
-- `fold`: by default in the efficient direction, a left fold, which walks the
-  list once from its head without growing the stack; a final argument
-  selects the right fold (its spelling and the other arguments: details
-  tbd);
+- `map`, `filter` and `clean`, as newLISP's (built, in the library);
+- `fold` (built): `(fold f init list)` is a left fold, calling `(f acc x)`
+  from the head; with a true fourth argument it is a right fold, calling
+  `(f x acc)` from the tail.  Neither grows the stack;
+- `pick`, which is newLISP's `select` renamed (built);
+- `dup`, `extend`, `++`, `--`, `inc`, `dec` and `mod`, as newLISP's (built).
+  `extend` and the increments take a symbol; other places (`(++ (first l))`):
+  details tbd.  `inc`, `dec` and `mod` work on integers until floating point
+  arrives;
 - more string and math functions (which ones: details tbd).
+
+`append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
 out-of-bounds indices returning `nil`): the version 2 core is 3,959 bytes
@@ -86,8 +92,11 @@ out-of-bounds indices returning `nil`): the version 2 core is 3,959 bytes
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
-`lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?` so far.  A
-later page may build some in.
+`lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?`.  Version 2
+also reads `lib/pagelisp2.lsp`, which holds the list, string and number
+functions above.  A later page may build some in.  Scope is dynamic, so the
+library's own names begin with `_`: a function passed to it should not use
+such names for its free variables.  Namespaces will remove the restriction.
 
 The library's text follows the interpreter in the image, and the reader reads
 it from memory before it reads the console, much as newLISP runs the source

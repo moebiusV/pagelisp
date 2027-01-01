@@ -1,4 +1,7 @@
 1.0 (unreleased)
+  - Version 2 has map, filter, clean, fold, pick (newLISP's select), dup,
+    extend, ++, --, inc, dec and mod, written in Lisp in lib/pagelisp2.lsp,
+    at no cost in the pages.
   - The library, lib/pagelisp.lsp, is part of every pagelisp image and is read
     silently before the console: zero? and empty? are there at boot.  Its text
     is not counted toward a page.  Version 1 is 4038 bytes on bare metal (58

@@ -64,7 +64,12 @@ a builtin prints as its name; errors are popping an expression that is being
 executed (other than to
 .B push
 it), division or remainder by zero, arithmetic on a non\-number, and invalid
-UTF\-8 in source text.
+UTF\-8 in source text;
+.B (cons)
+with no arguments is
+.BR (nil) ,
+not
+.BR () .
 .SS Macros (version 2)
 .B define\-macro lambda\-macro args
 .PP
@@ -98,9 +103,36 @@ not evaluated.
 .SS Library
 Functions written in Lisp:
 .B zero? empty?
-They are part of the image and are read at startup, silently.
-Their source is
-.IR PREFIX /share/pagelisp/lib/pagelisp.lsp .
+.PP
+Version 2 adds
+.BR "map filter clean fold pick dup extend ++ \-\- inc dec mod" .
+They are as in newLISP, except:
+.B pick
+is newLISP's
+.BR select ,
+and gives
+.B nil
+past either end of a list;
+.BI (fold\  "f init list" )
+is a left fold, calling
+.BI (f\  "acc x" ) \fR,
+and with a true fourth argument a right fold, calling
+.BI (f\  "x acc" ) \fR;
+.B extend
+and the increments take a symbol, not another place;
+.BR inc ,
+.B dec
+and
+.B mod
+work on integers.
+.PP
+The library is part of the image and is read at startup, silently.
+Its names begin with
+.BR _ ,
+and scope is dynamic: a function passed to it should not use such names for
+its free variables.
+The source is in
+.IR PREFIX /share/pagelisp/lib/ .
 .SH BOOTING
 .B amd64/pagelisp.bin
 and

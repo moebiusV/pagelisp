@@ -20,7 +20,7 @@ PROGRAMS = amd64/sectorlisp amd64/pagelisp amd64/pagelisp2
 NEWLISP = newlisp
 NL_TESTS = basic lambda memory sector crawl catch tail number string empty
 # Tests only version 2 can pass.
-NL2_TESTS = macro
+NL2_TESTS = macro lib pick
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
@@ -74,8 +74,8 @@ text-bytes = $$($(OBJCOPY) -O binary -j .text $(1) /dev/stdout | wc -c)
 check-bare = @n=$$(($(boot-bytes) + $(text-bytes))); \
 	if [ $$n -gt $(2) ]; then \
 		echo "$@: $$n bytes with boot code, more than $(2)" >&2; exit 1; fi
-# check-elf LIMIT: the whole file but the embedded library.
-check-elf = @n=$$(($$(wc -c < $@) - $(call text-bytes,amd64/lib.o))); \
+# check-elf LIMIT LIBRARY-OBJECT: the whole file but the embedded library.
+check-elf = @n=$$(($$(wc -c < $@) - $(call text-bytes,$(2)))); \
 	if [ $$n -gt $(1) ]; then \
 		echo "$@: $$n bytes, more than $(1)" >&2; exit 1; fi
 
@@ -98,7 +98,7 @@ amd64/pagelisp-check.o: amd64/pagelisp.S
 
 amd64/pagelisp: amd64/linux.o amd64/pagelisp.o amd64/lib.o
 	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp.o amd64/lib.o
-	$(call check-elf,4096)
+	$(call check-elf,4096,amd64/lib.o)
 	chmod +x $@
 
 amd64/pagelisp-check: amd64/linux.o amd64/pagelisp-check.o amd64/lib.o
@@ -114,6 +114,9 @@ amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o amd64/lib.o
 amd64/lib.o: amd64/lib.S lib/pagelisp.lsp
 	$(AS) -o $@ amd64/lib.S
 
+amd64/lib2.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp
+	$(AS) --defsym PAGE2=1 -o $@ amd64/lib.S
+
 # Version 2, two pages: the same source with PAGE2 defined.
 amd64/pagelisp2.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 -o $@ amd64/pagelisp.S
@@ -121,17 +124,17 @@ amd64/pagelisp2.o: amd64/pagelisp.S
 amd64/pagelisp2-check.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 --defsym CHECK=1 -o $@ amd64/pagelisp.S
 
-amd64/pagelisp2: amd64/linux.o amd64/pagelisp2.o amd64/lib.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2.o amd64/lib.o
-	$(call check-elf,8192)
+amd64/pagelisp2: amd64/linux.o amd64/pagelisp2.o amd64/lib2.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2.o amd64/lib2.o
+	$(call check-elf,8192,amd64/lib2.o)
 	chmod +x $@
 
-amd64/pagelisp2-check: amd64/linux.o amd64/pagelisp2-check.o amd64/lib.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2-check.o amd64/lib.o
+amd64/pagelisp2-check: amd64/linux.o amd64/pagelisp2-check.o amd64/lib2.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2-check.o amd64/lib2.o
 	chmod +x $@
 
-amd64/pagelisp2.bin: amd64/boot.o amd64/pagelisp2.o amd64/lib.o
-	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp2.o amd64/lib.o
+amd64/pagelisp2.bin: amd64/boot.o amd64/pagelisp2.o amd64/lib2.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp2.o amd64/lib2.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp2.o,8192)
 
@@ -260,7 +263,7 @@ size-bare = core=$$($(OBJCOPY) -O binary -j .text $(2) /dev/stdout | wc -c); n=$
 	printf '%-24s %s\n' '$(1) core' $$core; \
 	printf '%-24s %s (%s free)\n' '$(1) boot + core' $$n $$(($(3) - n))
 # size-elf NAME, PAGES-BYTES: without the embedded library.
-size-elf = n=$$(($$(wc -c < amd64/$(1)) - $(call text-bytes,amd64/lib.o))); \
+size-elf = n=$$(($$(wc -c < amd64/$(1)) - $(3))); \
 	printf '%-24s %s (%s free)\n' '$(1) Linux ELF file' $$n $$(($(2) - n))
 
 # Bytes of code and constants: the image up to the boot sector padding.
@@ -288,15 +291,16 @@ ifneq (@NATIVE@,)
 	@$(MAKE) -s amd64/sectorlisp
 	@printf '%-24s %s\n' 'amd64 Linux ELF file' $$(wc -c < amd64/sectorlisp)
 	@$(MAKE) -s amd64/pagelisp amd64/pagelisp2
-	@$(call size-elf,pagelisp,4096)
-	@$(call size-elf,pagelisp2,8192)
+	@$(call size-elf,pagelisp,4096,$(call text-bytes,amd64/lib.o))
+	@$(call size-elf,pagelisp2,8192,$(call text-bytes,amd64/lib2.o))
 	@printf '%-24s %s (not counted)\n' 'embedded library' $(call text-bytes,amd64/lib.o)
+	@printf '%-24s %s (not counted)\n' 'version 2 library' $(call text-bytes,amd64/lib2.o)
 endif
 
 install: all
 	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(mandir)/man7
 	cp x86/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin
-	cp lib/pagelisp.lsp $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp
+	cp lib/pagelisp.lsp lib/pagelisp2.lsp $(DESTDIR)$(pkgdatadir)/lib
 	cp man/pagelisp.7 $(DESTDIR)$(mandir)/man7/pagelisp.7
 ifneq (@PAGELISP_IMAGE@@AMD64_IMAGE@,)
 	mkdir -p $(DESTDIR)$(pkgdatadir)/amd64
@@ -316,7 +320,7 @@ endif
 
 uninstall:
 	rm -f $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin $(DESTDIR)$(mandir)/man7/pagelisp.7
-	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp
+	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp $(DESTDIR)$(pkgdatadir)/lib/pagelisp2.lsp
 	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp.bin $(DESTDIR)$(pkgdatadir)/amd64/sectorlisp.bin
 	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp2.bin
 	rm -f $(DESTDIR)$(bindir)/pagelisp $(DESTDIR)$(bindir)/pagelisp2
@@ -329,7 +333,7 @@ clean:
 	rm -f amd64/pagelisp.o amd64/pagelisp-check.o amd64/pagelisp
 	rm -f amd64/pagelisp-check amd64/pagelisp.bin
 	rm -f amd64/pagelisp2.o amd64/pagelisp2-check.o amd64/pagelisp2
-	rm -f amd64/pagelisp2-check amd64/pagelisp2.bin amd64/lib.o
+	rm -f amd64/pagelisp2-check amd64/pagelisp2.bin amd64/lib.o amd64/lib2.o
 	rm -f tests/library2.in tests/library2-bare.in
 	rm -f $(NL2_TESTS:%=tests/%.out) $(NL2_TESTS:%=tests/%.want)
 	rm -f $(NL2_TESTS:%=tests/%.log)
