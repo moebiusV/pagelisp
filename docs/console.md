@@ -61,6 +61,41 @@ scrolling.  A framebuffer console is therefore 600-1000 bytes (est.) with a
 small font: it cannot sit inside the budget comfortably, while a serial console
 costs a few tens of bytes.
 
+### Scalable vector fonts and boot-time glyph cache (KERNAL)
+
+On framebuffer targets, the font and rasterizer live outside the 1-2 page
+interpreter budget in a separate KERNAL layer (mirroring the C64's split
+between BASIC V2, KERNAL, and the 4 KB Character Generator ROM).  Minimal SVG
+paths are a poor fit here: ASCII number parsing, Bézier subdivision, and
+scanline polygon fill cost est. 2-6 KB of code plus 3-8 KB of path text, and
+unhinted outlines soften at console sizes.  Four smaller alternatives:
+
+| Format | 95 ASCII glyphs (data, est.) | Rasterizer (x86-64, est.) | Scaling | Visual style |
+|---|---:|---:|---|---|
+| Integer-scaled bitmap (`8x8` + procedural CP437 box/block) | 760 B (+ ~150 B code) | ~80 B | Integer `Sx x Sy` | Exact DOS / C64 |
+| 1-byte/vertex stroke (1b pen-up, 3b X, 4b Y on `8x16`) | ~650-950 B | ~150-220 B | Continuous | Plotter / vector CRT |
+| 2-byte nibble-packed Rect + Stroke hybrid (`8x16`) | ~700-1,000 B | ~150-200 B | Continuous | Filled DOS/VGA stems |
+| Binary quad-Bézier outline (stripped `M L Q Z`) | ~1.5-3 KB | ~600-1,200 B | Continuous | Smooth outline |
+
+Both the 2-byte Rect + Stroke hybrid and the 1-byte/vertex stroke format fit
+with their rasterizer well inside **one 4,096-byte page** (matching the C64
+Character ROM).
+
+**Cache once, blit with RGBA.**  At boot (or mode change), the KERNAL queries
+`(width, height, pitch, pixel_format)` from VBE or UEFI GOP, and physical DPI
+from EDID (`INT 10h AX=4F15h` or `EFI_EDID_ACTIVE_PROTOCOL`) when present —
+otherwise deriving cell dimensions from resolution (`cell_h = height / 25`,
+`cell_w = cell_h / 2`).  The rasterizer scales every glyph once into a flat RAM
+coverage array (1-bit or 8-bit alpha coverage from 2x2/4x4 supersampling).
+Runtime character "poking" then takes `(col, row, ch, fg, bg, alpha)`:
+
+- When `bg.a == 255`, blend `fg` over `bg` by `(cov * fg.a) >> 8` using
+  integer SWAR multiplies and write directly to the framebuffer (no VRAM
+  reads).
+- When `bg.a < 255`, blend into a RAM shadow framebuffer and copy only the
+  dirty cell rectangle to MMIO VRAM, avoiding slow PCIe VRAM read-modify-write
+  stalls.
+
 ## x86 16-bit PC (BIOS)
 
 **Display.**  In colour text mode the screen is memory at segment B800h: two

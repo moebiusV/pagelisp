@@ -11,10 +11,15 @@ boot-to-REPL Lisp in one page (version 1) or two pages (8,192 bytes,
 version 2, matching C64 BASIC V2's 8 KB ROM).
 
 Fonts and USB/HID drivers (and boot code) are not counted against the one-
-or two-page budget: on a real C64, the 8 KB BASIC ROM accessed the
-character-generator ROM, screen memory, and keyboard matrix directly in
-hardware, so on modern machines we do not count what must be emulated to
-provide that hardware.
+or two-page budget: on a real C64, those lived in separate ROMs — BASIC V2
+(`$A000–$BFFF`, 8 KB, two pages) was only the language interpreter, the
+KERNAL (`$E000–$FFFF`, 8 KB) held boot init, screen/keyboard/I/O drivers, and
+a fixed jump table, and the Character Generator (`$D000–$DFFF`, 4 KB) held
+the glyphs accessed directly by the VIC-II.  pagelisp mirrors that three-ROM
+split: the interpreter core fits in one or two pages, drivers and console I/O
+live in a separate KERNAL layer behind a fixed jump table, and the compact
+scalable vector font plus its boot-time rasterizer fit inside one 4,096-byte
+page.
 
 pagelisp was **not grown from sectorlisp**; it was inspired by both
 sectorlisp (minimal bare-metal size discipline) and newLISP (ORO memory
@@ -185,24 +190,63 @@ lambda list the leading symbol is not counted, so index 0 is the parameters.
   quoted value;
 - a builtin prints as its name.
 
-## Later: a text screen
+## KERNAL, cached vector font, and RGBA text screen
 
-A phase after USB support: an 80 by 25 grid of characters that can be peeked
-and poked, and that acts on tab, newline and line feed.  On machines with only
-a pixel framebuffer it is emulated.  Its fonts do not count toward the 4096
-bytes, any more than the built-in character generator of a machine with a text
-console does.
+Mirroring the C64's three-ROM split:
+
+- **Interpreter core (1–2 pages, 4,096 or 8,192 bytes):** pure Lisp engine,
+  talking to hardware only through a small fixed KERNAL jump table (`RawGet`,
+  `RawPut`, and later screen-poke and key-event calls).
+- **KERNAL (loaded ahead of the core, outside the page budget):** boot and
+  mode setup, USB/HID keyboard and mouse drivers, framebuffer setup, serial
+  console, and the cell blitter.
+- **Font and rasterizer (under one 4,096-byte page, analogous to the C64
+  Character ROM):** compact DOS/C64-style vector glyphs plus a tiny integer
+  rasterizer, scaled and cached once into RAM at boot.
+
+**Query framebuffer and DPI once at boot.**  VBE (`INT 10h`) or UEFI GOP
+supplies `(width, height, pitch, pixel_format)`.  Physical screen dimensions
+for DPI come from EDID (`INT 10h AX=4F15h` before leaving real mode, or
+`EFI_EDID_ACTIVE_PROTOCOL` under UEFI).  When EDID is absent (common in VMs),
+derive cell size directly from the framebuffer resolution (for example
+`cell_h = height / 25`, `cell_w = cell_h / 2` for classic 80×25 proportions).
+
+**Compact scalable vector font (not SVG).**  An SVG path subset would need
+ASCII number parsing, Bézier subdivision, and scanline polygon fill (est.
+2–6 KB of code plus 3–8 KB of path text).  Two much smaller formats fit with
+the rasterizer inside a single 4,096-byte page:
+
+- **2-byte nibble-packed Rect + Stroke hybrid (preferred for DOS/C64 look):**
+  each primitive packs `(x0, y0)` and `(x1, y1)` on an `8×16` grid; axis-
+  aligned pairs draw filled rectangles (stems, crossbars, serifs, box-drawing)
+  and diagonal pairs draw thick Bresenham strokes (~700–1,000 B for 95 ASCII
+  glyphs, ~150–200 B rasterizer, est.).
+- **1-byte/vertex Hershey-style stroke font:** 1-bit pen-up, 3-bit X, 4-bit Y
+  (~650–950 B for 95 ASCII glyphs, ~150–220 B Bresenham + square-brush
+  rasterizer, est.).
+
+**Render once, blit fast.**  At boot (or mode change), the rasterizer scales
+each glyph into a flat RAM coverage cache `(glyph_count × cell_w × cell_h)`
+(1-bit mask, or 8-bit alpha coverage from 2×2/4×4 supersampling for smooth
+edges at any DPI).  Runtime text output is an 80×25 (or resolution-sized)
+cell grid that can be peeked and poked with **`fg`, `bg`, and `alpha`**
+colours:
+
+- **Opaque `bg` (`bg.a == 255`):** blend `fg` over `bg` by `(cov * fg.a) >> 8`
+  using integer SWAR multiplies and write directly to the framebuffer (zero
+  VRAM reads).
+- **Translucent `bg` (`bg.a < 255`):** composite into a **RAM shadow
+  framebuffer** and copy dirty cell rectangles out to MMIO VRAM, avoiding slow
+  read-modify-write stalls over PCIe.
 
 ## Where drivers go
 
-Hardware support, fonts and USB/HID keyboard and mouse drivers included, does
-not count toward the one- or two-page budget (4,096 or 8,192 bytes).  On a
-real C64, the two-page BASIC ROM accessed the character-generator ROM, screen
-memory, and keyboard matrix directly in hardware; on modern machines, those
-drivers and fonts only emulate what the C64 had in silicon.  On the PC they
-belong with the boot code: the boot code comes first, the drivers follow it
-(past the first sector, which has no room for them, so the boot code loads
-them), and the interpreter comes after.
+Hardware support — USB/HID keyboard and mouse drivers, framebuffer init,
+serial I/O, font data, and the glyph cache/blitter — belongs in the KERNAL,
+outside the one- or two-page language budget (4,096 or 8,192 bytes).  On the
+PC, the boot code comes first, the KERNAL drivers and font follow it (past
+the first sector, loaded by the boot code), and the interpreter core comes
+after.
 
 ## Namespaces and the symbol tree
 

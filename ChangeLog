@@ -1,5 +1,12 @@
 2027-01-01  David Walther
 
+	* docs/design.md, docs/console.md, README.md: document the C64
+	three-ROM KERNAL split (drivers, fixed jump table, compact scalable
+	vector font + boot-time rasterizer in one page, and RAM-shadow RGBA
+	cell-poke console).
+
+2027-01-01  David Walther
+
 	* README.md, docs/design.md, man/pagelisp.7: note why fonts and
 	USB/HID drivers sit outside the one- or two-page budget (the C64's
 	8 KB BASIC ROM accessed character ROM, screen, and keyboard directly).
