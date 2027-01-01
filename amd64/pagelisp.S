@@ -267,25 +267,22 @@ ParseNum:
 	cmpb	$'-',(%rsi)
 	jne	1f
 	inc	%esi
-1:	cmpb	$0,(%rsi)
-	je	3f
-2:	movzbl	(%rsi),%edx
+1:	movzbl	(%rsi),%edx			# at least one digit
 	inc	%esi
-	test	%edx,%edx
-	jz	4f
 	sub	$'0',%edx
 	cmp	$9,%edx
 	ja	3f
 	imul	$10,%rax,%rax
 	add	%rdx,%rax
-	jmp	2b
-3:	stc
-	pop	%rdi
-	ret
-4:	cmpb	$'-',(%rdi)
-	jne	5f
+	cmpb	$0,(%rsi)
+	jne	1b
+	cmpb	$'-',(%rdi)			# no carry: digits are above '-'
+	jne	2f
 	neg	%rax
-5:	clc
+	clc
+2:	pop	%rdi
+	ret
+3:	stc
 	pop	%rdi
 	ret
 

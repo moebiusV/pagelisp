@@ -90,5 +90,7 @@ hé€
 ERR: invalid UTF-8
 (list (utf8? "é") (utf8? "\xc3"))
 (true nil)
+(int "12x")
+nil
 (read)(hello (world))
 (hello (world))

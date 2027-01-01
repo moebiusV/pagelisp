@@ -56,3 +56,6 @@
 (list "\1234" "\x4A1" "\u00e9x" "\u20ac!")
 (list (/ 7 -1) (% 7 -1))
 (append "a" "b" "c")
+(list "\u007f|\u0080|\u07ff|\u0800|\u20ac|\uffff" (length "\u07ff") (length "\u0800"))
+(list "\001\009\031" "\\\"" "\n\t")
+(list (int "007") (int "-0") (int "-") (int "") (int "x"))

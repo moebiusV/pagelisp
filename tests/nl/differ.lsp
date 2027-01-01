@@ -44,4 +44,5 @@ x
 (quote h√©‚Ç¨)
 "Ì†Ä"
 (list (utf8? "√©") (utf8? "\xc3"))
+(int "12x")
 (read)(hello (world))
