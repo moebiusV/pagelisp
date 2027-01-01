@@ -36,26 +36,20 @@
 	.set	oOut, -26			# where PutChar writes, if not 0
 	.set	SCRATCH, 0x10000		# string space above the cells
 	.set	SCRATCH2, 0x20000		# and for the printer
-	.set	oOut, -26			# where PutChar writes, if not 0
-	.set	SCRATCH, 0x10000		# string space above the cells
-	.set	SCRATCH2, 0x20000		# and for the printer
-	.set	oOut, -26			# where PutChar writes, if not 0
-	.set	SCRATCH, 0x10000		# string space above the cells
-	.set	SCRATCH2, 0x20000		# and for the printer
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
-	.set	vNext, -42
-	.set	vFree, -50
-	.set	vCons, -58
-	.set	vCopy, -66
-	.set	vEvalNext, -74
-	.set	vEvalAx, -82
-	.set	vTake, -90
-	.set	vStep, -98
-	.set	vEval, -106
-	.set	vPutChar, -114
-	.set	vAssign, -122
+	.set	vNext, -34
+	.set	vFree, -42
+	.set	vCons, -50
+	.set	vCopy, -58
+	.set	vEvalNext, -66
+	.set	vEvalAx, -74
+	.set	vTake, -82
+	.set	vStep, -90
+	.set	vEval, -98
+	.set	vPutChar, -106
+	.set	vAssign, -114
 // While oState is not 0, Eval gives nil and nothing is changed, so every call
 // returns the ordinary way, until a catch or the top level takes it.
 
@@ -167,37 +161,17 @@ ReadString:
 7:	pop	%rsi
 2:	stosb
 	jmp	1b
-3:	push	%rsi				# \ddd
-	push	$2
-	pop	%rsi
-	movzbl	%dl,%edx
-	push	%rdi
-	push	$10
-	pop	%rdi
-	call	Digits
+3:	movzbl	%dl,%edx			# \ddd
+	mov	$0x020a,%ax			# two more digits, base 10
 	jmp	8f
-4:	push	%rsi				# \xhh
-	push	$2
-	pop	%rsi
-	xor	%edx,%edx
-	push	%rdi
-	push	$16
-	pop	%rdi
-	call	Digits
-8:	pop	%rdi
-	pop	%rsi
+4:	xor	%edx,%edx			# \xhh
+	mov	$0x0210,%ax
+8:	call	Digits
 	xchg	%edx,%eax
 	jmp	2b
-5:	push	%rsi				# \uhhhh, as UTF-8
-	push	$4
-	pop	%rsi
-	xor	%edx,%edx
-	push	%rdi
-	push	$16
-	pop	%rdi
+5:	xor	%edx,%edx			# \uhhhh, as UTF-8
+	mov	$0x0410,%ax
 	call	Digits
-	pop	%rdi
-	pop	%rsi
 	mov	%edx,%eax
 	cmp	$0x80,%edx
 	jb	2b
@@ -219,8 +193,13 @@ ReadString:
 	or	$0x80,%al
 	jmp	2b
 
-// Digits(si = how many, di = base, dx = those already read): dx = the value.
-Digits:	imul	%edi,%edx
+// Digits(ah = how many, al = base, dx = those already read): dx = the value.
+Digits:	push	%rsi
+	push	%rdi
+	movzbl	%al,%edi
+	shr	$8,%eax
+	movzbl	%al,%esi
+2:	imul	%edi,%edx
 	call	Advance
 	sub	$'0',%al
 	cmp	$9,%al
@@ -230,7 +209,9 @@ Digits:	imul	%edi,%edx
 1:	movzbl	%al,%eax
 	add	%eax,%edx
 	dec	%esi
-	jnz	Digits
+	jnz	2b
+	pop	%rdi
+	pop	%rsi
 	ret
 
 // {raw text}, in which braces nest.
@@ -350,8 +331,7 @@ PrintBox:
 	mov	%esi,%eax
 	test	$1,%al
 	jnz	PrintQuoted
-	bts	$31,%eax
-	mov	(%rax),%rax
+	call	IntOf
 	test	%rax,%rax
 	jns	1f
 	push	%rax
@@ -376,9 +356,7 @@ PrintBox:
 4:	ret
 
 PrintQuoted:
-	lea	SCRATCH2(%rcx),%edi
-	mov	%edi,%esi
-	call	Unpack
+	call	Unpack2
 	mov	$'"',%al
 	call	*vPutChar(%rbp)
 1:	cmp	%edi,%esi
@@ -432,9 +410,7 @@ Display:mov	%eax,%esi
 	jae	PrintObject
 	test	$1,%al
 	jz	PrintObject
-	lea	SCRATCH2(%rcx),%edi
-	mov	%edi,%esi
-	call	Unpack
+	call	Unpack2
 1:	cmp	%edi,%esi
 	je	2f
 	lodsb
@@ -447,6 +423,9 @@ Display:mov	%eax,%esi
 // length, the others the next one's address and four bytes.  Its value is the first cell's address with the
 // sign bit off and bit 0 on; an integer's is its cell with the sign bit off.
 
+// Unpack2(ax): si and di around a string's bytes, in the second buffer.
+Unpack2:lea	SCRATCH2(%rcx),%edi
+	mov	%edi,%esi
 // Unpack(ax, di): the string's bytes to di, leaving di after them.
 Unpack:	bts	$31,%eax
 	dec	%eax
@@ -565,8 +544,7 @@ CopyBox:cmp	$Lisp,%eax
 	jae	2f				# a symbol
 	test	$1,%al
 	jnz	1f
-	bts	$31,%eax
-	mov	(%rax),%rax
+	call	IntOf
 	jmp	BoxInt
 1:	push	%rsi
 	lea	SCRATCH(%rcx),%edi
@@ -1413,9 +1391,9 @@ Compare:cmp	%edx,%eax
 	xor	%edx,%edi
 	and	$1,%edi
 	jnz	5f
-	bts	$31,%edx
 	test	$1,%al
 	jnz	3f
+	bts	$31,%edx
 	bts	$31,%eax
 	mov	(%rax),%rax
 	cmp	(%rdx),%rax
@@ -1423,39 +1401,37 @@ Compare:cmp	%edx,%eax
 	setl	%dl
 	sub	%dl,%al
 	ret
-3:	bts	$31,%eax
-	dec	%eax
-	dec	%edx
+3:	push	%rsi				# two strings
 	push	%rax
-	push	%rdx
-4:	mov	(%rax),%eax
-	mov	(%rdx),%edx
-	mov	%eax,%edi
-	and	%edx,%edi			# both have more?
-	jns	9f
-	mov	4(%rax),%edi
-	bswap	%edi
+	mov	%edx,%eax
+	call	Chars				# the second, into SCRATCH
+	pop	%rax
+	sub	%esi,%edi
+	push	%rdi				# its length
 	push	%rsi
-	mov	4(%rdx),%esi
-	bswap	%esi
-	cmp	%esi,%edi
-	pop	%rsi
-	je	4b
+	call	Unpack2				# the first, into SCRATCH2
+	sub	%esi,%edi			# di = its length
 	pop	%rdx
-	pop	%rax
-	jmp	7f
-9:	pop	%rdx				# the lengths decide
-	pop	%rax
-	mov	4(%rax),%eax
-	cmp	4(%rdx),%eax
-	je	6f
-	jmp	7f
+	pop	%rax				# ax = the other length
+	push	%rcx
+	mov	%edi,%ecx
+	cmp	%eax,%ecx
+	jbe	4f
+	mov	%eax,%ecx
+4:	xchg	%edi,%edx			# di = the second's bytes
+	cmp	%eax,%edx
+	repe	cmpsb
+	jne	7f
+	cmp	%eax,%edx			# alike: the lengths decide
+7:	pop	%rcx
+	pop	%rsi
+	seta	%al
+	setb	%dl
+	sub	%dl,%al
+	ret
 5:	mov	$2,%al
 	ret
 6:	xor	%eax,%eax
-	ret
-7:	sbb	%eax,%eax			# -1 if below
-	or	$1,%al				# else 1
 	ret
 
 // ------------------------------------------------------------- arithmetic
@@ -1471,28 +1447,21 @@ FMul:	call	Arith
 	imul	%rdi,%rax
 	ret
 FDiv:	call	Arith
-	test	%rdi,%rdi
+	jmp	Divide
+FMod:	call	Arith
+	call	Divide
+	mov	%rdx,%rax
+	ret
+// Divide: rax = the quotient, rdx = the remainder of rax by rdi.
+Divide:	test	%rdi,%rdi
 	jz	DivZero
 	cmp	$-1,%rdi			# idiv traps on the least
 	jne	1f				# number by -1
 	neg	%rax
+	xor	%edx,%edx
 	ret
 1:	cqo
 	idiv	%rdi
-	ret
-FMod:	call	Arith
-	test	%rdi,%rdi
-	jz	DivZero
-	cmp	$-1,%rdi
-	jne	1f
-	xor	%eax,%eax
-	ret
-1:	cqo
-	idiv	%rdi
-	mov	%rdx,%rax
-	ret
-DivZero:movl	$kDivZero,oThrown(%rbp)
-	movb	$ERROR,oState(%rbp)
 	ret
 
 Arith:	call	Num
@@ -1521,7 +1490,10 @@ IntOf:	cmp	$Lisp,%eax
 	bts	$31,%eax
 	mov	(%rax),%rax
 	ret
-1:	movl	$kNotNumber,oThrown(%rbp)
+1:	mov	$kNotNumber,%eax
+	jmp	Raise
+DivZero:mov	$kDivZero,%eax
+Raise:	mov	%eax,oThrown(%rbp)
 	movb	$ERROR,oState(%rbp)
 	xor	%eax,%eax
 	ret
@@ -1546,7 +1518,7 @@ FAppend:test	%esi,%esi
 	jns	RetNil
 	mov	(%rsi),%eax
 	cmp	$Lisp,%eax
-	jb	4f
+	jb	FString
 	push	%rbp				# the result
 	mov	%rsp,%rdi			# di = the link to fill
 1:	test	%esi,%esi
@@ -1562,19 +1534,6 @@ FAppend:test	%esi,%esi
 	jmp	1b
 3:	pop	%rax
 	ret
-4:	lea	SCRATCH(%rcx),%edi
-	push	%rdi
-5:	call	*vNext(%rbp)
-	test	$1,%al
-	jz	6f
-	cmp	$Lisp,%eax
-	jae	6f
-	call	Unpack
-6:	test	%esi,%esi
-	js	5b
-	pop	%rsi
-	jmp	MakeString
-
 FString:lea	SCRATCH(%rcx),%edi
 	push	%rdi
 	mov	%edi,oOut(%rbp)
@@ -1725,8 +1684,6 @@ kNotNumber:
 	.quad	Cons
 	.quad	Free
 	.quad	Next
-	.long	0				# oOut
-	.long	0				# oOut
 	.long	0				# oOut
 	.quad	0				# oFrames
 	.long	0				# oThrown

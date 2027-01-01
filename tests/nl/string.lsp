@@ -52,3 +52,7 @@
 (list {} {x "y"})
 (list (first "éa") (rest "éa") (length "é"))
 (list (< "é" "zz") (< "zz" "é") (= "éé" "éé"))
+(list (< "" "a") (< "a" "") (= "" "") (> "abcdefghi" "abcdefgh") (< "abc\000a" "abc\000b"))
+(list "\1234" "\x4A1" "\u00e9x" "\u20ac!")
+(list (/ 7 -1) (% 7 -1))
+(append "a" "b" "c")

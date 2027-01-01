@@ -33,4 +33,5 @@ v
 (m)
 (print 'alive)
 (/ -9223372036854775808 -1)
+(list (catch (/ 1 0) 'e) e (catch (% 1 0) 'e) (catch (+ 1 "a") 'e) e)
 (read)(hello (world))

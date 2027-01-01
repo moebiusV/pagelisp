@@ -68,5 +68,7 @@ ERR: pop of running code
 alivealive
 (/ -9223372036854775808 -1)
 -9223372036854775808
+(list (catch (/ 1 0) 'e) e (catch (% 1 0) 'e) (catch (+ 1 "a") 'e) e)
+(nil ERR: division by zero nil nil ERR: number expected)
 (read)(hello (world))
 (hello (world))
