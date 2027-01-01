@@ -1,4 +1,5 @@
 1.0 (unreleased)
+  - Version 2 has setq, a macro in the library.
   - Fix silent corruption by strings over 96 KiB: they are now an error,
     "ERR: string too long".  Version 1 is 4090 bytes on bare metal (6 free)
     and 3979 as a Linux ELF; version 2 is 4425 and 4314.

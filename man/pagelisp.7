@@ -136,7 +136,7 @@ Functions written in Lisp:
 .B zero? empty?
 .PP
 Version 2 adds
-.BR "map filter clean fold pick dup extend ++ \-\- inc dec mod" .
+.BR "map filter clean fold pick dup extend ++ \-\- inc dec mod setq" .
 They are as in newLISP, except:
 .B pick
 is newLISP's
@@ -155,7 +155,11 @@ and the increments take a symbol, not another place;
 .B dec
 and
 .B mod
-work on integers.
+work on integers;
+.B setq
+is a macro, so
+.B (args)
+in a value it is given means its own arguments, not the caller's.
 .PP
 The library is part of the image and is read at startup, silently.
 Its names begin with

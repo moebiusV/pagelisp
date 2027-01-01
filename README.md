@@ -61,7 +61,7 @@ What that had to buy in page 1:
 newLISP; [lib/pagelisp.lsp](lib/pagelisp.lsp) holds helpers written in Lisp
 (`zero?`, `empty?`), and [lib/pagelisp2.lsp](lib/pagelisp2.lsp) adds to version 2
 `map`, `filter`, `clean`, `fold`, `pick`, `dup`, `extend`, `++`, `--`, `inc`,
-`dec` and `mod`.  Both libraries are inside the image,
+`dec`, `mod` and `setq`.  Both libraries are inside the image,
 outside the byte count.  Version 2 also has newLISP's `$it` and `$idx`.
 
 ## The timeline
