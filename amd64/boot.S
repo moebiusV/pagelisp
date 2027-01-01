@@ -52,6 +52,7 @@ Boot:	cli
 	mov	$Packet-HIGH,%si
 1:	mov	$0x42,%ah
 	int	$0x13
+	jc	Chs
 	addw	$0x20,6(%si)			# 512 bytes further up
 	incw	8(%si)				# the next sector
 	loop	1b

@@ -1,14 +1,23 @@
-.TH PAGELISP 7 2026-12-31 pagelisp
+.TH PAGELISP 7 2027-01-01 pagelisp
 .SH NAME
-pagelisp \- a Lisp that fits in one page of memory
+pagelisp \- a pleasant-to-use Lisp in one or two 4096-byte pages
 .SH SYNOPSIS
+.B pagelisp
+.br
+.B qemu-system-x86_64 \-nographic \-drive
+.BI format=raw,if=floppy,file= PREFIX /share/pagelisp/amd64/pagelisp.bin
+.br
 .B qemu-system-i386 \-nographic \-drive
 .BI format=raw,if=floppy,file= PREFIX /share/pagelisp/x86/sectorlisp.bin
 .SH DESCRIPTION
-The aim is the most capable Lisp whose code and constants fit in one page of 4096 bytes (version 1.0) or two,
-with the memory management, names and behaviour of newLISP.
-Two interpreters are built: the starting point, sectorlisp, and pagelisp
-itself, so far only for x86_64.
+pagelisp aims to be a pleasant-to-use Lisp whose code and constants fit in
+one 4096-byte page of memory (version 1) or two (8192 bytes, version 2).
+It was inspired by sectorlisp (for bare-metal size discipline) and newLISP
+(for one-reference-only memory management, dynamic scope, integers, UTF-8
+strings, and ergonomics), rather than grown from sectorlisp's metacircular
+evaluator.
+Two interpreters are built: pagelisp itself (so far for x86_64) and
+sectorlisp as a reference baseline.
 Both read one expression at a time from the console, evaluate it and print
 the result.
 .SS sectorlisp

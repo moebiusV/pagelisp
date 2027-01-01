@@ -1,5 +1,19 @@
 2027-01-01  David Walther
 
+	* amd64/boot.S: fall back to CHS if an INT 13h AH=42h LBA read fails.
+	* amd64/pagelisp.S: replace vAssign with vAdvance in the vtable, fold
+	FInt and FThrow nil returns, tighten PutChar (3737 to 3728 bytes);
+	update origin comment.
+	* Makefile.in (bindir): new; build and install amd64/pagelisp,
+	amd64/pagelisp.bin, and amd64/sectorlisp.bin; run library test in
+	check-pagelisp-bare.
+	* README.md, README, docs/design.md, man/pagelisp.7, NEWS: define a
+	page as 4096 bytes (drop sector-count version numbering), clarify that
+	pagelisp was inspired by sectorlisp and newLISP, and fix scratch
+	buffer size in docs/design.md (128 KiB).
+
+2027-01-01  David Walther
+
 	Boot from a USB stick.  A 1 MB stick made the BIOS report no sectors
 	a track, and only the first sector of the image was loaded.
 	* amd64/boot.S (_start): jump over the place of a disk's parameter

@@ -2,22 +2,22 @@
 
 Decisions about pagelisp itself, beyond the brief in brief.md.
 
-## Versions
+## Pages
 
-Versions are numbered by the size of the interpreter in 512-byte sectors:
+One page is **4,096 bytes** of code and constants (boot code, drivers, and
+fonts are not counted).  The project aims for a pleasant-to-use Lisp in one
+page (version 1) or two pages (8,192 bytes, version 2).
 
-- v0.1 is sectorlisp, one sector;
-- v1.0 is pagelisp in one page (4096 bytes, eight sectors) of code and
-  constants;
-- each 512-byte sector added after that is the next version: v1.1, v1.2 and
-  so on.
+pagelisp was **not grown from sectorlisp**; it was inspired by both
+sectorlisp (minimal bare-metal size discipline) and newLISP (ORO memory
+management, dynamic scope, integers, UTF-8 strings, and practical ergonomics),
+with a very different goal from sectorlisp's minimalist metacircular
+evaluator.  The repository also builds `x86/sectorlisp.bin` (463 bytes) and
+`amd64/sectorlisp.bin` (558-byte core, 884 bytes with boot code) as reference
+baselines.
 
-Two pages (8192 bytes) remain the larger limit, called version 2 below; by
-the count of sectors that size would be v1.8, and which name it takes is
-open.  How the versions are built from one tree is details tbd (proposed: a
-build option).
-
-Version 1.0, one page.  Measured on amd64, each step's size as first written:
+Version 1, one page (4,096 bytes).  Measured on amd64, each step's size as
+first written:
 
 | feature                                             | bytes |
 |-----------------------------------------------------|------:|
@@ -35,10 +35,11 @@ Version 1.0, one page.  Measured on amd64, each step's size as first written:
 | `set` under `apply`, no `fn`, a shorter `Drop`      |    +7 |
 | six bug fixes (push, catch, scratch, errors, lex)   |  +124 |
 | fourth squeeze (vtable unpack, layout, peepholes)   |  -214 |
-| total                                               |  3737 |
+| fifth squeeze (`vAdvance`, folded nil, `PutChar`)   |    -9 |
+| total                                               |  3728 |
 
-359 bytes are left.  The 324 bytes of boot code are not counted, and with
-them version 1 still fits: 4061 bytes.
+368 bytes are left.  The 326 bytes of boot code are not counted, and with
+them version 1 still fits: 4054 bytes.
 
 Version 2, two pages: everything in version 1, and
 
@@ -214,5 +215,6 @@ string carries its length in bytes, so it may hold any byte.  `first` and
 `rest` take a whole UTF-8 character.  A count of characters beside the
 length is deferred: it only means something for UTF-8 text, and when it
 comes it covers the whole recorded length, zero bytes included (newLISP's
-`utf8len` stops at the first).  Strings are limited to 65535 bytes;
-the limit is not yet checked.
+`utf8len` stops at the first).  The scratch buffers (`SCRATCH` at `0x30000`
+to `SCRATCH2` at `0x50000`) are 128 KiB each; string length bounds are not
+yet checked.

@@ -1,12 +1,16 @@
-pagelisp - a Lisp in one page (4096 bytes of code and constants).
+pagelisp - a pleasant-to-use Lisp in one or two 4096-byte pages.
 
-docs/brief.md is the brief, README.md the front page.  Starting point: sectorlisp (x86/sectorlisp.S).
-The evaluation of its techniques is docs/sectorlisp-evaluation.md.
+Inspired by sectorlisp (bare-metal size discipline) and newLISP (ORO memory
+management, dynamic scope, integers, UTF-8 strings, and ergonomics).  Not
+grown from sectorlisp; x86/sectorlisp.bin is built alongside as a reference.
+
+docs/brief.md is the brief, README.md the front page, docs/design.md the
+design notes, and docs/sectorlisp-evaluation.md the evaluation of sectorlisp.
 
   ./configure && make && make check
   make size
 
 make check boots the images in QEMU and compares their console transcripts
-with tests/expect.  See INSTALL and pagelisp(7).
+with tests/expect (and newlisp where installed).  See INSTALL and pagelisp(7).
 
 ISC licence, see COPYING.

@@ -1,5 +1,6 @@
 # pagelisp - a Lisp in one page.  ISC licence, see COPYING.
 prefix = @prefix@
+bindir = $(prefix)/bin
 datadir = $(prefix)/share
 mandir = $(datadir)/man
 pkgdatadir = $(datadir)/pagelisp
@@ -36,7 +37,7 @@ DISK_RUN = @QEMU_AMD64@ -icount shift=auto,sleep=off -nographic -nic none \
 	-snapshot -drive format=raw,file=
 BOOTED_DISK = Booting from Hard Disk..
 
-all: $(IMAGES) @NATIVE@
+all: $(IMAGES) @NATIVE@ $(if @NATIVE@,amd64/pagelisp)
 
 x86/sectorlisp.bin: x86/sectorlisp.S
 	$(AS) -o x86/sectorlisp.o x86/sectorlisp.S
@@ -124,6 +125,11 @@ ifeq (@PAGELISP_IMAGE@,)
 	@echo "SKIP pagelisp bare: no qemu-system-x86_64 or x86-64 assembler"
 else
 	$(call run-nl,pagelisp-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/pagelisp.bin,$(NL_TESTS) differ)
+	@cat lib/pagelisp.lsp tests/library.lsp > tests/library-bare.in; \
+	if tests/drive -w '$(BOOTED)' tests/library-bare.in $(AMD64_RUN)amd64/pagelisp.bin | sed '/^$$/d' \
+	    | cmp -s - tests/expect/library.out; \
+	then echo "PASS pagelisp-bare library"; rm -f tests/library-bare.in; \
+	else echo "FAIL pagelisp-bare library (tests/library-bare.in)"; exit 1; fi
 endif
 
 # The image on a stick of 1 MB, which has no geometry, and of 64 MB.
@@ -209,16 +215,30 @@ ifneq (@NATIVE@,)
 endif
 
 install: all
-	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(mandir)/man7
+	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(mandir)/man7
 	cp x86/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin
-	mkdir -p $(DESTDIR)$(pkgdatadir)/lib
 	cp lib/pagelisp.lsp $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp
 	cp man/pagelisp.7 $(DESTDIR)$(mandir)/man7/pagelisp.7
+ifneq (@PAGELISP_IMAGE@@AMD64_IMAGE@,)
+	mkdir -p $(DESTDIR)$(pkgdatadir)/amd64
+ifneq (@PAGELISP_IMAGE@,)
+	cp amd64/pagelisp.bin $(DESTDIR)$(pkgdatadir)/amd64/pagelisp.bin
+endif
+ifneq (@AMD64_IMAGE@,)
+	cp amd64/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/amd64/sectorlisp.bin
+endif
+endif
+ifneq (@NATIVE@,)
+	mkdir -p $(DESTDIR)$(bindir)
+	cp amd64/pagelisp $(DESTDIR)$(bindir)/pagelisp
+endif
 
 uninstall:
 	rm -f $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin $(DESTDIR)$(mandir)/man7/pagelisp.7
 	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp
-	-rmdir $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(pkgdatadir)
+	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp.bin $(DESTDIR)$(pkgdatadir)/amd64/sectorlisp.bin
+	rm -f $(DESTDIR)$(bindir)/pagelisp
+	-rmdir $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/amd64 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(pkgdatadir)
 
 clean:
 	rm -f x86/sectorlisp.o x86/sectorlisp.bin tests/drive
@@ -226,7 +246,7 @@ clean:
 	rm -f amd64/boot.o amd64/sectorlisp.bin
 	rm -f amd64/pagelisp.o amd64/pagelisp-check.o amd64/pagelisp
 	rm -f amd64/pagelisp-check amd64/pagelisp.bin
-	rm -f tests/usb-small.img tests/usb-large.img
+	rm -f tests/usb-small.img tests/usb-large.img tests/library.in tests/library-bare.in
 	rm -f $(NL_TESTS:%=tests/%.out) $(NL_TESTS:%=tests/%.want)
 	rm -f $(NL_TESTS:%=tests/%.log) tests/differ.out tests/differ.want tests/differ.log
 	rm -f $(TESTS:%=tests/%.out) $(TESTS:%=tests/%.log)

@@ -1,6 +1,6 @@
 // pagelisp for x86-64: a small Lisp with newLISP semantics.
 //
-// Begun from sectorlisp, ISC licence, see ../COPYING:
+// Inspired by sectorlisp and newLISP.  ISC licence, see ../COPYING:
 // Copyright 2020 Justine Alexandra Roberts Tunney
 // Copyright 2021 Alain Greppin
 // Some size optimisations by Peter Ferrie
@@ -58,7 +58,7 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	vStep, -95
 	.set	vEval, -103
 	.set	vPutChar, -111
-	.set	vAssign, -119
+	.set	vAdvance, -119
 	.set	vChars, -127
 // Live symbol-table addresses in zeroed RAM after kEnd.
 	.set	kLiveNil, kEnd + 128
@@ -139,7 +139,7 @@ GetToken:					# -> al, token at (cx)..(di)
 	jbe	2f
 	stosb
 	mov	%eax,%esi
-2:	call	Advance				# al = the byte just used
+2:	call	*vAdvance(%rbp)			# al = the byte just used
 	cmp	$' ',%al
 	jbe	1b
 	cmp	$'{',%al
@@ -271,7 +271,7 @@ ReadBraces:
 	call	Scratch
 	push	$1
 	pop	%rdx
-1:	call	Advance
+1:	call	*vAdvance(%rbp)
 	cmp	$'{',%al
 	jne	2f
 	inc	%edx
@@ -305,12 +305,12 @@ MakeString:
 
 ReadString:
 	call	Scratch
-1:	call	Advance
+1:	call	*vAdvance(%rbp)
 	cmp	$'"',%al
 	je	MakeString
 	cmp	$'\\',%al
 	jne	2f
-	call	Advance
+	call	*vAdvance(%rbp)
 	cmp	$'u',%al
 	je	5f
 	cmp	$'x',%al
@@ -371,7 +371,7 @@ Digits:	push	%rsi
 	shr	$8,%eax
 	movzbl	%al,%esi
 2:	imul	%edi,%edx
-	call	Advance
+	call	*vAdvance(%rbp)
 	sub	$'0',%al
 	cmp	$9,%al
 	jbe	1f
@@ -558,15 +558,16 @@ Unpack:	bts	$31,%eax
 2:	pop	%rdi
 	ret
 
-PutChar:cmpl	$0,oOut(%rbp)
-	je	2f
-	push	%rdi
+PutChar:push	%rdi
 	mov	oOut(%rbp),%edi
+	test	%edi,%edi
+	jz	2f
 	stosb
 	mov	%edi,oOut(%rbp)
 	pop	%rdi
 	ret
-2:	cmp	$'\r',%al
+2:	pop	%rdi
+	cmp	$'\r',%al
 	jne	1f
 	call	RawPut
 	mov	$'\n',%al
@@ -996,7 +997,7 @@ FDefine:call	*vNext(%rbp)				# (define name x)
 	lea	oLambda(%rbp),%eax
 	call	*vCons(%rbp)
 2:	pop	%rdi
-	jmp	*vAssign(%rbp)
+	jmp	Assign
 
 // (set 'a x 'b y ...): each pair is evaluated and assigned before the next,
 // and the last value is the result.  Under apply the arguments are values
@@ -1014,7 +1015,7 @@ FSet:	pushq	vEvalNext(%rbp)
 	pop	%rdi
 	push	%rsi
 	push	%rdi
-	call	*vAssign(%rbp)
+	call	Assign
 	pop	%rdx
 	push	%rax
 	xchg	%edx,%eax
@@ -1307,10 +1308,10 @@ FCatch:	call	*vNext(%rbp)				# the expression
 	je	LX5
 	call	Caught
 	call	4f
-	mov	%ebp,%eax
+LX5n:	mov	%ebp,%eax
 LX5:	ret
 4:	push	%rdi
-	call	*vAssign(%rbp)
+	call	Assign
 	call	*vFree(%rbp)
 	pop	%rax
 	jmp	*vFree(%rbp)
@@ -1325,8 +1326,7 @@ Caught:	push	%rdi
 FThrow:	call	*vTake(%rbp)
 	mov	%eax,oThrown(%rbp)
 	movb	$THROWN,oState(%rbp)
-	mov	%ebp,%eax
-	ret
+	jmp	LX5n
 
 // Index(si): edx = the value of the next argument, a number, else 0.
 Index:	xor	%edx,%edx
@@ -1666,19 +1666,14 @@ FString:lea	SCRATCH(%rcx),%edi
 
 FInt:	call	*vNext(%rbp)
 	cmp	%ebp,%eax
-	jae	LX7
+	jae	LX6
 	test	$1,%al
 	jz	CopyBox
 	call	*vChars(%rbp)
 	movb	$0,(%rdi)
 	call	ParseNum
 	jnc	BoxInt
-	jmp	LX8
-
-LX7:
-LX8:
-9:	mov	%ebp,%eax
-	ret
+	jmp	LX6
 
 // Utf8(si, dx): carry if the bytes from si to dx are not well-formed UTF-8;
 // dx holds a zero, which stops a sequence cut short.  Zero bytes inside
@@ -1809,7 +1804,7 @@ kEscapes:				# letter, byte
 
 kVTableInit:
 	.word	Chars-Lisp
-	.word	Assign-Lisp
+	.word	Advance-Lisp
 	.word	PutChar-Lisp
 	.word	Eval-Lisp
 	.word	Step-Lisp
