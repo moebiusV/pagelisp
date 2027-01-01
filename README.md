@@ -5,10 +5,10 @@ must fit inside it — boot code included: newLISP's behaviour, integers,
 strings, UTF-8, tail calls, and a separate `()` from `nil`.  And an
 instruction set in which a single call costs five bytes.
 
-The verdict, for the impatient: **4,038 bytes** of x86-64 code and constants
-on bare metal (**319** bytes of BIOS boot code plus a **3,719-byte**
-interpreter core — **58 bytes free** in one page), or **3,927 bytes** as a
-Linux ELF executable (**169 free**).  It boots a PC by itself or runs under
+The verdict, for the impatient: **4,090 bytes** of x86-64 code and constants
+on bare metal (**319** bytes of BIOS boot code plus a **3,771-byte**
+interpreter core — **6 bytes free** in one page), or **3,979 bytes** as a
+Linux ELF executable (**117 free**).  It boots a PC by itself or runs under
 Linux.
 
 ```lisp
@@ -84,7 +84,8 @@ Every figure is the size of the x86-64 interpreter core (`pagelisp core` from
 | 3,768 | `nil` and `()` part company, and a sixth squeeze |
 | 3,769 | `FRest`/`FIf` semantics fixed; `FInt`, `FNot`, `FMod`, `Arith` squeezed (`linux.S` −17 B) |
 | 3,698 | seventh squeeze: `vAdvance` for `vStep`, drop `Scratch`, `CopyBox`/`Rel` layout, `boot.S` −7 B, `linux.S` −4 B linked |
-| **3,719** | the library moves into the image and is read before the console |
+| 3,719 | the library moves into the image and is read before the console |
+| **3,771** | strings are bounded: 52 bytes against silent corruption |
 
 Who took the bytes, and how were they got back?
 
@@ -265,22 +266,22 @@ leak).  The images boot in QEMU from a floppy, a hard disk and a USB stick
 
 ## The reconstruction
 
-Where all **3,719** bytes of the interpreter core were found at the scene:
+Where all **3,771** bytes of the interpreter core were found at the scene:
 
 | part | bytes |
 |---|---:|
 | UTF-8 range table | 18 |
 | startup and read-eval-print loop | 105 |
-| reader: tokens, lists, strings, escapes, numbers | 586 |
+| reader: tokens, lists, strings, escapes, numbers | 604 |
 | printer and string unpacking | 260 |
-| output, cells, free, copy | 174 |
+| output, cells, free, copy | 186 |
 | evaluator: calls, frames, bindings (incl. `CopyBox`) | 625 |
 | special forms, `push`, `pop`, `catch` | 809 |
 | list and string functions, comparisons | 356 |
 | arithmetic | 158 |
 | `length`, `append`, `int`, UTF-8 check, `print` | 225 |
-| tables: escapes, call offsets, symbols, error messages | 403 |
-| **total** | **3,719** |
+| tables: escapes, call offsets, symbols, error messages | 425 |
+| **total** | **3,771** |
 
 There is no data section and no runtime library.  The entire interpreter is
 [amd64/pagelisp.S](amd64/pagelisp.S).
@@ -311,8 +312,8 @@ ELF header and shim) **included**.
 
 | Target | Budget | Current |
 |---|---|---|
-| **One page** (v1) | 4,096 bytes | **4,038 bytes**: boot 319 + core 3,719 (58 bytes free); Linux ELF 3,927 (169 free) |
-| **Two pages** (v2) | 8,192 bytes | **4,373 bytes**: boot 319 + core 4,054 (3,819 free); Linux ELF 4,262 (3,930 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it` and `$idx` built; rest planned |
+| **One page** (v1) | 4,096 bytes | **4,090 bytes**: boot 319 + core 3,771 (6 bytes free); Linux ELF 3,979 (117 free) |
+| **Two pages** (v2) | 8,192 bytes | **4,425 bytes**: boot 319 + core 4,106 (3,767 free); Linux ELF 4,314 (3,878 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it` and `$idx` built; rest planned |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the

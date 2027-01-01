@@ -1,5 +1,10 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (STRING_MAX, TooLong): new.  (MakeString): refuse a
+	longer string.  (PutChar): do not write past one byte too many.
+	* tests/nl/bound.lsp, tests/nl/bound.expect: new.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* amd64/pagelisp.S (PAGE2): add $it and $idx to the symbol table.
 	(FIf, FWhile): bind them with BindOne, new.  (Assign, FPush): refuse
 	them with $args.

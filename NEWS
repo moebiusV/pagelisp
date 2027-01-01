@@ -1,4 +1,7 @@
 1.0 (unreleased)
+  - Fix silent corruption by strings over 96 KiB: they are now an error,
+    "ERR: string too long".  Version 1 is 4090 bytes on bare metal (6 free)
+    and 3979 as a Linux ELF; version 2 is 4425 and 4314.
   - Version 2 has newLISP's $it and $idx.  Its core is 4054 bytes (4373 on
     bare metal, 4262 as a Linux ELF); version 1 is unchanged.
   - Version 2 has map, filter, clean, fold, pick (newLISP's select), dup,

@@ -121,7 +121,8 @@ leave them alone and give
 Integers are 64\-bit and wrap; division by zero and arithmetic on anything
 else throw an error.
 Strings are written as in newLISP (quoted with backslash escapes, or in
-braces), carry their length, and may hold any byte;
+braces), carry their length, may hold any byte, and are at most 98304 bytes
+long (a longer one is an error);
 .B first
 and
 .B rest

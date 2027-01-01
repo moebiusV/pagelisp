@@ -56,11 +56,12 @@ first written:
 | fix `FRest`/`FIf`; squeeze `FInt`, `FNot`, `xchg`   |    +1 |
 | seventh squeeze (`vAdvance`, `CopyBox`/`Rel`, drop `Scratch`) |   -71 |
 | the library embedded, read before the console       |   +21 |
-| total                                               |  3719 |
+| strings bounded at 96 KiB                           |   +52 |
+| total                                               |  3771 |
 
 The table is the core alone.  With the 319 bytes of boot code version 1 is
-4,038 bytes, so **58 bytes are left**.  The Linux ELF file is 3,927 bytes
-(169 left).  The build refuses either over 4,096.
+4,090 bytes, so **6 bytes are left**.  The Linux ELF file is 3,979 bytes
+(117 left).  The build refuses either over 4,096.
 
 Version 2, two pages: everything in version 1, and
 
@@ -90,8 +91,8 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 4,054 bytes
-(4,373 with the boot code; 4,262 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 4,106 bytes
+(4,425 with the boot code; 4,314 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library

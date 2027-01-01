@@ -1,0 +1,22 @@
+(set 's "abcdefghijkl")
+"abcdefghijkl"
+(set 'n 0)
+0
+(while (< n 13) (set 's (append s s)) (set 'n (+ n 1)))
+13
+(length s)
+98304
+(= s (append s ""))
+true
+(length (append s "x"))
+ERR: string too long
+(length (string s 1))
+ERR: string too long
+(length (append s s s s))
+ERR: string too long
+(length s)
+98304
+(= s (append "" s))
+true
+(catch (append s "x") 'e)
+nil

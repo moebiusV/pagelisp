@@ -45,6 +45,10 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	SCRATCH, 0x30000		# string space above the cells
 	.set	SCRATCH2, 0x50000		# and for the printer
 	.set	SCRATCH3, 0x70000		# bytes 80..FF being read
+// The longest string.  MakeString makes cells from the top of them upward
+// while it reads the bytes from SCRATCH: longer, and the cells would reach
+// bytes not yet read.
+	.set	STRING_MAX, SCRATCH/2
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
@@ -87,6 +91,7 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kDivZero, kLiveNil + (kDivZeroInit - kNilInit)
 	.set	kNotNumber, kLiveNil + (kNotNumberInit - kNilInit)
 	.set	kBadUtf8, kLiveNil + (kBadUtf8Init - kNilInit)
+	.set	kTooLong, kLiveNil + (kTooLongInit - kNilInit)
 // Fixed disp8 offsets from kNil, checked against k*Init at EOF.
 	.set	oEmpty, 5
 	.set	oTrue, 9
@@ -315,6 +320,8 @@ ReadBraces:
 MakeString:
 	andl	$0,(%rdi)
 	sub	%esi,%edi
+	cmp	$STRING_MAX,%edi
+	ja	TooLong
 	push	%rdi				# the length
 	xor	%eax,%eax
 	dec	%edi
@@ -331,6 +338,8 @@ MakeString:
 	btr	$31,%eax
 	inc	%eax
 	ret
+TooLong:mov	$kTooLong,%eax
+	jmp	Raise
 
 ReadString:
 	call	*vChars(%rbp)
@@ -588,7 +597,12 @@ PutChar:push	%rdi
 	test	%edi,%edi
 	jz	2f
 	stosb
+	sub	%ecx,%edi			# stop at one byte too many:
+	cmp	$SCRATCH+STRING_MAX+1,%edi	# MakeString refuses it
+	ja	3f
+	add	%ecx,%edi
 	mov	%edi,oOut(%rbp)
+3:
 	pop	%rdi
 	ret
 2:	pop	%rdi
@@ -2075,6 +2089,9 @@ kNotNumberInit:
 	ref	RetNil
 kBadUtf8Init:
 	.ascii	"ERR: invalid UTF-8"
+	ref	RetNil
+kTooLongInit:
+	.ascii	"ERR: string too long"
 	.ifdef	PAGE2
 kSymEnd:
 	.byte	0				# ends the last builtin
