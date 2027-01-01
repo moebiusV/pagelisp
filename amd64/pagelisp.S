@@ -26,6 +26,10 @@
 
 	.code64
 	.text
+	.balign	4				# the section starts here: no padding
+// Upper limits of the ranges of (first<<8 | second), alternately bad and
+// good.  The alignment matters: the entry found is told by the address.
+kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.globl	Lisp, kEnd
 
 // Variables before "nil" in the symbol table.
@@ -123,7 +127,6 @@ Advance:call	RawGet
 	jmp	3f
 2:	test	%edi,%edi			# a run has ended: ASCII
 	jz	3f				# cannot be inside a sequence
-	andb	$0,(%rdi)
 	push	%rax
 	push	%rsi
 	push	%rdx
@@ -202,9 +205,9 @@ ReadString:
 	mov	$0x0410,%ax
 	call	Digits
 	mov	%edx,%eax
-	cmp	$0x80,%edx
-	jb	2b
-	cmp	$0x800,%edx
+	cmp	$0x7f,%edx
+	jbe	2b
+	cmp	$8,%dh
 	jb	9f
 	shr	$12,%eax
 	or	$0xe0,%al
@@ -355,7 +358,7 @@ PrintObject:					# PrintObject(si)
 2:	ret
 
 PrintBox:
-	mov	%esi,%eax
+	xchg	%esi,%eax
 	test	$1,%al
 	jnz	PrintQuoted
 	call	IntOf
@@ -415,12 +418,11 @@ PrintQuoted:
 	xchg	%edx,%eax
 	mov	$10,%dl
 	div	%dl
+	add	$0x3030,%ax
 	xchg	%eax,%edx
 	mov	%dl,%al
-	add	$'0',%al
 	call	*vPutChar(%rbp)
 	mov	%dh,%al
-	add	$'0',%al
 	call	*vPutChar(%rbp)
 	jmp	1b
 3:	mov	$'\\',%al
@@ -647,15 +649,16 @@ Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 3:	test	%esi,%esi			# restore the bindings
 	jns	4f
 	call	*vTake(%rbp)
-	mov	%eax,%edi			# symbol
+	xchg	%eax,%edi			# symbol
 	call	*vTake(%rbp)				# old value
 	xchg	%eax,-4(%rdi)
 	call	*vFree(%rbp)
 	jmp	3b
 4:	mov	oFrames(%rbp),%rdi
 	mov	48(%rdi),%eax
+	push	%rdi
 	call	*vFree(%rbp)
-	mov	oFrames(%rbp),%rdi
+	pop	%rdi
 	mov	16(%rdi),%eax
 	call	*vFree(%rbp)
 	pop	%rax
@@ -676,9 +679,10 @@ Step:	mov	%esi,%eax			# Step(si): eax
 	mov	(%rsi),%esi			# si = the arguments
 	cmp	vEnd(%rbp),%eax			# signed: a user's symbol,
 	jl	2f
-	cmpl	$0,-4(%rax)			# holding a list, is a function
-	jns	2f				# that runs where it is
-	mov	-4(%rax),%eax
+	mov	-4(%rax),%edi			# holding a list, is a function
+	test	%edi,%edi			# that runs where it is
+	jns	2f
+	xchg	%edi,%eax
 	mov	%ebp,%edx			# nothing to free after
 	jmp	Call
 2:	call	*vEvalAx(%rbp)
@@ -727,7 +731,7 @@ Drop:	call	2f
 	mov	%ebp,%eax
 LX2:	ret
 2:	push	%rdx
-	mov	%esi,%eax
+	xchg	%esi,%eax
 	call	*vFree(%rbp)				# the values
 	pop	%rax
 	jmp	*vFree(%rbp)
@@ -740,9 +744,10 @@ Lambda:	push	%rax				# the function
 	mov	16(%rdi),%eax
 	andl	$0,40(%rdi)
 	push	%rdx
+	push	%rdi
 	call	*vFree(%rbp)
+	pop	%rdi
 	pop	%rdx
-	mov	oFrames(%rbp),%rdi
 	mov	%edx,16(%rdi)
 	pop	%rdx				# the values
 	pop	%rax
@@ -862,13 +867,12 @@ Assign:	cmpb	$0,oState(%rbp)
 	jne	1f
 	cmp	vEnd(%rbp),%edi
 	jl	1f
-	mov	-4(%rdi),%edx
-	mov	%eax,-4(%rdi)
 	push	%rax
-	xchg	%eax,%edx
+	xchg	%eax,-4(%rdi)
 	call	Retire				# the old value
 	pop	%rax
 	jmp	*vCopy(%rbp)
+Drop1:
 1:	call	*vFree(%rbp)
 RetNil:	mov	%ebp,%eax
 RetAx:	ret
@@ -886,7 +890,7 @@ FLambda:push	%rax				# (lambda . args), itself
 	pop	%rax
 	jmp	*vCons(%rbp)
 
-FDefine:call	Next				# (define name x)
+FDefine:call	*vNext(%rbp)				# (define name x)
 	test	%eax,%eax			# (define (name . params) ...)
 	js	1f
 	push	%rax
@@ -1027,8 +1031,9 @@ FEval:	call	*vEvalNext(%rbp)
 	mov	%eax,%esi
 	mov	oFrames(%rbp),%rdi		# keep the code while it runs
 	mov	16(%rdi),%edx
+	push	%rdi
 	call	*vCons(%rbp)
-	mov	oFrames(%rbp),%rdi
+	pop	%rdi
 	mov	%eax,16(%rdi)
 	jmp	*vStep(%rbp)
 
@@ -1090,7 +1095,8 @@ FPush:	call	*vNext(%rbp)				# x
 	mov	(%rsp),%edi			# moved to a user's symbol,
 	test	%edi,%edi
 	jns	2f
-	cmpl	$kEnd,(%rdi)
+	mov	(%rdi),%eax
+	cmp	vEnd(%rbp),%eax
 	jle	2f
 	mov	4(%rsi),%esi			# it is not discarded, so it
 	push	$1				# may be popped while running
@@ -1121,9 +1127,7 @@ FPush:	call	*vNext(%rbp)				# x
 	mov	-4(%rsi),%eax
 	jmp	*vCopy(%rbp)				# the list
 1:	pop	%rax
-	call	*vFree(%rbp)
-	mov	%ebp,%eax
-	ret
+	jmp	Drop1
 
 FPop:	push	$0				# 1 when push takes the value
 	call	PopIt
@@ -1163,13 +1167,11 @@ PopIt:	call	*vNext(%rbp)				# the name
 	call	*vFree(%rbp)
 	pop	%rax
 	ret	$8
-8:	call	Refuse
+8:	mov	$kPopRunning,%eax
+	call	Raise
 	ret	$8
 9:	mov	%ebp,%eax
 	ret	$8
-
-Refuse:	mov	$kPopRunning,%eax
-	jmp	Raise
 
 // (catch expression [symbol]) and (throw value), as in newLISP: without a
 // symbol only a throw is caught and its value returned; with one, errors are
@@ -1299,7 +1301,7 @@ FRest:	call	*vNext(%rbp)
 	call	*vNext(%rbp)
 	test	%esi,%esi
 	jns	RetNil
-	mov	%esi,%eax
+	xchg	%esi,%eax
 	jmp	*vCopy(%rbp)
 1:	call	Chars
 	call	CharEnd
@@ -1345,7 +1347,7 @@ FCons:	call	*vTake(%rbp)
 2:	pop	%rax
 	jmp	*vCons(%rbp)
 
-FList:	mov	%esi,%eax
+FList:	xchg	%esi,%eax
 	jmp	*vCopy(%rbp)
 
 // Comparisons.  The builtin's own name, which ax points at, says what is
@@ -1413,8 +1415,8 @@ Compare:cmp	%edx,%eax
 	jae	5f
 	mov	%eax,%edi
 	xor	%edx,%edi
-	and	$1,%edi
-	jnz	5f
+	shr	%edi				# carry: they differ in kind
+	jc	5f
 	test	$1,%al
 	jnz	3f
 	bts	$31,%edx
@@ -1427,7 +1429,7 @@ Compare:cmp	%edx,%eax
 	ret
 3:	push	%rsi				# two strings
 	push	%rax
-	mov	%edx,%eax
+	xchg	%edx,%eax
 	call	Chars				# the second, into SCRATCH
 	pop	%rax
 	sub	%esi,%edi
@@ -1529,14 +1531,14 @@ FLength:call	*vNext(%rbp)
 	call	Chars
 	sub	%esi,%edi
 	xchg	%eax,%edi
-	jmp	BoxInt
+8:	jmp	BoxInt
 1:	xor	%edx,%edx
 2:	inc	%edx
 	mov	4(%rax),%eax
 	test	%eax,%eax
 	js	2b
 	xchg	%eax,%edx
-	jmp	BoxInt
+	jmp	8b
 
 FAppend:test	%esi,%esi
 	jns	LX6
@@ -1585,7 +1587,6 @@ FUtf8p:	call	*vNext(%rbp)
 	cmp	%ebp,%eax
 	jae	9f
 	call	Chars
-	andb	$0,(%rdi)
 	mov	%edi,%edx
 	call	Utf8
 	jc	9f
@@ -1598,12 +1599,13 @@ LX8:
 // Utf8(si, dx): carry if the bytes from si to dx are not well-formed UTF-8;
 // dx holds a zero, which stops a sequence cut short.  Zero bytes inside
 // count as the characters they are.
-Utf8:	lodsb
+Utf8:	andb	$0,(%rdx)
+Utf8n:	lodsb
 	test	%al,%al
-	jg	Utf8				# 01..7F
+	jg	Utf8n				# 01..7F
 	jne	5f
-	cmp	%rdx,%rsi
-	jbe	Utf8
+	cmp	%edx,%esi
+	jbe	Utf8n
 	ret					# past the end: no carry
 5:	mov	%al,%ah				# the first byte
 	lodsb					# the second
@@ -1616,7 +1618,7 @@ Utf8:	lodsb
 7:	cmp	$0xc0,%al			# signed: 80..BF are below
 	jge	8f
 	add	%ah,%ah
-	jns	Utf8				# the sequence is whole
+	jns	Utf8n				# the sequence is whole
 	lodsb
 	jmp	7b
 8:	stc
@@ -1718,10 +1720,6 @@ Base:	.long	0
 // before kFunctions.
 
 
-// Upper limits of the ranges of (first<<8 | second), alternately bad and
-// good.  The alignment matters: the entry found is told by the address.
-	.balign	4
-kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 kEscapes:				# letter, byte
 	.byte	'n',10,'r',13,'t',9,'b',8,'f',12,0
 
