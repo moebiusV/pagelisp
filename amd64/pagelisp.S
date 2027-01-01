@@ -58,7 +58,7 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	vStep, -95
 	.set	vEval, -103
 	.set	vPutChar, -111
-	.set	vAdvance, -119
+	.set	vFalsy, -119
 	.set	vChars, -127
 // Live symbol-table addresses in zeroed RAM after kEnd.
 	.set	kLiveNil, kEnd + 128
@@ -72,6 +72,7 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kLiveEnd, kLiveTable + (kEnd - kTableInit)
 	.endif
 	.set	kNil, kLiveNil
+	.set	kEmpty, kLiveNil + oEmpty
 	.set	kTrue, kLiveNil + (kTrueInit - kNilInit)
 	.set	kQuote, kLiveNil + (kQuoteInit - kNilInit)
 	.set	kLambda, kLiveNil + (kLambdaInit - kNilInit)
@@ -84,10 +85,11 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kNotNumber, kLiveNil + (kNotNumberInit - kNilInit)
 	.set	kBadUtf8, kLiveNil + (kBadUtf8Init - kNilInit)
 // Fixed disp8 offsets from kNil, checked against k*Init at EOF.
-	.set	oTrue, 5
-	.set	oQuote, 11
-	.set	oLambda, 18
-	.set	oPop, 83
+	.set	oEmpty, 5
+	.set	oTrue, 9
+	.set	oQuote, 15
+	.set	oLambda, 22
+	.set	oPop, 87
 // While oState is not 0, Eval gives nil and nothing is changed, so every call
 // returns the ordinary way, until a catch or the top level takes it.
 
@@ -108,7 +110,8 @@ Lisp:	mov	$kLiveNil,%ebp
 	mov	$kEnd-kTableInit,%ecx
 	rep	movsb
 	.ifdef	PAGE2
-	mov	%ebp,-9(%rdi)			# $args is nil
+	lea	oEmpty(%rbp),%eax
+	mov	%eax,-9(%rdi)			# $args is ()
 	.endif
 	pop	%rcx
 	.ifdef	CHECK
@@ -149,7 +152,7 @@ GetToken:					# -> al, token at (cx)..(di)
 	jbe	2f
 	stosb
 	mov	%eax,%esi
-2:	call	*vAdvance(%rbp)			# al = the byte just used
+2:	call	Advance			# al = the byte just used
 	cmp	$' ',%al
 	jbe	1b
 	cmp	$'{',%al
@@ -209,7 +212,7 @@ Advance:call	RawGet
 GetList:call	GetToken
 	cmp	$')',%al
 	jne	1f
-	mov	%ebp,%eax
+	lea	oEmpty(%rbp),%eax
 	ret
 1:	call	GetObject
 	push	%rax
@@ -266,7 +269,7 @@ GetObject:					# GetObject(al): eax
 	cmp	$'\'',%al
 	jne	1f
 	call	Read
-	mov	%ebp,%edx
+	lea	oEmpty(%rbp),%edx
 	call	*vCons(%rbp)
 	xchg	%eax,%edx
 	lea	oQuote(%rbp),%eax
@@ -281,7 +284,7 @@ ReadBraces:
 	call	Scratch
 	push	$1
 	pop	%rdx
-1:	call	*vAdvance(%rbp)
+1:	call	Advance
 	cmp	$'{',%al
 	jne	2f
 	inc	%edx
@@ -315,12 +318,12 @@ MakeString:
 
 ReadString:
 	call	Scratch
-1:	call	*vAdvance(%rbp)
+1:	call	Advance
 	cmp	$'"',%al
 	je	MakeString
 	cmp	$'\\',%al
 	jne	2f
-	call	*vAdvance(%rbp)
+	call	Advance
 	cmp	$'u',%al
 	je	5f
 	cmp	$'x',%al
@@ -381,7 +384,7 @@ Digits:	push	%rsi
 	shr	$8,%eax
 	movzbl	%al,%esi
 2:	imul	%edi,%edx
-	call	*vAdvance(%rbp)
+	call	Advance
 	sub	$'0',%al
 	cmp	$9,%al
 	jbe	1f
@@ -637,18 +640,17 @@ EvalAx:	push	%rsi
 // Next(si): ax = the car or nil, si = the cdr.  The cell keeps its car.
 Next:	mov	%ebp,%eax
 	test	%esi,%esi
-	jns	1f
+	jns	2f
 	mov	(%rsi),%eax
-	mov	4(%rsi),%esi
-1:	ret
+1:	mov	4(%rsi),%esi
+2:	ret
 
 // Take(si): as Next, but the car moves to the caller and the cell gets nil.
 Take:	mov	%ebp,%eax
 	test	%esi,%esi
-	jns	1f
+	jns	2b
 	xchg	%eax,(%rsi)
-	mov	4(%rsi),%esi
-1:	ret
+	jmp	1b
 
 // Copy(ax): eax
 Copy:	test	%eax,%eax
@@ -932,7 +934,7 @@ BindSym:
 	jmp	Bind
 6:	ret
 
-Evlis:	mov	%ebp,%eax			# Evlis(si): eax, owned
+Evlis:	lea	oEmpty(%rbp),%eax		# Evlis(si): eax, owned
 	test	%esi,%esi
 	jns	LX3
 	call	*vEvalNext(%rbp)
@@ -956,9 +958,9 @@ Values:	test	%eax,%eax
 BindArgs:
 	mov	%esi,%eax
 	call	*vCopy(%rbp)
-	cmp	%ebp,%eax
+	cmp	$kEmpty,%eax
 	jne	1f
-	cmp	%ebp,kArgs-4			# nil already: nothing to save
+	cmpl	$kEmpty,kArgs-4			# () already: nothing to save
 	je	2f
 1:	push	%rbp				# no parameters follow
 	mov	$kArgs,%edi
@@ -980,6 +982,13 @@ FArgs:	test	%esi,%esi
 	jmp	*vCopy(%rbp)
 
 	.endif
+// Falsy(ax): below or equal if ax is nil or (), above if anything else.
+Falsy:	push	%rax
+	sub	%ebp,%eax
+	cmp	$oEmpty,%eax
+	pop	%rax
+	ret
+
 // Retire(ax): free a value a symbol no longer holds, unless a frame is running
 // it: then the outermost such frame frees it.
 Retire:	xor	%edx,%edx
@@ -1102,8 +1111,8 @@ FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	test	%esi,%esi
 	jns	2f				# one left: the else, or none
 	call	*vEvalAx(%rbp)
-	cmp	%ebp,%eax
-	je	1f
+	call	*vFalsy(%rbp)
+	jbe	1f
 	call	*vFree(%rbp)
 	call	*vNext(%rbp)
 	jmp	2f
@@ -1126,10 +1135,10 @@ FCond:	call	*vNext(%rbp)				# (cond (c body...) ...)
 	call	*vEval(%rbp)
 	pop	%rdx
 	pop	%rsi
-	cmp	%ebp,%eax
-	je	FCond
-	cmp	%ebp,%edx
-	je	LX4				# no body: the condition
+	call	*vFalsy(%rbp)
+	jbe	FCond
+	test	%edx,%edx
+	jns	LX4				# no body: the condition
 	mov	%edx,%esi
 	call	*vFree(%rbp)
 	jmp	Body
@@ -1140,8 +1149,8 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 	push	%rsi				# body
 	xchg	%eax,%esi
 	call	*vEval(%rbp)
-	cmp	%ebp,%eax
-	je	2f
+	call	*vFalsy(%rbp)
+	jbe	2f
 	call	*vFree(%rbp)
 	mov	16(%rsp),%eax
 	mov	(%rsp),%esi
@@ -1174,8 +1183,8 @@ FOr:	push	$0
 	test	%esi,%esi
 	jns	3f				# the last is run in place
 	call	*vEvalAx(%rbp)
-	cmp	%ebp,%eax
-	setne	%dl
+	call	*vFalsy(%rbp)
+	seta	%dl
 	cmp	%dl,(%rsp)
 	je	1b
 2:	pop	%rdx
@@ -1250,10 +1259,12 @@ FPush:	call	*vNext(%rbp)				# x
 	cmp	vEnd(%rbp),%eax
 	jl	2f
 	mov	-4(%rax),%edx			# whose value is a list or nil
+	xchg	%eax,%edx
+	call	*vFalsy(%rbp)
+	xchg	%eax,%edx
+	jbe	5f
 	test	%edx,%edx
-	js	5f
-	cmp	%ebp,%edx
-	jne	2f
+	jns	2f
 5:	push	%rsi				# (pop ...)
 	push	%rax				# dest symbol
 	mov	4(%rdi),%esi
@@ -1265,8 +1276,8 @@ FPush:	call	*vNext(%rbp)				# x
 	mov	-4(%rdi),%eax
 	test	%eax,%eax
 	js	6f
-	cmp	%ebp,%eax
-	jne	7f				# dest became non-list
+	call	*vFalsy(%rbp)
+	ja	7f				# dest became non-list
 6:	push	%rdi				# dest symbol
 	push	%rdx				# dest index
 	mov	4(%rsi),%esi			# it is not discarded, so it
@@ -1297,12 +1308,14 @@ FPush:	call	*vNext(%rbp)				# x
 	call	Place
 	mov	(%rdi),%edx
 	pop	%rsi				# the name
-	pop	%rax				# the value
 	test	%edx,%edx
 	js	8f
-	cmp	%ebp,%edx
-	jne	Drop1				# do not build an improper pair
-8:	push	%rdi
+	xchg	%eax,%edx
+	call	*vFalsy(%rbp)
+	ja	1f				# do not build an improper pair
+	lea	oEmpty(%rbp),%edx
+8:	pop	%rax				# the value
+	push	%rdi
 	call	*vCons(%rbp)
 	pop	%rdi
 	mov	%eax,(%rdi)
@@ -1451,8 +1464,11 @@ PlaceAt:
 
 FAtom:	call	*vNext(%rbp)
 	test	%eax,%eax
-	jns	RetT0
-	jmp	5f
+	js	5f
+	call	*vFalsy(%rbp)			# equal: ()
+	je	5f
+RetT0:	lea	oTrue(%rbp),%eax
+	ret
 FUtf8p:	call	*vNext(%rbp)
 	test	$1,%al
 	jz	5f
@@ -1465,11 +1481,9 @@ FUtf8p:	call	*vNext(%rbp)
 5:	mov	%ebp,%eax
 	ret
 FNot:	call	*vNext(%rbp)
-	cmp	%ebp,%eax
-	je	RetT0
+	call	*vFalsy(%rbp)
+	jbe	RetT0
 	jmp	5b
-RetT0:	lea	oTrue(%rbp),%eax
-	ret
 
 FFirst:	call	*vNext(%rbp)			# the list or string
 	cmp	%ebp,%eax
@@ -1486,10 +1500,8 @@ FFirst:	call	*vNext(%rbp)			# the list or string
 FRest:	call	*vNext(%rbp)
 	cmp	%ebp,%eax
 	jb	1f
-	xchg	%eax,%esi
+	xchg	%eax,%esi			# a symbol is its own rest
 	call	*vNext(%rbp)
-	test	%esi,%esi
-	jns	5b
 	xchg	%esi,%eax
 	jmp	*vCopy(%rbp)
 1:	test	$1,%al
@@ -1515,11 +1527,13 @@ CharEnd:mov	%esi,%edx
 
 FCons:	call	*vTake(%rbp)
 	push	%rax
+	lea	oEmpty(%rbp),%edx
+	test	%esi,%esi
+	jns	2f
 	call	*vTake(%rbp)
-	mov	%ebp,%edx
 	test	%eax,%eax
 	js	1f
-	cmp	%ebp,%eax
+	cmp	%edx,%eax
 	je	2f
 	call	*vCons(%rbp)				# an atom: make it a list
 1:	xchg	%eax,%edx
@@ -1717,7 +1731,8 @@ FAppend:test	%esi,%esi
 	test	$1,%al
 	jz	LX6
 	jmp	FString
-0:	push	%rbp				# the result
+0:	lea	oEmpty(%rbp),%edi
+	push	%rdi				# the result
 	mov	%rsp,%rdi			# di = the link to fill
 1:	test	%esi,%esi
 	jns	3f
@@ -1881,7 +1896,7 @@ kEscapes:				# letter, byte
 
 kVTableInit:
 	.word	Chars-Lisp
-	.word	Advance-Lisp
+	.word	Falsy-Lisp
 	.word	PutChar-Lisp
 	.word	Eval-Lisp
 	.word	Step-Lisp
@@ -1896,6 +1911,9 @@ kTableInit:
 	ref	RetNil
 kNilInit:
 	.ascii	"nil"
+	ref	RetNil
+kEmptyInit:
+	.ascii	"()"
 	ref	RetNil
 kTrueInit:
 	.ascii	"true"
@@ -1983,7 +2001,7 @@ kSymEnd:
 	.endif
 kEnd:	.byte	0				# ends the last name
 
-	.if	(kTableInit-kNilInit-oTable) | (kTrueInit-kNilInit-oTrue) | (kQuoteInit-kNilInit-oQuote)
+	.if	(kTableInit-kNilInit-oTable) | (kTrueInit-kNilInit-oTrue) | (kQuoteInit-kNilInit-oQuote) | (kEmptyInit-kNilInit-oEmpty)
 	.error	"symbol offsets are wrong"
 	.endif
 	.if	(kLambdaInit-kNilInit-oLambda) | (kPopInit-kNilInit-oPop)

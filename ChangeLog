@@ -1,5 +1,17 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S: make () an object of its own, after nil in the
+	table; every list ends in it.  (Falsy): new; takes the vtable slot of
+	Advance.  (Take): share the end of Next.  (FAtom): fall into RetT0.
+	(FPush): shorter rejection of an improper pair.  (FRest): a symbol is
+	its own rest.
+	* tests/nl/empty.lsp: new.
+	* tests/nl/differ.expect, tests/nl/macro.expect: () prints as ().
+	* Makefile.in (NL_TESTS): add empty.
+	* docs/design.md, README.md, man/pagelisp.7: say so.
+
+2027-01-01  David Walther
+
 	* Makefile.in (check-bare, check-elf): count the boot code, or the ELF
 	header and shim, against the page budget; replaces check-size.
 	(size): report the totals and the bytes free.

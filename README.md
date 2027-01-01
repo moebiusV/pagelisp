@@ -1,6 +1,6 @@
 # pagelisp
 
-A historical what-if recreation: **what if the Commodore 64 had shipped with Lisp instead of BASIC as its built-in language?**  Commodore BASIC V2 fit in an 8 KB ROM (two **4,096-byte pages**); pagelisp builds a pleasant-to-use, boot-to-REPL Lisp in one 4,096-byte page or two.  On x86-64, the interpreter core is **4,054 bytes** of code and constants — a **326-byte** BIOS boot loader and a **3,728-byte** interpreter core — so **42 bytes free** in one page.  It boots a PC by itself or runs under Linux.
+A historical what-if recreation: **what if the Commodore 64 had shipped with Lisp instead of BASIC as its built-in language?**  Commodore BASIC V2 fit in an 8 KB ROM (two **4,096-byte pages**); pagelisp builds a pleasant-to-use, boot-to-REPL Lisp in one 4,096-byte page or two.  On x86-64 it is **4,094 bytes** of code and constants — a **326-byte** BIOS boot loader and a **3,768-byte** interpreter core — so **2 bytes free** in one page.  It boots a PC by itself or runs under Linux.
 
 ```lisp
 (define (sq x) (* x x))
@@ -40,7 +40,7 @@ One page is **4,096 bytes** of code and constants:
 
 | Target | Budget | Current |
 |---|---|---|
-| **One page** (v1) | 4,096 bytes | **4,054 bytes**: boot 326 + core 3,728 (42 bytes free); Linux ELF file 3,956 (140 free) |
+| **One page** (v1) | 4,096 bytes | **4,094 bytes**: boot 326 + core 3,768 (2 bytes free); Linux ELF file 3,996 (100 free) |
 | **Two pages** (v2) | 8,192 bytes | planned: line editing, namespaces, symbol tree, floats, `define-macro`, `args`, anaphoric variables, more list/string/math functions |
 
 The boot code, or under Linux the ELF header and shim, counts toward page one.  Only fonts and USB/HID drivers are excluded from the byte count, to match the C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the language interpreter, the KERNAL (`$E000–$FFFF`, 8 KB) held the screen/keyboard/I/O drivers, and a fixed jump table, and the Character Generator (`$D000–$DFFF`, 4 KB) held the glyphs accessed directly by hardware.  pagelisp mirrors that design — interpreter core in 1–2 pages, drivers and console I/O in a separate KERNAL layer behind a fixed jump table, and a compact scalable DOS-style vector font plus boot-time rasterizer fitting inside one 4,096-byte page (cached once at boot for fast `fg`/`bg`/`alpha` cell blits).
@@ -61,8 +61,9 @@ Each figure is the x86-64 interpreter core (`pagelisp core` from `make size`):
 | 3,951 | six bugs fixed |
 | 3,737 | fourth squeeze |
 | **3,728** | vtable swap (`vAdvance` for `vAssign`), folded nil returns, tighter `PutChar` |
+| **3,768** | `nil` and `()` made two objects, and a sixth squeeze |
 
-## How it fits in 3,728 bytes
+## How it fits in 3,768 bytes
 
 x86-64 has 8-byte pointers, 5-byte relative calls, and 4-byte immediate constants.  The main size savings come from encoding and layout:
 
@@ -75,11 +76,11 @@ call   *vCons(%rbp)        ; ff 55 c9        3 bytes
 call   Cons                ; e8 xx xx xx xx  5 bytes
 ```
 
-The image stores only twelve 2-byte offsets; startup expands them into 96 bytes of RAM.  **157** call/jump sites use the 3-byte form (including **25** tail-call `jmp`s).
+The image stores only twelve 2-byte offsets; startup expands them into 96 bytes of RAM.  **161** call/jump sites use the 3-byte form (including **25** tail-call `jmp`s).
 
 ### `%ebp` anchored at `nil`
 
-`%ebp` always holds `nil`.  Returning `nil` (`mov %ebp,%eax`) and testing for it (`cmp %ebp,%eax`) are 2 bytes each instead of 5 (**40** occurrences).  Interpreter globals and the vtable sit in the `-127..0` window below `nil`, so every global reference uses a 1-byte displacement (`0` `disp32(%rbp)` references in code).  `true`, `quote`, and `lambda` load via 3-byte `lea disp8(%rbp),%eax`.
+`%ebp` always holds `nil`.  Returning `nil` (`mov %ebp,%eax`) and testing for it (`cmp %ebp,%eax`) are 2 bytes each instead of 5 (**31** occurrences).  Interpreter globals and the vtable sit in the `-127..0` window below `nil`, so every global reference uses a 1-byte displacement (`0` `disp32(%rbp)` references in code).  `true`, `quote`, and `lambda` load via 3-byte `lea disp8(%rbp),%eax`.
 
 ### Bit-and-order tagging
 
@@ -91,7 +92,7 @@ Values are 32-bit addresses with no tag word:
 
 ### NUL-free builtins and self-inspecting operators
 
-- Each builtin entry is a 2-byte offset (high byte `< 0x20`) followed by ASCII name bytes (all `>= 0x20`).  The next entry's first byte terminates the previous name — zero NUL bytes across 48 entries.  Error messages are entries in the same table, so `catch`/`throw` and `print` handle them directly.
+- Each builtin entry is a 2-byte offset (high byte `< 0x20`) followed by ASCII name bytes (all `>= 0x20`).  The next entry's first byte terminates the previous name — zero NUL bytes across 49 entries.  Error messages are entries in the same table, so `catch`/`throw` and `print` handle them directly.
 - `=`, `<`, `>`, `<=`, and `>=` share one routine (`Rel`) that reads the first two bytes of its own symbol name to decide the comparison (`<`, `=`, `>` are consecutive in ASCII).
 - `+`, `-`, `*` use `Arith` as a higher-order loop: calling `Arith` leaves the operator's machine code address on the stack, which `Arith` calls for each argument.  Unary `-` checks whether the return address matches subtraction.
 - `set` and `apply`'s `set` share one loop parameterized by the fetch routine on the stack; `and` and `or` share one loop with `0` or `1` on the stack.
@@ -117,7 +118,7 @@ Because `kUtf8` is 4-byte aligned, bit 1 of the scan pointer tells whether the m
 - `PutChar` saves a byte by loading `oOut(%rbp)` once and testing it in `%edi`.
 - `\ddd`, `\xhh`, and `\uhhhh` share one digit loop; one escape table serves both reading and printing.
 - Strings are chains of ordinary cells, so allocation, `Free`, and the free list need no string-specific code.
-- **61** register-to-register `xchg` instructions with `%eax` save a byte each over `mov`.  String instructions (`lodsb`, `stosb`, `scasw`, `repe cmpsb`) and `push`/`pop` trim inner loops.
+- **63** register-to-register `xchg` instructions with `%eax` save a byte each over `mov`.  String instructions (`lodsb`, `stosb`, `scasw`, `repe cmpsb`) and `push`/`pop` trim inner loops.
 
 ## Byte breakdown
 
@@ -125,16 +126,16 @@ Because `kUtf8` is 4-byte aligned, bit 1 of the scan pointer tells whether the m
 |---|---:|
 | UTF-8 range table | 18 |
 | startup and read-eval-print loop | 103 |
-| reader: tokens, lists, strings, escapes, numbers | 583 |
+| reader: tokens, lists, strings, escapes, numbers | 595 |
 | printer and string unpacking | 272 |
-| output, cells, free, copy | 206 |
-| evaluator: calls, frames, bindings | 594 |
-| special forms, `push`, `pop`, `catch` | 854 |
-| list and string functions, comparisons | 304 |
+| output, cells, free, copy | 204 |
+| evaluator: calls, frames, bindings | 603 |
+| special forms, `push`, `pop`, `catch` | 867 |
+| list and string functions, comparisons | 305 |
 | arithmetic | 163 |
-| `length`, `append`, `int`, UTF-8 check, `print` | 232 |
-| tables: escapes, call offsets, symbols, error messages | 399 |
-| **total** | **3,728** |
+| `length`, `append`, `int`, UTF-8 check, `print` | 235 |
+| tables: escapes, call offsets, symbols, error messages | 403 |
+| **total** | **3,768** |
 
 There is no data section and no runtime library.  The entire interpreter is [amd64/pagelisp.S](amd64/pagelisp.S).
 

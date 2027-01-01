@@ -52,11 +52,12 @@ first written:
 | six bug fixes (push, catch, scratch, errors, lex)   |  +124 |
 | fourth squeeze (vtable unpack, layout, peepholes)   |  -214 |
 | fifth squeeze (`vAdvance`, folded nil, `PutChar`)   |    -9 |
-| total                                               |  3728 |
+| `nil` and `()` apart, after a sixth squeeze         |   +40 |
+| total                                               |  3768 |
 
 The table is the core alone.  With the 326 bytes of boot code version 1 is
-4,054 bytes, so **42 bytes are left**.  The Linux ELF file is 3,956 bytes
-(140 left).  The build refuses either over 4,096.
+4,094 bytes, so **2 bytes are left**.  The Linux ELF file is 3,996 bytes
+(100 left).  The build refuses either over 4,096.
 
 Version 2, two pages: everything in version 1, and
 
@@ -76,8 +77,8 @@ Version 2, two pages: everything in version 1, and
   tbd);
 - more string and math functions (which ones: details tbd).
 
-`define-macro` and `args` are built: they cost 161 bytes, and the version 2
-core is 3,889 bytes (4,215 with the boot code).  The rest is not yet measured.  Line editing is not in
+`define-macro` and `args` are built: the version 2
+core is 3,942 bytes (4,268 with the boot code).  The rest is not yet measured.  Line editing is not in
 version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -142,6 +143,10 @@ responds to keys as they are pressed.  Details tbd.
 
 ## newLISP semantics (x86_64 first)
 
+**nil and ()** are two objects, as in newLISP, and both are false.  `()` is
+the empty list that every list ends in: `(atom? '())` is `nil`,
+`(cons 'a '())` is `(a)` and `(cons 'a nil)` is `(a nil)`.
+
 **Values.**  A value is a 32-bit address.  With the sign bit set it is a cell
 of two 32-bit words, otherwise a symbol.
 
@@ -198,8 +203,10 @@ lambda list the leading symbol is not counted, so index 0 is the parameters.
 
 **Differences from newLISP**, chosen for size:
 
-- `nil` and `()` are one object, so `(atom? '())` is `true`, `()` prints as
-  `nil` and `(cons 'a nil)` is `(a)`;
+- values of different kinds have no order: `(< nil '())` is `nil`;
+- `(if '() x)` is `nil`, not `()`;
+- `rest` of a symbol is the symbol, so that `(rest '())` is `()` and
+  `(rest nil)` is `nil`; newLISP raises an error for `(rest nil)`;
 - a lambda list begins with the symbol `lambda`, so `(first f)` is
   that symbol and not the parameter list;
 - there are few errors: `(first '())` is `nil`, and applying something that

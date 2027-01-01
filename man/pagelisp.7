@@ -54,10 +54,12 @@ functions
 constants
 .PP
 It differs from newLISP:
-.B nil
-and
-.B ()
-are one object; a lambda list begins with the symbol
+values of different kinds have no order;
+.B (if \(aq() x)
+is
+.BR nil ;
+.B rest
+of a symbol is the symbol; a lambda list begins with the symbol
 .BR lambda ;
 .BI \(aq x
 is the list

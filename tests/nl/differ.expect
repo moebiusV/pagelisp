@@ -1,9 +1,9 @@
 (quote ())
-nil
+()
 (atom? '())
-true
+nil
 (cons 'a nil)
-(a)
+(a nil)
 (first '())
 nil
 (rest nil)
@@ -23,7 +23,7 @@ still
 (h 'q)
 (q q)
 (lambda () 'x)
-(lambda nil (quote x))
+(lambda () (quote x))
 (set 'f first)
 first
 (f '(m n))
@@ -131,17 +131,17 @@ a
 (set 'l '(1 2))
 (1 2)
 (define (f) (begin (catch (push (pop f 1) l (throw 'boom)) 'e) (print 'after)))
-(lambda nil (begin (catch (push (pop f 1) l (throw (quote boom))) (quote e)) (print (quote after))))
+(lambda () (begin (catch (push (pop f 1) l (throw (quote boom))) (quote e)) (print (quote after))))
 (f)
 afterafter
 (define (f2) (begin (catch (push (pop f2 1) l (begin (set 'l 42) 0)) 'e) (print 'after2)))
-(lambda nil (begin (catch (push (pop f2 1) l (begin (set (quote l) 42) 0)) (quote e)) (print (quote after2))))
+(lambda () (begin (catch (push (pop f2 1) l (begin (set (quote l) 42) 0)) (quote e)) (print (quote after2))))
 (f2)
 after2after2
 (set 'a 42)
 42
 (define (f3) (push (pop f3 1) a))
-(lambda nil (push (pop f3 1) a))
+(lambda () (push (pop f3 1) a))
 (f3)
 ERR: pop of running code
 (begin (define (dbl n s) (if (= n 0) s (dbl (- n 1) (append s s)))) 'ok)
