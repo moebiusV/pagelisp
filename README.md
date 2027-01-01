@@ -61,7 +61,8 @@ What that had to buy in page 1:
 newLISP; [lib/pagelisp.lsp](lib/pagelisp.lsp) holds helpers written in Lisp
 (`zero?`, `empty?`), and [lib/pagelisp2.lsp](lib/pagelisp2.lsp) adds to version 2
 `map`, `filter`, `clean`, `fold`, `pick`, `dup`, `extend`, `++`, `--`, `inc`,
-`dec` and `mod`.  Version 2 also has newLISP's `$it` and `$idx`.  Both are inside the image, outside the byte count.
+`dec` and `mod`.  Both libraries are inside the image,
+outside the byte count.  Version 2 also has newLISP's `$it` and `$idx`.
 
 ## The timeline
 
@@ -311,7 +312,7 @@ ELF header and shim) **included**.
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **4,038 bytes**: boot 319 + core 3,719 (58 bytes free); Linux ELF 3,927 (169 free) |
-| **Two pages** (v2) | 8,192 bytes | **4,373 bytes**: boot 319 + core 4,054 (3,819 free); Linux ELF 4,262 (3,930 free) — `define-macro`, `lambda-macro`, `args` the version 2 library, `$it` and `$idx` built; rest planned |
+| **Two pages** (v2) | 8,192 bytes | **4,373 bytes**: boot 319 + core 4,054 (3,819 free); Linux ELF 4,262 (3,930 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it` and `$idx` built; rest planned |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the
