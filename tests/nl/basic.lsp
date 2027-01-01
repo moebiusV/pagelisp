@@ -44,3 +44,5 @@ true
 (list (set 'abc 1) (set 'ab 2) (set 'a 3) (set 'abcd 4) abc ab a abcd)
 (list (set 'é 1) (set 'éé 2) (set 'π 3) é éé π)
 '(in int int2 le len leng length lengthy utf8 utf8? utf8?? = == < <= <== nil nill tru true truee)
+(set 'a 0)
+(list (set 'a 1 'b a) a b)

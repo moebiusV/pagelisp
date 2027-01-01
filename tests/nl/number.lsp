@@ -37,7 +37,7 @@
 (count-to 1000 0)
 (define (fib n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
 (fib 15)
-(begin (set 'i 0 'total 0) (while (< i 100) (setq i (+ i 1)) (setq total (+ total i))) total)
+(begin (set 'i 0 'total 0) (while (< i 100) (set 'i (+ i 1)) (set 'total (+ total i))) total)
 (define (len l) (if l (+ 1 (len (rest l))) 0))
 (len '(a b c d))
 (length '(a b c))

@@ -918,6 +918,27 @@ FDefine:call	*vNext(%rbp)				# (define name x)
 	pop	%rdi
 	jmp	*vAssign(%rbp)
 
+// (set 'a x 'b y ...): each pair is evaluated and assigned before the next.
+FSet:	mov	%ebp,%eax
+1:	test	%esi,%esi
+	jns	2f
+	call	*vFree(%rbp)				# the earlier result
+	call	*vEvalNext(%rbp)
+	push	%rax				# the symbol
+	call	*vEvalNext(%rbp)
+	pop	%rdi
+	push	%rsi
+	push	%rdi
+	call	*vAssign(%rbp)
+	pop	%rdx
+	push	%rax
+	xchg	%edx,%eax
+	call	*vFree(%rbp)				# it may not be a symbol
+	pop	%rax
+	pop	%rsi
+	jmp	1b
+2:	ret
+
 FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	test	%esi,%esi
 	jns	2f				# one left: the else, or none
@@ -1264,25 +1285,6 @@ Place:	sub	$4,%edi				# the value cell
 // --------------------------------------------------------------- functions
 // si = the argument values, which the caller frees: copy or Take.
 
-// (set 'a x ...) takes each value from the argument list; (setq a x ...)
-// evaluates it.  Which is on the stack.
-FSet:	pushq	vTake(%rbp)
-	jmp	1f
-FSetq:	pushq	vEvalNext(%rbp)
-1:	mov	%ebp,%eax
-2:	test	%esi,%esi
-	jns	3f
-	call	*vFree(%rbp)				# the earlier result
-	call	*vNext(%rbp)
-	push	%rax				# the symbol
-	call	*8(%rsp)
-	pop	%rdi
-	push	%rsi
-	call	*vAssign(%rbp)
-	pop	%rsi
-	jmp	2b
-3:	pop	%rdx
-	ret
 
 FFirst:	call	*vNext(%rbp)			# the list or string
 	cmp	%ebp,%eax
@@ -1752,7 +1754,7 @@ kLambda:.ascii	"lambda"
 	ref	FLambda
 kFn:	.ascii	"fn"
 	builtin	FDefine, define
-	builtin	FSetq, setq
+	builtin	FSet, set
 	builtin	FIf, if
 	builtin	FCond, cond
 	builtin	FLet, let
@@ -1766,10 +1768,9 @@ kPop:	.ascii	"pop"
 	builtin	FCatch, catch
 	builtin	FEval, eval
 	builtin	FApply, apply
-	ref	FSet
+	ref	FFirst
 kFunctions:
-	.ascii	"set"
-	builtin	FFirst, first
+	.ascii	"first"
 	builtin	FRest, rest
 	builtin	FCons, cons
 	builtin	FList, list

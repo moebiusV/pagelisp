@@ -28,7 +28,7 @@ x
 a
 (set 'p 'q 'r 's)
 (list p r)
-(setq m '(n o) k m)
+(set 'm '(n o) 'k m)
 (list m k)
 (define z 'w)
 z

@@ -45,4 +45,5 @@ x
 "í €"
 (list (utf8? "Ã©") (utf8? "\xc3"))
 (int "12x")
+(set (list 1 2) (list 3 4))
 (read)(hello (world))

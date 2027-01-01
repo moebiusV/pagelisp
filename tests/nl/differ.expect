@@ -92,5 +92,7 @@ ERR: invalid UTF-8
 (true nil)
 (int "12x")
 nil
+(set (list 1 2) (list 3 4))
+nil
 (read)(hello (world))
 (hello (world))

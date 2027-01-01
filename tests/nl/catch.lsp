@@ -6,7 +6,7 @@
 (begin (define (f n) (throw n)) (quote ok))
 (list (catch (f 'deep)) n)
 (list (catch (list 'a (throw 'out) (print 'not))) x)
-(begin (define (g l) (while l (if (= (first l) 'c) (throw l)) (setq l (rest l)))) (quote ok))
+(begin (define (g l) (while l (if (= (first l) 'c) (throw l)) (set 'l (rest l)))) (quote ok))
 (catch (g '(a b c d)))
 (catch (let ((x 'inner)) (begin (set 'x 'changed) (throw x))))
 x

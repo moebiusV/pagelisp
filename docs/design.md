@@ -23,16 +23,18 @@ Version 1, one page.  Measured on amd64, each step's size as first written:
 | UTF-8 validation: utf8?                             |  +102 |
 | source text checked as UTF-8                        |   +97 |
 | third squeeze                                       |  -250 |
-| total                                               |  3828 |
+| `setq` removed, `set` in order                      |    -8 |
+| total                                               |  3820 |
 
-268 bytes are left.  The 266 bytes of boot code are not counted, and with
-them version 1 still fits: 4094 bytes.
+276 bytes are left.  The 266 bytes of boot code are not counted, and with
+them version 1 still fits: 4086 bytes.
 
 Version 2, two pages: everything in version 1, and
 
 - line editing, readline style;
 - namespaces;
 - the red-black symbol tree;
+- `define-macro`, and `setq` written with it;
 - more list, string and math functions, map and fold among them (which
   ones: details tbd).
 
@@ -100,9 +102,17 @@ is `nil`.  `nil`, `true` and the builtins are their own values and cannot be
 reassigned.  Scope is dynamic: a call saves the parameters' old values and
 restores them on return.  Names are case sensitive and newLISP's.
 
-**Builtins.**  `quote` (and `'`), `lambda`, `fn`, `define`, `set`, `setq`,
+**Builtins.**  `quote` (and `'`), `lambda`, `fn`, `define`, `set`,
 `if`, `cond`, `let`, `begin`, `while`, `and`, `or`, `not`, `first`, `rest`,
 `cons`, `list`, `=`, `atom?`, `eval`, `apply`, `read`, `print`.
+
+There is no `setq`: `set` evaluates and assigns one pair at a time, as
+newLISP's does, so `(set 'a 1 'b a)` gives `b` the value 1.  Later `setq`
+comes back as a `define-macro` over `set` and `quote`, outside the byte
+count (version 2).
+
+`'x` is only a way of typing `(quote x)`: the reader builds that list, and
+there is no separate quoted object (newLISP has one and prints it as `'x`).
 
 **Lambda is a list.**  `(lambda (x) body...)` evaluates to itself, can be
 built and taken apart as a list, and applied.
