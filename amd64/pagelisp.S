@@ -1269,8 +1269,6 @@ Place:	sub	$4,%edi				# the value cell
 	test	%eax,%eax
 	jns	2f
 	cmpl	$kLambda,(%rax)
-	je	1f
-	cmpl	$kFn,(%rax)
 	jne	2f
 1:	lea	4(%rax),%edi			# skip "lambda"
 2:	test	%edx,%edx
@@ -1761,8 +1759,6 @@ kTrue:	.ascii	"true"
 kQuote:	.ascii	"quote"
 	ref	FLambda
 kLambda:.ascii	"lambda"
-	ref	FLambda
-kFn:	.ascii	"fn"
 	builtin	FDefine, define
 	ref	FSet
 kSet:	.ascii	"set"

@@ -9,7 +9,7 @@
 (define (hold x) (let ((y x)) (begin (look y))))
 (list (hold 'held) x)
 (define (f g w) (g w))
-(list (f (fn (g) g) 'in) (f first '(one two)))
+(list (f (lambda (g) g) 'in) (f first '(one two)))
 (begin (define (h x) (and x (or nil (apply i (list x))))) (quote ok))
 (begin (define (i x) (eval '(list x x))) (quote ok))
 (h 'q)

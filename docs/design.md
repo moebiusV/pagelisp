@@ -105,7 +105,7 @@ is `nil`.  `nil`, `true` and the builtins are their own values and cannot be
 reassigned.  Scope is dynamic: a call saves the parameters' old values and
 restores them on return.  Names are case sensitive and newLISP's.
 
-**Builtins.**  `quote` (and `'`), `lambda`, `fn`, `define`, `set`,
+**Builtins.**  `quote` (and `'`), `lambda`, `define`, `set`,
 `if`, `cond`, `let`, `begin`, `while`, `and`, `or`, `not`, `first`, `rest`,
 `cons`, `list`, `=`, `atom?`, `eval`, `apply`, `read`, `print`.
 
@@ -150,7 +150,7 @@ use as an index.
 
 - `nil` and `()` are one object, so `(atom? '())` is `true`, `()` prints as
   `nil` and `(cons 'a nil)` is `(a)`;
-- a lambda list begins with the symbol `lambda` or `fn`, so `(first f)` is
+- a lambda list begins with the symbol `lambda`, so `(first f)` is
   that symbol and not the parameter list;
 - there are few errors: `(first '())` is `nil`, and applying something that
   is not a function gives `nil`;
