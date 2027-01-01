@@ -50,6 +50,17 @@ takes two arguments; a builtin prints as its name; the only error is popping
 an expression that is being executed (other than to
 .B push
 it).
+.SS Integers and strings
+.B + \- * / % < > <= >= = length append string int println
+.PP
+Integers are 64\-bit and wrap; division by zero and arithmetic on anything
+else throw an error.
+Strings are written as in newLISP (quoted with backslash escapes, or in
+braces), carry their length, and may hold any byte;
+.B first
+and
+.B rest
+take a whole UTF\-8 character.
 .SH BUGS
 pagelisp has no integers, strings or comments yet, and does not notice when
 memory or the stack runs out.
