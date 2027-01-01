@@ -41,34 +41,195 @@ behaviour to reach for are [newLISP](http://www.newlisp.org/)'s.
 [pagelisp(7)](man/pagelisp.7) lists the language and where it differs from
 newLISP.
 
-## How it fits
+## 3737 bytes, taken apart
+
+| part | bytes |
+|---|---|
+| UTF-8 range table | 18 |
+| startup and the read-eval-print loop | 103 |
+| reader: tokens, lists, strings, escapes, numbers | 593 |
+| printer and string unpacking | 272 |
+| output, cells, free, copy | 207 |
+| evaluator: calls, frames, bindings | 594 |
+| special forms, `push`, `pop`, `catch` | 804 |
+| list and string functions, comparisons | 352 |
+| arithmetic | 163 |
+| `length`, `append`, `int`, UTF-8 check, `print` | 232 |
+| tables: escapes, call offsets, symbols, error messages | 399 |
+| **total** | **3737** |
+
+There is no data section and no runtime library.  That is the whole
+interpreter: [amd64/pagelisp.S](amd64/pagelisp.S).
+
+## How it was squeezed
+
+x86-64 was not designed for this.  Pointers are eight bytes, a call is five,
+a constant is four.  Nearly everything below is a way of not paying that.
+
+### One register is `nil`
+
+`%ebp` permanently holds the address of `nil`.  Returning `nil` is
+`mov %ebp,%eax`, two bytes where loading the constant takes five; testing for
+it is `cmp %ebp,%eax`, also two.  Those two instructions appear 53 times.
+
+Then everything else is put *near* `nil`.  The symbol table is copied into
+zeroed RAM at startup with the interpreter's variables just below it, so every
+global is one byte of displacement away.  `true`, `quote` and `lambda` are
+`lea 5(%rbp),%eax`: three bytes.
+
+### 155 calls at three bytes
+
+The twelve busiest routines are called through pointers that sit below `nil`:
+
+```
+call   *vCons(%rbp)        ; ff 55 c9        3 bytes
+call   Cons                ; e8 xx xx xx xx  5 bytes
+```
+
+155 call sites take the short form, worth up to 310 bytes.  The pointers do
+not ship as pointers: the image holds twelve 2-byte offsets, and a loop of
+`lodsw`, `add`, `stosq` inflates them into 96 bytes of RAM.
+
+### A value's address is its type
+
+Values are 32 bits.  Cells have the sign bit set, so `test`/`js` asks "is it
+a list?".  Integers and strings are cells with the bit cleared, which drops
+them far below `nil`, so one `cmp %ebp` tells a number or string from a
+symbol.  Bit 0 tells the two apart.
+
+Order does the rest.  Builtins sit in the table before user symbols, special
+forms before functions:
+
+```
+cmp    vEnd(%rbp),%eax     ; signed: cells are negative, builtins are low,
+jl     2f                  ; so only a user's symbol falls through
+...
+cmp    $kFunctions,%eax    ; unsigned: below this is a special form,
+jb     Dispatch            ; which gets its arguments unevaluated
+```
+
+There is no flag, type field or second table.
+
+### The symbol table with no terminators
+
+A builtin is a 2-byte handler offset followed by its name.  The high byte of
+the offset is always below `0x20`, and no name byte is, so **the next entry's
+first byte ends the name before it**.  Not one NUL among 48 entries.  The
+error messages are entries too: each is a symbol that `throw` and `catch`
+already know how to carry and print.
+
+### Five comparisons, one routine, no table
+
+`=`, `<`, `>`, `<=` and `>=` all point at the same code, which asks **its own
+name** what it is supposed to do:
+
+```
+Rel:    movzwl (%rax),%eax     ; the first two letters of the name
+        ...
+        call   Compare         ; al = -1, 0 or 1
+        add    $'=',%al        ; ...which is now '<', '=' or '>'
+        cmp    %al,(%rsp)      ; the letter the name asked for?
+```
+
+`<`, `=` and `>` are consecutive in ASCII.  If the first letter does not
+match, a second letter `=` lets equality through.
+
+### Arithmetic: the return address is the operator
+
+```
+FAdd:   call   Arith
+        add    %rdi,%rax
+        ret
+```
+
+`Arith` never returns there in the ordinary way.  The return address left on
+the stack *is* the operator, and `Arith` folds over the arguments with
+`call *(%rsp)`.  `+`, `-` and `*` are each one instruction plus six bytes.
+Unary minus needs no routine: `Arith` checks whether the address on the stack
+is subtraction's.
+
+The same move appears elsewhere.  `set` and `apply`'s `set` are one loop,
+told apart by which fetch routine was pushed first.  `and` and `or` are one
+loop with a 0 or 1 on the stack.
+
+### UTF-8 validation in nine words
+
+Well-formed UTF-8 is a set of ranges over the first two bytes of a sequence.
+pagelisp stores only the upper limit of each range, alternately bad and good,
+and scans for the first limit not below the pair:
+
+```
+kUtf8:  .word 0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
+
+6:      scasw                  ; next limit
+        ja     6b
+        shr    $2,%edi         ; carry = was it a "bad" entry?
+        jc     9f
+```
+
+Which entry matched is never counted.  The table is 4-byte aligned, so **bit 1
+of the scan pointer is the answer**, and a shift drops it into the carry flag,
+which is also how the routine returns failure.  The same shifting then counts
+the continuation bytes: `add %ah,%ah` pushes the lead byte's 1 bits out until
+the sign bit clears.  Overlong forms, surrogates and code points past
+U+10FFFF are all rejected.
+
+### The stack is the buffer, the frame and the garbage list
+
+- Printing a number recurses once per digit: each call pushes a remainder and
+  prints it on the way back.  No digit buffer.
+- A routine's last act is `jmp`, not `call` then `ret`:
+  The table of pointers makes that a 3-byte tail call, used 26 times.
+- Routines fall into one another.  `Read` runs into `GetObject`, `Unpack2`
+  into `Unpack`, `Num` into `IntOf`, `DivZero` into `Raise`.
+- A branch to a `ret` goes to whichever `ret` is within 127 bytes.
+
+### One routine, several jobs
+
+- `\ddd`, `\xhh` and `\uhhhh` are one digit loop.  Count and base load
+  together: `mov $0x020a,%ax` means two more digits, base 10.
+- One escape table serves both directions.  The reader matches the letter and
+  takes the byte; the printer matches the byte and takes the letter.
+- Strings are chains of cells, so the allocator, `Free` and the free list
+  handle them without knowing what they are.
+
+### Short encodings, everywhere
+
+`xchg` with `%eax` is one byte against `mov`'s two: 61 of them.  `push` and
+`pop` move values in one byte.  `push $10` then `pop %rdi` is three bytes
+against five.  `lodsb`, `stosb`, `scasw` and `repe cmpsb` each do in one or
+two bytes what takes a load, an increment and a branch.
+
+### Design choices that are size choices
 
 - **newLISP's memory model is also the small one.**  Every value has one
-  owner, so a value is freed as soon as its owner is done with it and freed
-  cells go on a free list.  There is no collector, no mark bits and no search
-  for roots.  The price is that reading a variable copies it.
-- **The type is the sign bit.**  A value is a 32-bit address: negative for a
-  cell of two words, otherwise a symbol.  This comes from sectorlisp.
-- **The symbol table ends the image.**  A builtin is its name and a two-byte
-  offset to its handler.
-- **Frequent calls are indirect.**  A call through a table held near `nil`
-  takes 3 bytes instead of 5.  The table is stored as two-byte offsets and
-  unpacked at startup.
+  owner, so there is no collector, no mark bits and no search for roots.  The
+  price is that reading a variable copies it.
 - **An error is a state, not a jump.**  While one is pending, every evaluation
-  gives `nil` and changes nothing, so each call returns the ordinary way and
-  frees what it owns.
+  gives `nil` and changes nothing, so each call returns the ordinary way.
+  There is no unwinding code.
 - **Where newLISP's behaviour costs bytes, pagelisp differs.**  `nil` and `()`
-  are one object, `'x` is the list `(quote x)`, and most mistakes give `nil`
-  instead of an error.
-- **What can be Lisp is Lisp.**  Such functions live in
-  [lib/pagelisp.lsp](lib/pagelisp.lsp), outside the byte count.
-- **Every feature is measured, then the whole is squeezed.**  The
-  [design notes](docs/design.md) give the bytes each one cost as first
-  written, and what each round of squeezing won back.
+  are one object, `'x` is the list `(quote x)`, and most mistakes give `nil`.
+- **What can be Lisp is Lisp:** [lib/pagelisp.lsp](lib/pagelisp.lsp).
 
-The behaviour is checked by running the same programs through pagelisp and
-through newLISP and comparing what they print.  Where the two are meant to
-differ, the expected output is written down in the tests.
+### The squeezes
+
+Features went in first and were squeezed afterwards, each step measured:
+
+| squeeze | from | to |
+|---|---|---|
+| pointers below `nil`, the frame pointer there too | 2755 | 2421 |
+| escapes, string compare, `/` and `%` shared | 3961 | 3879 |
+| error messages into the symbol table | 4078 | 4008 |
+| twin routines share bodies | 4008 | 3936 |
+| no NUL after a builtin's name | 3932 | 3895 |
+| frame pointer kept across calls, helpers inlined | 3871 | 3828 |
+| call table stored as offsets, layout, peepholes | 3951 | 3737 |
+
+Behaviour is held still while the bytes come out: the same programs run
+through pagelisp and through newLISP and the transcripts are compared, and a
+check build accounts for every cell after every expression.  The tests also
+boot in QEMU from a floppy, a hard disk and a USB stick.
 
 ## Versions
 
