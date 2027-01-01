@@ -20,10 +20,11 @@ Version 1, one page.  Measured on amd64, each step's size as first written:
 | proper tail calls                                   |  +362 |
 | squeeze                                             |  -334 |
 | 64-bit integers and strings, after a second squeeze | +1458 |
-| total                                               |  3879 |
+| UTF-8 validation: utf8?                             |  +102 |
+| total                                               |  3981 |
 
-217 bytes are left.  UTF-8 validation (57 bytes as a separate routine) would
-fit; proposed for version 1.
+115 bytes are left.  The 291 bytes of boot code are not counted; with them
+version 1 would be 4272 bytes, over one page.
 
 Version 2, two pages: everything in version 1, with 4313 bytes more for line
 editing, namespaces and the red-black symbol tree.  Their sizes are not yet
@@ -157,6 +158,13 @@ them, so the boot code loads them), and the interpreter comes after.
 
 pagelisp will have namespaces (newLISP's contexts), and will keep symbols in a
 red-black tree, as newLISP does.  Details tbd.
+
+## Text and bytes
+
+Strings are raw bytes in memory.  The program text that is read and
+evaluated is UTF-8.  `(utf8? s)` tells whether a string's bytes are
+well-formed UTF-8; zero bytes count as characters.  The reader does not yet
+check the text it reads (details tbd).
 
 ## Integers and strings
 

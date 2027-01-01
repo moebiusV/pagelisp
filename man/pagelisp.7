@@ -51,7 +51,7 @@ an expression that is being executed (other than to
 .B push
 it).
 .SS Integers and strings
-.B + \- * / % < > <= >= = length append string int println
+.B + \- * / % < > <= >= = length append string int println utf8?
 .PP
 Integers are 64\-bit and wrap; division by zero and arithmetic on anything
 else throw an error.
@@ -61,6 +61,8 @@ braces), carry their length, and may hold any byte;
 and
 .B rest
 take a whole UTF\-8 character.
+.B utf8?
+tells whether a string is well\-formed UTF\-8.
 .SH BUGS
 pagelisp has no integers, strings or comments yet, and does not notice when
 memory or the stack runs out.

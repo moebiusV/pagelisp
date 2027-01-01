@@ -1560,6 +1560,41 @@ FInt:	call	*vNext(%rbp)
 	jnc	BoxInt
 	jmp	RetNil
 
+// (utf8? s): true if the string's bytes are well-formed UTF-8.  Zero bytes
+// count as the characters they are.  si walks, dx is the end, where a zero
+// is put: it stops a sequence cut short.
+FUtf8p:	call	*vNext(%rbp)
+	test	$1,%al
+	jz	9f
+	cmp	$Lisp,%eax
+	jae	9f
+	call	Chars
+	movb	$0,(%rdi)
+	mov	%edi,%edx
+1:	lodsb
+	test	%al,%al
+	jg	1b				# 01..7F
+	jne	5f
+	cmp	%rdx,%rsi
+	jbe	1b				# a zero inside the string
+	jmp	RetT
+5:	mov	%al,%ah				# the first byte
+	lodsb					# the second
+	mov	$kUtf8,%edi
+6:	scasw
+	ja	6b
+	shr	$2,%edi				# carry: an odd entry, bad
+	jc	9f
+	add	%ah,%ah
+7:	cmp	$0xc0,%al			# signed: 80..BF are below
+	jge	9f
+	add	%ah,%ah
+	jns	1b				# the sequence is whole
+	lodsb
+	jmp	7b
+9:	mov	%ebp,%eax			# nil, near enough for short jumps
+	ret
+
 FPrintln:
 	call	FPrint
 	push	%rax
@@ -1664,6 +1699,10 @@ kPopRunning:
 kNoCatch:
 	.asciz	"ERR: throw without catch"
 	.word	RetNil-kNil
+// Upper limits of the ranges of (first<<8 | second), alternately bad and
+// good.  The alignment matters: the entry found is told by the address.
+	.balign	4
+kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 kEscapes:				# letter, byte
 	.byte	'n',10,'r',13,'t',9,'b',8,'f',12,0
 	.word	RetNil-kNil
@@ -1740,5 +1779,6 @@ kFunctions:
 	builtin	FAppend, append
 	builtin	FString, string
 	builtin	FInt, int
+	builtin	FUtf8p, "utf8?"
 	builtin	FThrow, throw
 kEnd:

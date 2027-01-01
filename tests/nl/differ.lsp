@@ -34,4 +34,7 @@ v
 (print 'alive)
 (/ -9223372036854775808 -1)
 (list (catch (/ 1 0) 'e) e (catch (% 1 0) 'e) (catch (+ 1 "a") 'e) e)
+(list (utf8? "") (utf8? "abc") (utf8? "héllo €") (utf8? "a\000é") (utf8? "\xf0\x9f\x98\x80") (utf8? "\xf4\x8f\xbf\xbf"))
+(list (utf8? "\x80") (utf8? "\xc3") (utf8? "ab\xe2\x82") (utf8? "\xc2\x41") (utf8? "\xc0\xaf") (utf8? "\xe0\x80\x80"))
+(list (utf8? "\xed\xa0\x80") (utf8? "\xf4\x90\x80\x80") (utf8? "\xf5\x80\x80\x80") (utf8? "\xff") (utf8? 5) (utf8? 'x))
 (read)(hello (world))
