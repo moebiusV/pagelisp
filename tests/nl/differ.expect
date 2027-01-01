@@ -76,5 +76,19 @@ alivealive
 (nil nil nil nil nil nil)
 (list (utf8? "\xed\xa0\x80") (utf8? "\xf4\x90\x80\x80") (utf8? "\xf5\x80\x80\x80") (utf8? "\xff") (utf8? 5) (utf8? 'x))
 (nil nil nil nil nil nil)
+(list "abÿc")
+ERR: invalid UTF-8
+(set 'x "Ã")
+ERR: invalid UTF-8
+x
+nil
+€
+ERR: invalid UTF-8
+(quote hÃ©â‚¬)
+hÃ©â‚¬
+"í €"
+ERR: invalid UTF-8
+(list (utf8? "Ã©") (utf8? "\xc3"))
+(true nil)
 (read)(hello (world))
 (hello (world))

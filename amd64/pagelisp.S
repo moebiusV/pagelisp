@@ -36,20 +36,22 @@
 	.set	oOut, -26			# where PutChar writes, if not 0
 	.set	SCRATCH, 0x10000		# string space above the cells
 	.set	SCRATCH2, 0x20000		# and for the printer
+	.set	oRun, -30			# the end of the run, or 0
+	.set	SCRATCH3, 0x30000		# bytes 80..FF being read
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
-	.set	vNext, -34
-	.set	vFree, -42
-	.set	vCons, -50
-	.set	vCopy, -58
-	.set	vEvalNext, -66
-	.set	vEvalAx, -74
-	.set	vTake, -82
-	.set	vStep, -90
-	.set	vEval, -98
-	.set	vPutChar, -106
-	.set	vAssign, -114
+	.set	vNext, -38
+	.set	vFree, -46
+	.set	vCons, -54
+	.set	vCopy, -62
+	.set	vEvalNext, -70
+	.set	vEvalAx, -78
+	.set	vTake, -86
+	.set	vStep, -94
+	.set	vEval, -102
+	.set	vPutChar, -110
+	.set	vAssign, -118
 // While oState is not 0, Eval gives nil and nothing is changed, so every call
 // returns the ordinary way, until a catch or the top level takes it.
 
@@ -108,6 +110,33 @@ GetToken:					# -> al, token at (cx)..(di)
 
 // Advance: al = the lookahead byte, bl = the next one, echoed.
 Advance:call	RawGet
+	push	%rdi
+	mov	oRun(%rbp),%edi
+	test	%al,%al
+	jns	2f
+	test	%edi,%edi			# collect a run of 80..FF
+	jnz	1f
+	lea	SCRATCH3(%rcx),%edi
+1:	stosb
+	mov	%edi,oRun(%rbp)
+	jmp	3f
+2:	test	%edi,%edi			# a run has ended: ASCII
+	jz	3f				# cannot be inside a sequence
+	andb	$0,(%rdi)
+	push	%rax
+	push	%rsi
+	push	%rdx
+	mov	%edi,%edx
+	lea	SCRATCH3(%rcx),%esi
+	call	Utf8
+	jnc	4f
+	mov	$kBadUtf8,%eax			# read on, evaluate nothing
+	call	Raise
+4:	andl	$0,oRun(%rbp)
+	pop	%rdx
+	pop	%rsi
+	pop	%rax
+3:	pop	%rdi
 	call	*vPutChar(%rbp)			# echo; CR becomes LF
 	xchg	%eax,%ebx
 	ret
@@ -1560,24 +1589,31 @@ FInt:	call	*vNext(%rbp)
 	jnc	BoxInt
 	jmp	RetNil
 
-// (utf8? s): true if the string's bytes are well-formed UTF-8.  Zero bytes
-// count as the characters they are.  si walks, dx is the end, where a zero
-// is put: it stops a sequence cut short.
+// (utf8? s): true if the string's bytes are well-formed UTF-8.
 FUtf8p:	call	*vNext(%rbp)
 	test	$1,%al
 	jz	9f
-	cmp	$Lisp,%eax
+	cmp	%ebp,%eax
 	jae	9f
 	call	Chars
-	movb	$0,(%rdi)
+	andb	$0,(%rdi)
 	mov	%edi,%edx
-1:	lodsb
+	call	Utf8
+	jc	9f
+	jmp	RetT
+9:	mov	%ebp,%eax
+	ret
+
+// Utf8(si, dx): carry if the bytes from si to dx are not well-formed UTF-8;
+// dx holds a zero, which stops a sequence cut short.  Zero bytes inside
+// count as the characters they are.
+Utf8:	lodsb
 	test	%al,%al
-	jg	1b				# 01..7F
+	jg	Utf8				# 01..7F
 	jne	5f
 	cmp	%rdx,%rsi
-	jbe	1b				# a zero inside the string
-	jmp	RetT
+	jbe	Utf8
+	ret					# past the end: no carry
 5:	mov	%al,%ah				# the first byte
 	lodsb					# the second
 	mov	$kUtf8,%edi
@@ -1587,13 +1623,13 @@ FUtf8p:	call	*vNext(%rbp)
 	jc	9f
 	add	%ah,%ah
 7:	cmp	$0xc0,%al			# signed: 80..BF are below
-	jge	9f
+	jge	8f
 	add	%ah,%ah
-	jns	1b				# the sequence is whole
+	jns	Utf8				# the sequence is whole
 	lodsb
 	jmp	7b
-9:	mov	%ebp,%eax			# nil, near enough for short jumps
-	ret
+8:	stc
+9:	ret
 
 FPrintln:
 	call	FPrint
@@ -1711,6 +1747,9 @@ kDivZero:
 	.word	RetNil-kNil
 kNotNumber:
 	.asciz	"ERR: number expected"
+	.word	RetNil-kNil
+kBadUtf8:
+	.asciz	"ERR: invalid UTF-8"
 
 	.quad	Assign
 	.quad	PutChar
@@ -1723,6 +1762,7 @@ kNotNumber:
 	.quad	Cons
 	.quad	Free
 	.quad	Next
+	.long	0				# oRun
 	.long	0				# oOut
 	.quad	0				# oFrames
 	.long	0				# oThrown

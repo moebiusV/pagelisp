@@ -63,6 +63,8 @@ and
 take a whole UTF\-8 character.
 .B utf8?
 tells whether a string is well\-formed UTF\-8.
+The program text must be UTF\-8; an expression holding bytes that are not is
+not evaluated.
 .SH BUGS
 pagelisp has no integers, strings or comments yet, and does not notice when
 memory or the stack runs out.

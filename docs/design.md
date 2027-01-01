@@ -163,8 +163,10 @@ red-black tree, as newLISP does.  Details tbd.
 
 Strings are raw bytes in memory.  The program text that is read and
 evaluated is UTF-8.  `(utf8? s)` tells whether a string's bytes are
-well-formed UTF-8; zero bytes count as characters.  The reader does not yet
-check the text it reads (details tbd).
+well-formed UTF-8; zero bytes count as characters.  The reader checks each
+run of bytes above 127 as it reads: a bad one raises an error and the
+expression is not evaluated.  Escapes in a string literal may still put any
+byte in the string.
 
 ## Integers and strings
 
