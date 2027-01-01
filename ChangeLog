@@ -5,6 +5,8 @@
 	(apply 'name args) now calls the function.  Error messages were one
 	byte early.
 	* tests/nl/tail.lsp: new.
+	* amd64/pagelisp.S, amd64/boot.S: third squeeze, 4078 to 3895
+	  bytes; boot code 291 to 266.
 	* amd64/pagelisp.S: utf8?, a scalar UTF-8 validator; the reader
 	  refuses source text that is not UTF-8.
 	* amd64/boot.S: load SECTORS sectors (default 16), one at a time,

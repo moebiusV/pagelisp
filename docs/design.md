@@ -21,10 +21,12 @@ Version 1, one page.  Measured on amd64, each step's size as first written:
 | squeeze                                             |  -334 |
 | 64-bit integers and strings, after a second squeeze | +1458 |
 | UTF-8 validation: utf8?                             |  +102 |
-| total                                               |  3981 |
+| source text checked as UTF-8                        |   +97 |
+| third squeeze                                       |  -183 |
+| total                                               |  3895 |
 
-115 bytes are left.  The 291 bytes of boot code are not counted; with them
-version 1 would be 4272 bytes, over one page.
+201 bytes are left.  The 266 bytes of boot code are not counted; with them
+version 1 is 4161 bytes, 65 over one page.
 
 Version 2, two pages: everything in version 1, with 4313 bytes more for line
 editing, namespaces and the red-black symbol tree.  Their sizes are not yet

@@ -587,3 +587,22 @@ a different constant written to CR4.
 Sources: J. Keiser and D. Lemire, "Validating UTF-8 in less than one
 instruction per byte", https://arxiv.org/abs/2010.03090 ; B. Hoehrmann,
 https://bjoern.hoehrmann.de/utf-8/decoder/dfa/ .
+
+## What pagelisp's squeezes saved, on amd64
+
+- Compare boxed values with the register that holds `nil` (`cmp %ebp,%eax`,
+  2 bytes) instead of with an address (5), once every symbol is above `nil`:
+  with its companions (slot for the table's end, `and` to clear), 68 bytes.
+- One body for `set`/`setq`, `and`/`or`, the five comparisons (the builtin's
+  own name says which), `atom?`/`not`, the two paths of `catch`, and the
+  loops of `print` and `string`.
+- A long jump to a `ret` or to "return nil" retargeted to the nearest copy:
+  44 bytes.
+- A built-in table entry without its NUL: the next entry's first byte, the
+  high byte of a handler offset taken from the start of the code, is below
+  0x20: 37 bytes.
+- Boot code: the GDT's pointer in the unused first descriptor, one far jump
+  into the high alias, page entries stored from registers: 25 bytes.
+
+Tried and dropped, as they saved nothing once their helpers were counted:
+a loop for the `\u` encoder, and one pop-and-print loop for string escapes.
