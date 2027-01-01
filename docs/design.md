@@ -128,3 +128,15 @@ them, so the boot code loads them), and the interpreter comes after.
 
 pagelisp will have namespaces (newLISP's contexts), and will keep symbols in a
 red-black tree, as newLISP does.  Details tbd.
+
+## Integers and strings
+
+Integers are 64-bit and wrap.  Division or remainder by zero, and
+arithmetic on something that is not a number, throw an error.  An integer is
+one cell and a string a chain of cells, owned like any other object.  Every
+string carries its length in bytes, so it may hold any byte.  `first` and
+`rest` take a whole UTF-8 character.  A count of characters beside the
+length is deferred: it only means something for UTF-8 text, and when it
+comes it covers the whole recorded length, zero bytes included (newLISP's
+`utf8len` stops at the first).  Strings are limited to 65535 bytes;
+the limit is not yet checked.

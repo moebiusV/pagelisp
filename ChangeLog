@@ -5,6 +5,9 @@
 	(apply 'name args) now calls the function.  Error messages were one
 	byte early.
 	* tests/nl/tail.lsp: new.
+	* amd64/pagelisp.S: 64-bit integers and length-counted strings:
+	  + - * / % < > <= >= = length append string int println.
+	* tests/nl/number.lsp, tests/nl/string.lsp: new.
 	* amd64/pagelisp.S: squeeze from 2755 to 2421 bytes: calls through
 	  pointers below nil, frame pointer beside them, a shared
 	  evaluate-keeping-list helper, no r8 or r9.

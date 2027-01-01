@@ -3,7 +3,8 @@
 (dolist (line (parse (read-file (main-args -1)) "\n"))
   (unless (= line "")
     (println line)
-    (set 'out (string (eval-string line)))
+;; (string (list v)) quotes strings as the REPL shows them; drop its parens.
+    (set 'out (slice (string (list (eval-string line))) 1 -1))
     (replace {\n *} out "" 0)
     (println out)))
 (exit)

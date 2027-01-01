@@ -66,5 +66,7 @@ ok
 ERR: pop of running code
 (print 'alive)
 alivealive
+(/ -9223372036854775808 -1)
+-9223372036854775808
 (read)(hello (world))
 (hello (world))

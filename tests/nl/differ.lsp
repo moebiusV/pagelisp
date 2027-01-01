@@ -32,4 +32,5 @@ v
 (begin (set 'm (lambda (u) (push (pop m 1) nil) (print 'not))) (quote ok))
 (m)
 (print 'alive)
+(/ -9223372036854775808 -1)
 (read)(hello (world))

@@ -33,20 +33,29 @@
 	.set	oState, -10			# 0, ERROR or THROWN
 	.set	oThrown, -14			# the message, or what was thrown
 	.set	oFrames, -22			# the innermost frame
+	.set	oOut, -26			# where PutChar writes, if not 0
+	.set	SCRATCH, 0x10000		# string space above the cells
+	.set	SCRATCH2, 0x20000		# and for the printer
+	.set	oOut, -26			# where PutChar writes, if not 0
+	.set	SCRATCH, 0x10000		# string space above the cells
+	.set	SCRATCH2, 0x20000		# and for the printer
+	.set	oOut, -26			# where PutChar writes, if not 0
+	.set	SCRATCH, 0x10000		# string space above the cells
+	.set	SCRATCH2, 0x20000		# and for the printer
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
-	.set	vNext, -30
-	.set	vFree, -38
-	.set	vCons, -46
-	.set	vCopy, -54
-	.set	vEvalNext, -62
-	.set	vEvalAx, -70
-	.set	vTake, -78
-	.set	vStep, -86
-	.set	vEval, -94
-	.set	vPutChar, -102
-	.set	vAssign, -110
+	.set	vNext, -42
+	.set	vFree, -50
+	.set	vCons, -58
+	.set	vCopy, -66
+	.set	vEvalNext, -74
+	.set	vEvalAx, -82
+	.set	vTake, -90
+	.set	vStep, -98
+	.set	vEval, -106
+	.set	vPutChar, -114
+	.set	vAssign, -122
 // While oState is not 0, Eval gives nil and nothing is changed, so every call
 // returns the ordinary way, until a catch or the top level takes it.
 
@@ -90,31 +99,186 @@ GetToken:					# -> al, token at (cx)..(di)
 	jbe	2f
 	stosb
 	mov	%eax,%esi
-2:	call	RawGet
-	call	*vPutChar(%rbp)				# echo; CR becomes LF
-	xchg	%eax,%ebx			# al = the byte just used
+2:	call	Advance				# al = the byte just used
 	cmp	$' ',%al
 	jbe	1b
 	cmp	$')',%al
 	jbe	3f
+	cmp	$'{',%al
+	je	3f
 	cmp	$')',%bl
 	ja	1b
 3:	movb	$0,(%rdi)
 	xchg	%esi,%eax
 	ret
 
+// Advance: al = the lookahead byte, bl = the next one, echoed.
+Advance:call	RawGet
+	call	*vPutChar(%rbp)			# echo; CR becomes LF
+	xchg	%eax,%ebx
+	ret
+
 Read:	call	GetToken
 GetObject:					# GetObject(al): eax
 	cmp	$'(',%al
 	je	GetList
+	cmp	$'"',%al
+	je	ReadString
+	cmp	$'{',%al
+	je	ReadBraces
 	cmp	$'\'',%al
-	jne	Intern
+	jne	1f
 	call	Read
 	mov	%ebp,%edx
 	call	*vCons(%rbp)
 	xchg	%eax,%edx
 	mov	$kQuote,%eax
 	jmp	*vCons(%rbp)
+1:	mov	%ecx,%esi			# the token: a number?
+	call	ParseNum
+	jnc	BoxInt
+	jmp	Intern
+
+ReadString:
+	lea	SCRATCH(%rcx),%edi
+	mov	%edi,%esi
+1:	call	Advance
+	cmp	$'"',%al
+	je	MakeString
+	cmp	$'\\',%al
+	jne	2f
+	call	Advance
+	cmp	$'u',%al
+	je	5f
+	cmp	$'x',%al
+	je	4f
+	mov	%al,%dl
+	sub	$'0',%dl
+	cmp	$9,%dl
+	jbe	3f
+	push	%rsi				# a named escape, else the
+	mov	$kEscapes,%esi			# character itself
+6:	cmpb	$0,(%rsi)
+	je	7f
+	cmp	(%rsi),%al
+	lea	2(%rsi),%esi
+	jne	6b
+	mov	-1(%rsi),%al
+7:	pop	%rsi
+2:	stosb
+	jmp	1b
+3:	push	%rsi				# \ddd
+	push	$2
+	pop	%rsi
+	movzbl	%dl,%edx
+	push	%rdi
+	push	$10
+	pop	%rdi
+	call	Digits
+	jmp	8f
+4:	push	%rsi				# \xhh
+	push	$2
+	pop	%rsi
+	xor	%edx,%edx
+	push	%rdi
+	push	$16
+	pop	%rdi
+	call	Digits
+8:	pop	%rdi
+	pop	%rsi
+	xchg	%edx,%eax
+	jmp	2b
+5:	push	%rsi				# \uhhhh, as UTF-8
+	push	$4
+	pop	%rsi
+	xor	%edx,%edx
+	push	%rdi
+	push	$16
+	pop	%rdi
+	call	Digits
+	pop	%rdi
+	pop	%rsi
+	mov	%edx,%eax
+	cmp	$0x80,%edx
+	jb	2b
+	cmp	$0x800,%edx
+	jb	9f
+	shr	$12,%eax
+	or	$0xe0,%al
+	stosb
+	mov	%edx,%eax
+	shr	$6,%eax
+	and	$0x3f,%al
+	or	$0x80,%al
+	jmp	10f
+9:	shr	$6,%eax
+	or	$0xc0,%al
+10:	stosb
+	mov	%edx,%eax
+	and	$0x3f,%al
+	or	$0x80,%al
+	jmp	2b
+
+// Digits(si = how many, di = base, dx = those already read): dx = the value.
+Digits:	imul	%edi,%edx
+	call	Advance
+	sub	$'0',%al
+	cmp	$9,%al
+	jbe	1f
+	or	$0x20,%al
+	sub	$'a'-'0'-10,%al
+1:	movzbl	%al,%eax
+	add	%eax,%edx
+	dec	%esi
+	jnz	Digits
+	ret
+
+// {raw text}, in which braces nest.
+ReadBraces:
+	lea	SCRATCH(%rcx),%edi
+	mov	%edi,%esi
+	push	$1
+	pop	%rdx
+1:	call	Advance
+	cmp	$'{',%al
+	jne	2f
+	inc	%edx
+2:	cmp	$'}',%al
+	jne	3f
+	dec	%edx
+	jz	MakeString
+3:	stosb
+	jmp	1b
+
+// ParseNum(si = a string): rax = its value, CF set if it is not an integer.
+ParseNum:
+	push	%rdi
+	mov	%esi,%edi
+	xor	%eax,%eax
+	cmpb	$'-',(%rsi)
+	jne	1f
+	inc	%esi
+1:	cmpb	$0,(%rsi)
+	je	3f
+2:	movzbl	(%rsi),%edx
+	inc	%esi
+	test	%edx,%edx
+	jz	4f
+	sub	$'0',%edx
+	cmp	$9,%edx
+	ja	3f
+	imul	$10,%rax,%rax
+	add	%rdx,%rax
+	jmp	2b
+3:	stc
+	pop	%rdi
+	ret
+4:	cmpb	$'-',(%rdi)
+	jne	5f
+	neg	%rax
+5:	clc
+	pop	%rdi
+	ret
 
 GetList:call	GetToken
 	cmp	$')',%al
@@ -148,16 +312,8 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 5:	scasb
 	jne	5b
 	jmp	1b
-3:	mov	%ebp,-4(%rdi)			# a new symbol is nil,
-	mov	(%rsi),%ax			# a number is itself
-	cmp	$'-',%al
-	jne	6f
-	mov	%ah,%al
-6:	sub	$'0',%al
-	cmp	$9,%al
-	ja	7f
-	mov	%edi,-4(%rdi)
-7:	mov	%edi,%eax
+3:	mov	%ebp,-4(%rdi)			# a new symbol is nil
+	mov	%edi,%eax
 	rep	movsb
 4:	pop	%rcx
 	ret
@@ -181,6 +337,8 @@ PrintList:
 PrintObject:					# PrintObject(si)
 	test	%esi,%esi
 	js	PrintList
+	cmp	$Lisp,%esi			# a boxed value is below
+	jb	PrintBox
 1:	lodsb
 	test	%al,%al
 	jz	2f
@@ -188,7 +346,160 @@ PrintObject:					# PrintObject(si)
 	jmp	1b
 2:	ret
 
-PutChar:cmp	$'\r',%al
+PrintBox:
+	mov	%esi,%eax
+	test	$1,%al
+	jnz	PrintQuoted
+	bts	$31,%eax
+	mov	(%rax),%rax
+	test	%rax,%rax
+	jns	1f
+	push	%rax
+	mov	$'-',%al
+	call	*vPutChar(%rbp)
+	pop	%rax
+	neg	%rax
+1:	push	$10
+	pop	%rdi
+	push	$0				# the end of the digits
+2:	xor	%edx,%edx
+	div	%rdi
+	add	$'0',%dl
+	push	%rdx
+	test	%rax,%rax
+	jnz	2b
+3:	pop	%rax
+	test	%eax,%eax
+	jz	4f
+	call	*vPutChar(%rbp)
+	jmp	3b
+4:	ret
+
+PrintQuoted:
+	lea	SCRATCH2(%rcx),%edi
+	mov	%edi,%esi
+	call	Unpack
+	mov	$'"',%al
+	call	*vPutChar(%rbp)
+1:	cmp	%edi,%esi
+	je	5f
+	lodsb
+	mov	%al,%dl
+	cmp	$'"',%al
+	je	3f
+	cmp	$'\\',%al
+	je	3f
+	push	%rsi
+	mov	$kEscapes,%esi
+6:	cmpb	$0,(%rsi)
+	je	7f
+	cmp	1(%rsi),%al
+	lea	2(%rsi),%esi
+	jne	6b
+	mov	-2(%rsi),%dl
+	pop	%rsi
+	jmp	3f
+7:	pop	%rsi
+	cmp	$32,%al
+	jae	4f
+	movzbl	%al,%edx			# \ddd
+	mov	$'\\',%al
+	call	*vPutChar(%rbp)
+	mov	$'0',%al
+	call	*vPutChar(%rbp)
+	xchg	%edx,%eax
+	mov	$10,%dl
+	div	%dl
+	xchg	%eax,%edx
+	mov	%dl,%al
+	add	$'0',%al
+	call	*vPutChar(%rbp)
+	mov	%dh,%al
+	add	$'0',%al
+	call	*vPutChar(%rbp)
+	jmp	1b
+3:	mov	$'\\',%al
+	call	*vPutChar(%rbp)
+	mov	%dl,%al
+4:	call	*vPutChar(%rbp)
+	jmp	1b
+5:	mov	$'"',%al
+	jmp	*vPutChar(%rbp)
+
+// Display(ax): as print shows it, a string without quotes.
+Display:mov	%eax,%esi
+	cmp	$Lisp,%eax
+	jae	PrintObject
+	test	$1,%al
+	jz	PrintObject
+	lea	SCRATCH2(%rcx),%edi
+	mov	%edi,%esi
+	call	Unpack
+1:	cmp	%edi,%esi
+	je	2f
+	lodsb
+	call	*vPutChar(%rbp)
+	jmp	1b
+2:	ret
+
+// ---------------------------------------------------------------- strings
+// A string is a chain of cells: the first holds the next one's address and the
+// length, the others the next one's address and four bytes.  Its value is the first cell's address with the
+// sign bit off and bit 0 on; an integer's is its cell with the sign bit off.
+
+// Unpack(ax, di): the string's bytes to di, leaving di after them.
+Unpack:	bts	$31,%eax
+	dec	%eax
+	mov	4(%rax),%edx
+	add	%edi,%edx
+	push	%rdx				# where they end
+1:	mov	(%rax),%eax
+	test	%eax,%eax
+	jns	2f
+	mov	4(%rax),%edx
+	mov	%edx,(%rdi)
+	add	$4,%edi
+	jmp	1b
+2:	pop	%rdi
+	ret
+
+// MakeString(si, di): eax = a string of the bytes from si up to di.
+MakeString:
+	movl	$0,(%rdi)
+	sub	%esi,%edi
+	push	%rdi				# the length
+	xor	%eax,%eax
+	dec	%edi
+	js	2f
+	and	$-4,%edi
+1:	mov	(%rsi,%rdi),%edx
+	push	%rdi
+	call	*vCons(%rbp)
+	pop	%rdi
+	sub	$4,%edi
+	jns	1b
+2:	pop	%rdx
+	call	*vCons(%rbp)
+	btr	$31,%eax
+	inc	%eax
+	ret
+
+// BoxInt(rax): eax = an integer of that value.
+BoxInt:	mov	%rax,%rdx
+	shr	$32,%rdx
+	call	*vCons(%rbp)
+	btr	$31,%eax
+	ret
+
+PutChar:cmpl	$0,oOut(%rbp)
+	je	2f
+	push	%rdi
+	mov	oOut(%rbp),%edi
+	stosb
+	mov	%edi,oOut(%rbp)
+	pop	%rdi
+	ret
+2:	cmp	$'\r',%al
 	jne	1f
 	call	RawPut
 	mov	$'\n',%al
@@ -210,7 +521,7 @@ Cons:	mov	oFree(%rbp),%edi		# Cons(ax, dx): eax
 	ret
 
 Free:	test	%eax,%eax			# Free(ax); clobbers ax dx di
-	jns	1f
+	jns	FreeBox
 	xchg	%eax,%edi
 	mov	4(%rdi),%eax
 	push	%rax				# the cdr
@@ -220,10 +531,26 @@ Free:	test	%eax,%eax			# Free(ax); clobbers ax dx di
 	call	*vFree(%rbp)
 	pop	%rax
 	jmp	*vFree(%rbp)
-1:	ret
+FreeBox:cmp	$Lisp,%eax
+	jae	3f				# a symbol
+	test	$1,%al
+	jnz	1f
+	bts	$31,%eax
+	movl	$0,(%rax)			# one cell
+	jmp	2f
+1:	bts	$31,%eax
+	dec	%eax
+2:	xchg	%eax,%edi
+	mov	(%rdi),%eax
+	mov	oFree(%rbp),%edx
+	mov	%edx,(%rdi)
+	mov	%edi,oFree(%rbp)
+	test	%eax,%eax
+	js	2b
+3:	ret
 
 Copy:	test	%eax,%eax			# Copy(ax): eax
-	jns	1f
+	jns	CopyBox
 	mov	(%rax),%edx
 	mov	4(%rax),%eax
 	push	%rdx
@@ -234,7 +561,20 @@ Copy:	test	%eax,%eax			# Copy(ax): eax
 	call	*vCopy(%rbp)				# the car
 	pop	%rdx
 	jmp	*vCons(%rbp)
-1:	ret
+CopyBox:cmp	$Lisp,%eax
+	jae	2f				# a symbol
+	test	$1,%al
+	jnz	1f
+	bts	$31,%eax
+	mov	(%rax),%rax
+	jmp	BoxInt
+1:	push	%rsi
+	lea	SCRATCH(%rcx),%edi
+	mov	%edi,%esi
+	call	Unpack
+	call	MakeString
+	pop	%rsi
+2:	ret
 
 // EvalNext(si): ax = the value of the car, si = the cdr.
 // EvalAx(ax): the value of ax, keeping si.
@@ -322,6 +662,8 @@ Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 Step:	mov	%esi,%eax			# Step(si): eax
 	test	%esi,%esi
 	js	1f
+	cmp	$Lisp,%eax
+	jb	CopyBox
 	cmp	$kEnd,%eax			# builtins are themselves
 	jb	RetAx
 	mov	-4(%rax),%eax
@@ -336,8 +678,11 @@ Step:	mov	%esi,%eax			# Step(si): eax
 	mov	%ebp,%edx			# nothing to free after
 	jmp	Call
 2:	call	*vEvalAx(%rbp)
+	cmp	$Lisp,%eax			# a number is no function
+	jb	4f
 	cmp	$kFunctions,%eax		# unsigned: cells are above
 	jb	Dispatch			# a special form
+4:
 	mov	%eax,%edx			# ours to free after
 // Call(function ax, arguments si, to free dx)
 Call:	push	$0
@@ -357,6 +702,8 @@ Call:	push	$0
 // Invoke(function ax, values si, to free dx)
 Invoke:	test	%eax,%eax
 	js	Lambda
+	cmp	$Lisp,%eax
+	jb	Drop
 	cmp	$kEnd,%eax
 	jl	1f
 	mov	-4(%rax),%eax			# a function's name
@@ -883,35 +1230,19 @@ FThrow:	call	*vTake(%rbp)
 	mov	%ebp,%eax
 	ret
 
-// Index(si): edx = the value of the next argument read as a number, else 0.
+// Index(si): edx = the value of the next argument, a number, else 0.
 Index:	xor	%edx,%edx
 	test	%esi,%esi
-	jns	4f
-	mov	(%rsi),%esi
-	call	*vEval(%rbp)
-	test	%eax,%eax
-	js	3f				# not a number
-	mov	%eax,%esi
-	xor	%edx,%edx
-	xor	%edi,%edi			# 0, or -1 to negate
-	cmpb	$'-',(%rsi)
-	jne	1f
-	inc	%esi
-	dec	%edi
-1:	lodsb
-	sub	$'0',%al
-	cmp	$9,%al
-	ja	2f
-	imul	$10,%edx,%edx
-	movzbl	%al,%eax
-	add	%eax,%edx
-	jmp	1b
-2:	xor	%edi,%edx
-	sub	%edi,%edx
-	ret
-3:	call	*vFree(%rbp)
-	xor	%edx,%edx
-4:	ret
+	jns	1f
+	call	*vEvalNext(%rbp)
+	push	%rax
+	call	IntOf
+	xchg	%eax,%edx
+	pop	%rax
+	push	%rdx
+	call	*vFree(%rbp)
+	pop	%rdx
+1:	ret
 
 // Place(symbol di, index dx, end si): di = the link holding element dx.
 Place:	sub	$4,%edi				# the value cell
@@ -959,17 +1290,51 @@ FSet:	mov	%ebp,%eax			# (set 'a x 'b y ...)
 	jmp	1b
 2:	ret
 
-FFirst:	call	*vNext(%rbp)				# the list
+FFirst:	call	*vNext(%rbp)			# the list or string
+	cmp	$Lisp,%eax
+	jb	1f
 	xchg	%eax,%esi
 	jmp	*vTake(%rbp)
+1:	call	Chars
+	call	CharEnd
+	mov	%edx,%edi
+	jmp	MakeString
 
 FRest:	call	*vNext(%rbp)
+	cmp	$Lisp,%eax
+	jb	1f
 	xchg	%eax,%esi
 	call	*vNext(%rbp)
 	test	%esi,%esi
 	jns	RetNil
 	mov	%esi,%eax
 	jmp	*vCopy(%rbp)
+1:	call	Chars
+	call	CharEnd
+	mov	%edx,%esi
+	jmp	MakeString
+
+// CharEnd(si, di): dx = the end of the first character.
+CharEnd:mov	%esi,%edx
+	cmp	%edi,%edx
+	je	2f
+1:	inc	%edx
+	cmp	%edi,%edx
+	je	2f
+	mov	(%rdx),%al
+	and	$0xc0,%al
+	cmp	$0x80,%al
+	je	1b
+2:	ret
+
+// Chars(ax): si and di around the string's bytes, none if not a string.
+Chars:	lea	SCRATCH(%rcx),%edi
+	mov	%edi,%esi
+	test	$1,%al
+	jz	1f
+	cmp	$Lisp,%eax
+	jb	Unpack
+1:	ret
 
 FCons:	call	*vTake(%rbp)
 	push	%rax
@@ -987,16 +1352,43 @@ FCons:	call	*vTake(%rbp)
 FList:	mov	%esi,%eax
 	jmp	*vCopy(%rbp)
 
-FEq:	call	*vNext(%rbp)
-	xchg	%eax,%edx
+// Comparisons.  The mask says which results of Compare are true: 1 less,
+// 2 equal, 4 greater, 8 neither.
+FEq:	mov	$2,%al
+	jmp	Rel
+FLt:	mov	$1,%al
+	jmp	Rel
+FGt:	mov	$4,%al
+	jmp	Rel
+FLe:	mov	$3,%al
+	jmp	Rel
+FGe:	mov	$6,%al
+Rel:	push	%rax
 	call	*vNext(%rbp)
-	call	Equal
-	jne	RetNil
+1:	test	%esi,%esi
+	jns	2f
+	push	%rax
+	call	*vNext(%rbp)
+	xchg	%eax,%edx
+	pop	%rax
+	push	%rdx
+	call	Compare
+	movsbl	%al,%eax
+	inc	%eax
+	pop	%rdx
+	bt	%eax,(%rsp)
+	xchg	%eax,%edx
+	jc	1b
+	pop	%rax
+	mov	%ebp,%eax
+	ret
+2:	pop	%rax
 RetT:	mov	$kTrue,%eax
 	ret
 
-Equal:	cmp	%edx,%eax			# Equal(ax, dx): ZF
-	je	1f
+// Compare(ax, dx): al = -1, 0 or 1, or 2 for things without an order.
+Compare:cmp	%edx,%eax
+	je	6f
 	mov	%eax,%edi
 	and	%edx,%edi			# both cells?
 	jns	2f
@@ -1006,12 +1398,215 @@ Equal:	cmp	%edx,%eax			# Equal(ax, dx): ZF
 	push	%rdi
 	mov	(%rax),%eax
 	mov	(%rdx),%edx
-	call	Equal
+	call	Compare
+	pop	%rdx
+	pop	%rdi
+	test	%al,%al
+	jnz	5f
+	mov	%edi,%eax
+	jmp	Compare
+2:	cmp	$Lisp,%eax			# both boxed, and alike?
+	jae	5f
+	cmp	$Lisp,%edx
+	jae	5f
+	mov	%eax,%edi
+	xor	%edx,%edi
+	and	$1,%edi
+	jnz	5f
+	bts	$31,%edx
+	test	$1,%al
+	jnz	3f
+	bts	$31,%eax
+	mov	(%rax),%rax
+	cmp	(%rdx),%rax
+	setg	%al
+	setl	%dl
+	sub	%dl,%al
+	ret
+3:	bts	$31,%eax
+	dec	%eax
+	dec	%edx
+	push	%rax
+	push	%rdx
+4:	mov	(%rax),%eax
+	mov	(%rdx),%edx
+	mov	%eax,%edi
+	and	%edx,%edi			# both have more?
+	jns	9f
+	mov	4(%rax),%edi
+	bswap	%edi
+	push	%rsi
+	mov	4(%rdx),%esi
+	bswap	%esi
+	cmp	%esi,%edi
+	pop	%rsi
+	je	4b
 	pop	%rdx
 	pop	%rax
-	je	Equal
-1:	ret
-2:	cmp	%edx,%eax
+	jmp	7f
+9:	pop	%rdx				# the lengths decide
+	pop	%rax
+	mov	4(%rax),%eax
+	cmp	4(%rdx),%eax
+	je	6f
+	jmp	7f
+5:	mov	$2,%al
+	ret
+6:	xor	%eax,%eax
+	ret
+7:	sbb	%eax,%eax			# -1 if below
+	or	$1,%al				# else 1
+	ret
+
+// ------------------------------------------------------------- arithmetic
+// Each operation is the code after a call to Arith, which leaves it as the
+// return address: rax = the result so far op rdi.
+FAdd:	call	Arith
+	add	%rdi,%rax
+	ret
+FSub:	call	Arith
+SubOp:	sub	%rdi,%rax
+	ret
+FMul:	call	Arith
+	imul	%rdi,%rax
+	ret
+FDiv:	call	Arith
+	test	%rdi,%rdi
+	jz	DivZero
+	cmp	$-1,%rdi			# idiv traps on the least
+	jne	1f				# number by -1
+	neg	%rax
+	ret
+1:	cqo
+	idiv	%rdi
+	ret
+FMod:	call	Arith
+	test	%rdi,%rdi
+	jz	DivZero
+	cmp	$-1,%rdi
+	jne	1f
+	xor	%eax,%eax
+	ret
+1:	cqo
+	idiv	%rdi
+	mov	%rdx,%rax
+	ret
+DivZero:movl	$kDivZero,oThrown(%rbp)
+	movb	$ERROR,oState(%rbp)
+	ret
+
+Arith:	call	Num
+	test	%esi,%esi
+	js	1f
+	cmpq	$SubOp,(%rsp)			# (- x) negates
+	jne	1f
+	neg	%rax
+1:	test	%esi,%esi
+	jns	2f
+	push	%rax
+	call	Num
+	mov	%rax,%rdi
+	pop	%rax
+	call	*(%rsp)
+	jmp	1b
+2:	pop	%rdx
+	jmp	BoxInt
+
+// Num(si): rax = the next argument, which must be an integer.
+Num:	call	*vNext(%rbp)
+IntOf:	cmp	$Lisp,%eax
+	jae	1f
+	test	$1,%al
+	jnz	1f
+	bts	$31,%eax
+	mov	(%rax),%rax
+	ret
+1:	movl	$kNotNumber,oThrown(%rbp)
+	movb	$ERROR,oState(%rbp)
+	xor	%eax,%eax
+	ret
+
+// --------------------------------------------------------- more functions
+FLength:call	*vNext(%rbp)
+	test	%eax,%eax
+	js	1f
+	call	Chars
+	sub	%esi,%edi
+	xchg	%eax,%edi
+	jmp	BoxInt
+1:	xor	%edx,%edx
+2:	inc	%edx
+	mov	4(%rax),%eax
+	test	%eax,%eax
+	js	2b
+	xchg	%eax,%edx
+	jmp	BoxInt
+
+FAppend:test	%esi,%esi
+	jns	RetNil
+	mov	(%rsi),%eax
+	cmp	$Lisp,%eax
+	jb	4f
+	push	%rbp				# the result
+	mov	%rsp,%rdi			# di = the link to fill
+1:	test	%esi,%esi
+	jns	3f
+	call	*vTake(%rbp)			# its cells move
+	test	%eax,%eax
+	jns	1b
+	mov	%eax,(%rdi)
+2:	lea	4(%rax),%edi
+	mov	(%rdi),%eax
+	test	%eax,%eax
+	js	2b
+	jmp	1b
+3:	pop	%rax
+	ret
+4:	lea	SCRATCH(%rcx),%edi
+	push	%rdi
+5:	call	*vNext(%rbp)
+	test	$1,%al
+	jz	6f
+	cmp	$Lisp,%eax
+	jae	6f
+	call	Unpack
+6:	test	%esi,%esi
+	js	5b
+	pop	%rsi
+	jmp	MakeString
+
+FString:lea	SCRATCH(%rcx),%edi
+	push	%rdi
+	mov	%edi,oOut(%rbp)
+1:	test	%esi,%esi
+	jns	2f
+	call	*vNext(%rbp)
+	push	%rsi
+	call	Display
+	pop	%rsi
+	jmp	1b
+2:	mov	oOut(%rbp),%edi
+	movl	$0,oOut(%rbp)
+	pop	%rsi
+	jmp	MakeString
+
+FInt:	call	*vNext(%rbp)
+	cmp	$Lisp,%eax
+	jae	RetNil
+	test	$1,%al
+	jz	CopyBox
+	call	Chars
+	movb	$0,(%rdi)
+	call	ParseNum
+	jnc	BoxInt
+	jmp	RetNil
+
+FPrintln:
+	call	FPrint
+	push	%rax
+	mov	$'\r',%al
+	call	*vPutChar(%rbp)
+	pop	%rax
 	ret
 
 FAtom:	call	*vNext(%rbp)
@@ -1032,8 +1627,7 @@ FPrint:	mov	%ebp,%eax			# print each; the last is the value
 	call	*vNext(%rbp)
 	push	%rax
 	push	%rsi
-	xchg	%eax,%esi
-	call	PrintObject
+	call	Display
 	pop	%rsi
 	pop	%rax
 	jmp	1b
@@ -1070,8 +1664,20 @@ Check:	push	%rcx
 	call	PutChar
 6:	ret
 Count:	test	%eax,%eax
+	js	8f
+	cmp	$Lisp,%eax
+	jae	7f
+	inc	%r8d
+	test	$1,%al
+	jz	7f
+	bts	$31,%eax
+	dec	%eax
+9:	mov	(%rax),%eax
+	test	%eax,%eax
 	jns	7f
 	inc	%r8d
+	jmp	9b
+8:	inc	%r8d
 	mov	4(%rax),%edx
 	push	%rdx
 	mov	(%rax),%eax
@@ -1098,6 +1704,15 @@ kPopRunning:
 	.word	RetNil-kNil
 kNoCatch:
 	.asciz	"ERR: throw without catch"
+	.word	RetNil-kNil
+kEscapes:				# letter, byte
+	.byte	'n',10,'r',13,'t',9,'b',8,'f',12,0
+	.word	RetNil-kNil
+kDivZero:
+	.asciz	"ERR: division by zero"
+	.word	RetNil-kNil
+kNotNumber:
+	.asciz	"ERR: number expected"
 
 	.quad	Assign
 	.quad	PutChar
@@ -1110,6 +1725,9 @@ kNoCatch:
 	.quad	Cons
 	.quad	Free
 	.quad	Next
+	.long	0				# oOut
+	.long	0				# oOut
+	.long	0				# oOut
 	.quad	0				# oFrames
 	.long	0				# oThrown
 	.long	0				# oState
@@ -1151,5 +1769,19 @@ kFunctions:
 	builtin	FNot, not
 	builtin	Read, read
 	builtin	FPrint, print
+	builtin	FPrintln, println
+	builtin	FAdd, "+"
+	builtin	FSub, "-"
+	builtin	FMul, "*"
+	builtin	FDiv, "/"
+	builtin	FMod, "%"
+	builtin	FLt, "<"
+	builtin	FGt, ">"
+	builtin	FLe, "<="
+	builtin	FGe, ">="
+	builtin	FLength, length
+	builtin	FAppend, append
+	builtin	FString, string
+	builtin	FInt, int
 	builtin	FThrow, throw
 kEnd:
