@@ -187,10 +187,9 @@ A macro gets its arguments unevaluated and its value is not evaluated again.
 when `i` is negative, and an index past the end gives `nil` where newLISP
 raises an error.
 
-Version 1 has no `setq`: `set` evaluates and assigns one pair at a time, as
-newLISP's does, so `(set 'a 1 'b a)` gives `b` the value 1.  Later `setq`
-comes back as a `define-macro` over `set` and `quote`, outside the byte
-count (version 2).
+`set` evaluates and assigns one pair at a time, as newLISP's does, so
+`(set 'a 1 'b a)` gives `b` the value 1.  Version 2 also has `setq`, a
+builtin; version 1 has none.
 
 `'x` is only a way of typing `(quote x)`: the reader builds that list, and
 there is no separate quoted object (newLISP has one and prints it as `'x`).
