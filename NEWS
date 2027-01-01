@@ -3,15 +3,15 @@
     The boot sector loads two, or any
     number set with BOOT_SECTORS.
   - pagelisp on amd64: newLISP semantics, with one-reference-only memory,
-    dynamic scope, symbols with values and lambda as a list.  3827 bytes of
-    code and constants after three squeezes, 4093 with the boot code.  Proper tail calls.  catch and throw as in newLISP;
+    dynamic scope, symbols with values and lambda as a list.  3737 bytes of
+    code and constants after four squeezes, 3998 with the boot code.  Proper tail calls.  catch and throw as in newLISP;
     popping running code is an error.  set, and no setq; lambda, and no fn.
     zero? and empty? in a library written in Lisp.  Functions run in place, so a
     function can rewrite itself with push and pop while it runs.  64-bit integers
     with arithmetic and comparisons, and length-counted strings, and
     utf8? to check one for well-formed UTF-8.
   - The amd64 core is 558 bytes, down from 607; the bare-metal image's code
-    is 824 bytes with that loader and the Linux ELF file 784.
+    is 819 bytes with that loader and the Linux ELF file 784.
   - The amd64 Linux build writes its own ELF header, which took the file from
     2952 bytes to 833.
   - amd64 boots on bare metal (BIOS to long mode, serial console): 835 bytes.

@@ -27,7 +27,6 @@ _start:	cli
 	cld
 	xor	%ax,%ax
 	mov	%ax,%ds
-	mov	%ax,%es
 	mov	%ax,%ss
 	mov	$0x7c00,%sp
 	// One sector a call: a read may cross neither a track nor a 64 KB
@@ -74,7 +73,7 @@ _start:	cli
 	out	%al,$0x92
 	mov	$PML4,%di
 	xor	%eax,%eax
-	mov	$0x1800,%cx
+	mov	$0x18,%ch
 	rep	stosw
 	movw	$PDPT+3,PML4
 	mov	$PD+3,%ax
@@ -85,8 +84,7 @@ _start:	cli
 	mov	%al,PD				# 2 MB page at 0
 	mov	%al,PD+511*8
 	movl	$0x200083,PD+8			# and the next
-	xor	%eax,%eax
-	mov	$0x20,%al			# PAE
+	mov	$0x20,%ax			# PAE (upper eax is 0)
 	mov	%eax,%cr4
 	mov	$PML4,%ax
 	mov	%eax,%cr3

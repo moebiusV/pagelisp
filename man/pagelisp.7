@@ -27,10 +27,10 @@ Names are newLISP's, and so is the behaviour: scope is dynamic, a lambda is a
 list, and every value has one owner.  Tail calls are proper: a loop written as
 calls does not grow the stack.
 .TP
-.B quote \(aq lambda define set if cond let begin while and or push pop catch
+.B quote \(aq lambda define set if cond let begin while and or push pop catch eval apply
 special forms
 .TP
-.B first rest cons list = atom? not eval apply read print throw
+.B first rest cons list = atom? not read print throw
 functions
 .TP
 .B nil true
@@ -45,11 +45,11 @@ are one object; a lambda list begins with the symbol
 .BI \(aq x
 is the list
 .BI (quote\  x) \fR;
-.B =
-takes two arguments; a builtin prints as its name; the only error is popping
-an expression that is being executed (other than to
+a builtin prints as its name; errors are popping an expression that is being
+executed (other than to
 .B push
-it).
+it), division or remainder by zero, arithmetic on a non\-number, and invalid
+UTF\-8 in source text.
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP
@@ -73,7 +73,7 @@ They are in
 give it to the interpreter ahead of your own input, for example
 .B cat pagelisp.lsp \- | pagelisp
 .SH BUGS
-pagelisp has no integers, strings or comments yet, and does not notice when
+pagelisp has no comments yet, and does not notice when
 memory or the stack runs out.
 In sectorlisp an unbound name or a misspelt form hangs or misbehaves.
 Press Ctrl\-A x to leave QEMU.

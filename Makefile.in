@@ -12,7 +12,7 @@ QEMU_X86 = @QEMU_X86@
 CFLAGS = -O2 -Wall -Wextra
 
 VERSION = 0.1
-IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@
+IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@ @PAGELISP_IMAGE@
 PROGRAMS = amd64/sectorlisp amd64/pagelisp
 NEWLISP = newlisp
 NL_TESTS = basic lambda memory sector crawl catch tail number string

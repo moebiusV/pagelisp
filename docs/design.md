@@ -25,10 +25,12 @@ Version 1, one page.  Measured on amd64, each step's size as first written:
 | third squeeze                                       |  -250 |
 | `setq` removed, `set` in order                      |    -8 |
 | `set` under `apply`, no `fn`, a shorter `Drop`      |    +7 |
-| total                                               |  3827 |
+| six bug fixes (push, catch, scratch, errors, lex)   |  +124 |
+| fourth squeeze (vtable unpack, layout, peepholes)   |  -214 |
+| total                                               |  3737 |
 
-269 bytes are left.  The 266 bytes of boot code are not counted, and with
-them version 1 still fits: 4093 bytes.
+359 bytes are left.  The 261 bytes of boot code are not counted, and with
+them version 1 still fits: 3998 bytes.
 
 Version 2, two pages: everything in version 1, and
 
@@ -146,13 +148,12 @@ and discards nothing.
 **Errors.**  `throw` and `catch` are newLISP's.  An error makes every
 evaluation give `nil` and change nothing until a `catch` with a symbol, or the
 top level, takes it, so calls return the ordinary way, restoring their
-bindings and freeing their cells.  The only error so far is popping running
-code; other mistakes still give `nil`.
+bindings and freeing their cells.  Errors are popping running code, division
+or remainder by zero, arithmetic on a non-number, and invalid UTF-8 in source
+text; other mistakes still give `nil`.
 
 `push` and `pop` take a list held by a symbol and an optional index; in a
 lambda list the leading symbol is not counted, so index 0 is the parameters.
-Until there are integers, a symbol written as a number is its own value, for
-use as an index.
 
 **Differences from newLISP**, chosen for size:
 
@@ -163,7 +164,6 @@ use as an index.
 - there are few errors: `(first '())` is `nil`, and applying something that
   is not a function gives `nil`;
 - an error message is a symbol, not a string;
-- `=` takes two arguments;
 - `'x` is the list `(quote x)`, and prints that way; newLISP has a separate
   quoted value;
 - a builtin prints as its name.
