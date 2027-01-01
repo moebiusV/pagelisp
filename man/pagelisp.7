@@ -15,7 +15,8 @@ used Lisp instead of BASIC as its built-in language?  It aims to be a
 pleasant-to-use, boot-to-REPL Lisp whose code and constants fit in
 one 4096-byte page of memory (version 1) or two (8192 bytes, version 2,
 matching C64 BASIC V2's 8 KB ROM).
-Fonts and USB/HID drivers are excluded from that byte count, since a real
+The boot code, or the ELF header and shim, is part of that count.
+Fonts and USB/HID drivers are excluded from it, since a real
 C64's two-page BASIC ROM accessed its character ROM, screen memory, and
 keyboard matrix directly in hardware rather than carrying what modern
 machines must emulate.

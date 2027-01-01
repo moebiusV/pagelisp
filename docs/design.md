@@ -10,8 +10,11 @@ instead of BASIC as its built-in language?** — aiming for a pleasant-to-use,
 boot-to-REPL Lisp in one page (version 1) or two pages (8,192 bytes,
 version 2, matching C64 BASIC V2's 8 KB ROM).
 
-Fonts and USB/HID drivers (and boot code) are not counted against the one-
-or two-page budget: on a real C64, those lived in separate ROMs — BASIC V2
+Page 1 holds everything the program needs to run, whatever file it is
+written in: the boot code (`boot.S`) on bare metal, or the ELF header and
+shim (`linux.S`) under Linux, as well as the interpreter core.  Only fonts
+and USB/HID drivers are not counted against the one- or two-page budget: on
+a real C64, those lived in separate ROMs — BASIC V2
 (`$A000–$BFFF`, 8 KB, two pages) was only the language interpreter, the
 KERNAL (`$E000–$FFFF`, 8 KB) held boot init, screen/keyboard/I/O drivers, and
 a fixed jump table, and the Character Generator (`$D000–$DFFF`, 4 KB) held
@@ -51,8 +54,9 @@ first written:
 | fifth squeeze (`vAdvance`, folded nil, `PutChar`)   |    -9 |
 | total                                               |  3728 |
 
-368 bytes are left.  The 326 bytes of boot code are not counted, and with
-them version 1 still fits: 4054 bytes.
+The table is the core alone.  With the 326 bytes of boot code version 1 is
+4,054 bytes, so **42 bytes are left**.  The Linux ELF file is 3,956 bytes
+(140 left).  The build refuses either over 4,096.
 
 Version 2, two pages: everything in version 1, and
 
@@ -73,7 +77,7 @@ Version 2, two pages: everything in version 1, and
 - more string and math functions (which ones: details tbd).
 
 `define-macro` and `args` are built: they cost 161 bytes, and the version 2
-core is 3,889 bytes.  The rest is not yet measured.  Line editing is not in
+core is 3,889 bytes (4,215 with the boot code).  The rest is not yet measured.  Line editing is not in
 version 1.
 
 Functions that can be written in Lisp are, and live in the library

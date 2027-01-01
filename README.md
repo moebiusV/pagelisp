@@ -1,6 +1,6 @@
 # pagelisp
 
-A historical what-if recreation: **what if the Commodore 64 had shipped with Lisp instead of BASIC as its built-in language?**  Commodore BASIC V2 fit in an 8 KB ROM (two **4,096-byte pages**); pagelisp builds a pleasant-to-use, boot-to-REPL Lisp in one 4,096-byte page or two.  On x86-64, the interpreter core is **3,728 bytes** of code and constants — **368 bytes free** in one page, and **4,054 bytes** even including the **326-byte** BIOS boot loader.  It boots a PC by itself or runs under Linux.
+A historical what-if recreation: **what if the Commodore 64 had shipped with Lisp instead of BASIC as its built-in language?**  Commodore BASIC V2 fit in an 8 KB ROM (two **4,096-byte pages**); pagelisp builds a pleasant-to-use, boot-to-REPL Lisp in one 4,096-byte page or two.  On x86-64, the interpreter core is **4,054 bytes** of code and constants — a **326-byte** BIOS boot loader and a **3,728-byte** interpreter core — so **42 bytes free** in one page.  It boots a PC by itself or runs under Linux.
 
 ```lisp
 (define (sq x) (* x x))
@@ -40,10 +40,10 @@ One page is **4,096 bytes** of code and constants:
 
 | Target | Budget | Current |
 |---|---|---|
-| **One page** (v1) | 4,096 bytes | **3,728 bytes** (368 bytes free) |
+| **One page** (v1) | 4,096 bytes | **4,054 bytes**: boot 326 + core 3,728 (42 bytes free); Linux ELF file 3,956 (140 free) |
 | **Two pages** (v2) | 8,192 bytes | planned: line editing, namespaces, symbol tree, floats, `define-macro`, `args`, anaphoric variables, more list/string/math functions |
 
-Boot code, fonts, and USB/HID drivers are excluded from the byte count to match the C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the language interpreter, the KERNAL (`$E000–$FFFF`, 8 KB) held boot init, screen/keyboard/I/O drivers, and a fixed jump table, and the Character Generator (`$D000–$DFFF`, 4 KB) held the glyphs accessed directly by hardware.  pagelisp mirrors that design — interpreter core in 1–2 pages, drivers and console I/O in a separate KERNAL layer behind a fixed jump table, and a compact scalable DOS-style vector font plus boot-time rasterizer fitting inside one 4,096-byte page (cached once at boot for fast `fg`/`bg`/`alpha` cell blits).
+The boot code, or under Linux the ELF header and shim, counts toward page one.  Only fonts and USB/HID drivers are excluded from the byte count, to match the C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the language interpreter, the KERNAL (`$E000–$FFFF`, 8 KB) held the screen/keyboard/I/O drivers, and a fixed jump table, and the Character Generator (`$D000–$DFFF`, 4 KB) held the glyphs accessed directly by hardware.  pagelisp mirrors that design — interpreter core in 1–2 pages, drivers and console I/O in a separate KERNAL layer behind a fixed jump table, and a compact scalable DOS-style vector font plus boot-time rasterizer fitting inside one 4,096-byte page (cached once at boot for fast `fg`/`bg`/`alpha` cell blits).
 
 ## Size timeline
 
@@ -54,9 +54,9 @@ Each figure is the x86-64 interpreter core (`pagelisp core` from `make size`):
 | 1,579 | newLISP semantics working |
 | 2,755 | in-place execution, `catch`/`throw`, proper tail calls |
 | 2,421 | first squeeze |
-| 3,961 | 64-bit integers and strings (135 bytes free) |
+| 3,961 | 64-bit integers and strings |
 | 3,879 | second squeeze |
-| 4,078 | UTF-8 validation added (18 bytes free) |
+| 4,078 | UTF-8 validation added |
 | 3,820 | third squeeze; `setq` dropped |
 | 3,951 | six bugs fixed |
 | 3,737 | fourth squeeze |

@@ -1,5 +1,12 @@
 2027-01-01  David Walther
 
+	* Makefile.in (check-bare, check-elf): count the boot code, or the ELF
+	header and shim, against the page budget; replaces check-size.
+	(size): report the totals and the bytes free.
+	* docs/design.md, README.md, man/pagelisp.7: say so.
+
+2027-01-01  David Walther
+
 	* amd64/pagelisp.S [PAGE2] (define-macro, lambda-macro, args): new.
 	(Values, BindArgs, FArgs, FDefineMacro): new.  The table ends with the
 	user symbol $args.  push and pop count from a lambda-macro's parameters.

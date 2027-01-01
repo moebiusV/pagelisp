@@ -65,10 +65,19 @@ check-loaded = @s=$$($(NM) amd64/boot.o | awk '/ SECTORS$$/ { print $$1 }'); \
 		echo "$(1): $$n bytes, more than the boot sector loads" >&2; \
 		rm -f $(1); exit 1; fi
 
-# The code and constants of $(1) must fit in $(2) bytes.
-check-size = @n=$$($(OBJCOPY) -O binary -j .text $(1) /dev/stdout | wc -c); \
+# A page holds everything needed to run: the boot code, or the ELF header and
+# Linux shim, as well as the core.
+boot-bytes = $$((0x$$($(NM) amd64/boot.o | awk '/ BootEnd$$/ { print $$1 }') - \
+	0x$$($(NM) amd64/boot.o | awk '/ HEADER$$/ { print $$1 }')))
+text-bytes = $$($(OBJCOPY) -O binary -j .text $(1) /dev/stdout | wc -c)
+# check-bare CORE-OBJECT, LIMIT
+check-bare = @n=$$(($(boot-bytes) + $(text-bytes))); \
 	if [ $$n -gt $(2) ]; then \
-		echo "$(1): $$n bytes, more than $(2)" >&2; exit 1; fi
+		echo "$@: $$n bytes with boot code, more than $(2)" >&2; exit 1; fi
+# check-elf LIMIT: the whole file.
+check-elf = @n=$$(wc -c < $@); \
+	if [ $$n -gt $(1) ]; then \
+		echo "$@: $$n bytes, more than $(1)" >&2; exit 1; fi
 
 # A target whose recipe fails is not left behind.
 .DELETE_ON_ERROR:
@@ -82,7 +91,6 @@ amd64/sectorlisp.bin: amd64/boot.o amd64/core.o
 
 amd64/pagelisp.o: amd64/pagelisp.S
 	$(AS) -o $@ amd64/pagelisp.S
-	$(call check-size,$@,4096)
 
 # The same with every cell accounted for after each expression.
 amd64/pagelisp-check.o: amd64/pagelisp.S
@@ -90,6 +98,7 @@ amd64/pagelisp-check.o: amd64/pagelisp.S
 
 amd64/pagelisp: amd64/linux.o amd64/pagelisp.o
 	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp.o
+	$(call check-elf,4096)
 	chmod +x $@
 
 amd64/pagelisp-check: amd64/linux.o amd64/pagelisp-check.o
@@ -99,17 +108,18 @@ amd64/pagelisp-check: amd64/linux.o amd64/pagelisp-check.o
 amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o
 	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp.o
 	$(call check-loaded,$@)
+	$(call check-bare,amd64/pagelisp.o,4096)
 
 # Version 2, two pages: the same source with PAGE2 defined.
 amd64/pagelisp2.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 -o $@ amd64/pagelisp.S
-	$(call check-size,$@,8192)
 
 amd64/pagelisp2-check.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 --defsym CHECK=1 -o $@ amd64/pagelisp.S
 
 amd64/pagelisp2: amd64/linux.o amd64/pagelisp2.o
 	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2.o
+	$(call check-elf,8192)
 	chmod +x $@
 
 amd64/pagelisp2-check: amd64/linux.o amd64/pagelisp2-check.o
@@ -119,6 +129,7 @@ amd64/pagelisp2-check: amd64/linux.o amd64/pagelisp2-check.o
 amd64/pagelisp2.bin: amd64/boot.o amd64/pagelisp2.o
 	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp2.o
 	$(call check-loaded,$@)
+	$(call check-bare,amd64/pagelisp2.o,8192)
 
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
@@ -244,6 +255,14 @@ else
 	$(call run-tests,amd64-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/sectorlisp.bin)
 endif
 
+# size-bare NAME, CORE-OBJECT, PAGES-BYTES
+size-bare = core=$$($(OBJCOPY) -O binary -j .text $(2) /dev/stdout | wc -c); n=$$(($(boot-bytes) + core)); \
+	printf '%-24s %s\n' '$(1) core' $$core; \
+	printf '%-24s %s (%s free)\n' '$(1) boot + core' $$n $$(($(3) - n))
+# size-elf NAME, PAGES-BYTES
+size-elf = n=$$(wc -c < amd64/$(1)); \
+	printf '%-24s %s (%s free)\n' '$(1) Linux ELF file' $$n $$(($(2) - n))
+
 # Bytes of code and constants: the image up to the boot sector padding.
 size: $(IMAGES) @AMD64_CORE@
 	@printf '%-24s %s\n' image bytes
@@ -261,16 +280,16 @@ ifneq (@AMD64_CORE@,)
 	@rm -f amd64/core.bin
 endif
 ifneq (@AMD64_CORE@,)
-	@$(MAKE) -s amd64/pagelisp.o
-	@$(OBJCOPY) -O binary -j .text amd64/pagelisp.o amd64/pagelisp.text
-	@printf '%-24s %s\n' 'pagelisp core' $$(wc -c < amd64/pagelisp.text)
-	@rm -f amd64/pagelisp.text
-	@$(MAKE) -s amd64/pagelisp2.o
-	@printf '%-24s %s\n' 'pagelisp2 core' $$($(OBJCOPY) -O binary -j .text amd64/pagelisp2.o /dev/stdout | wc -c)
+	@$(MAKE) -s amd64/pagelisp.o amd64/pagelisp2.o
+	@$(call size-bare,pagelisp,amd64/pagelisp.o,4096)
+	@$(call size-bare,pagelisp2,amd64/pagelisp2.o,8192)
 endif
 ifneq (@NATIVE@,)
 	@$(MAKE) -s amd64/sectorlisp
 	@printf '%-24s %s\n' 'amd64 Linux ELF file' $$(wc -c < amd64/sectorlisp)
+	@$(MAKE) -s amd64/pagelisp amd64/pagelisp2
+	@$(call size-elf,pagelisp,4096)
+	@$(call size-elf,pagelisp2,8192)
 endif
 
 install: all
