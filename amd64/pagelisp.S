@@ -298,12 +298,11 @@ GetList:call	GetToken
 
 Intern:	push	%rcx				# Intern(cx..di): eax
 	sub	%ecx,%edi
-	inc	%edi
-	mov	%edi,%edx			# length with the NUL
+	mov	%edi,%edx			# length
 	lea	kTable-kNil(%rbp),%edi
 1:	cmp	vEnd(%rbp),%edi			# builtins have 2 bytes before
-	jb	2f				# the name, others 4
-	add	$2,%edi
+	jb	2f				# the name; others a NUL, ended
+	add	$3,%edi				# by now, and 4 of value
 2:	add	$2,%edi
 	pop	%rsi
 	push	%rsi
@@ -312,11 +311,14 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 	cmpb	$0,(%rdi)
 	je	3f
 	repe	cmpsb
-	je	4f
+	jne	6f
+	cmpb	$0x20,(%rdi)			# ends here too?
+	jb	4f
+6:	dec	%edi
+	mov	$0x1f,%al
+5:	scasb					# past the bytes of the name
+	jb	5b
 	dec	%edi
-	xor	%eax,%eax
-5:	scasb
-	jne	5b
 	jmp	1b
 3:	mov	%ebp,-4(%rdi)			# a new symbol is nil
 	mov	%edi,%eax
@@ -346,8 +348,8 @@ PrintObject:					# PrintObject(si)
 	cmp	%ebp,%esi			# a boxed value is below
 	jb	PrintBox
 1:	lodsb
-	test	%al,%al
-	jz	2f
+	cmp	$0x20,%al
+	jb	2f
 	call	*vPutChar(%rbp)
 	jmp	1b
 2:	ret
@@ -848,8 +850,10 @@ Retire:	xor	%edx,%edx
 LX3:	ret
 
 Dispatch:
-	movswl	-2(%rax),%edi
-	add	%ebp,%edi
+	mov	-4(%rax),%edi			# the two bytes before the name
+	bswap	%edi
+	movzwl	%di,%edi
+	add	$Lisp,%edi
 	jmp	*%rdi
 
 // Assign(symbol di, value ax): eax = a copy of the value, which the symbol
@@ -1665,7 +1669,7 @@ Check:	push	%rcx
 	inc	%r8d
 	mov	(%rax),%eax
 	jmp	1b
-2:	mov	$kEnd,%esi
+2:	mov	$kEnd+1,%esi
 3:	add	$4,%esi
 	cmpb	$0,(%rsi)
 	je	5f
@@ -1710,16 +1714,22 @@ Base:	.long	0
 	.endif
 
 
+// An entry is the handler's distance from Lisp, high byte first, and the name.
+// That byte is below 0x20, as no name's byte is, so it ends the name before
+// it.  A symbol read later is its 4-byte value, the name and a NUL.
+	.macro	ref handler
+	.byte	(\handler-Lisp)>>8, (\handler-Lisp)&255
+	.endm
+	.macro	builtin handler, name
+	ref	\handler
+	.ascii	"\name"
+	.endm
+
 // ------------------------------------------------------------ symbol table
 // It must end the image: symbols are appended to it.  Special forms come
 // before kFunctions.
 
-	.macro	builtin handler, name
-	.word	\handler-kNil
-	.asciz	"\name"
-	.endm
 
-	.word	RetNil-kNil
 // Upper limits of the ranges of (first<<8 | second), alternately bad and
 // good.  The alignment matters: the entry found is told by the address.
 	.balign	4
@@ -1745,16 +1755,16 @@ kEscapes:				# letter, byte
 	.long	0				# oThrown
 	.long	0				# oState
 	.long	0				# oFree
-kTable:	.word	RetNil-kNil
-kNil:	.asciz	"nil"
-	.word	RetNil-kNil
-kTrue:	.asciz	"true"
-	.word	FQuote-kNil
-kQuote:	.asciz	"quote"
-	.word	FLambda-kNil
-kLambda:.asciz	"lambda"
-	.word	FLambda-kNil
-kFn:	.asciz	"fn"
+kTable:	ref	RetNil
+kNil:	.ascii	"nil"
+	ref	RetNil
+kTrue:	.ascii	"true"
+	ref	FQuote
+kQuote:	.ascii	"quote"
+	ref	FLambda
+kLambda:.ascii	"lambda"
+	ref	FLambda
+kFn:	.ascii	"fn"
 	builtin	FDefine, define
 	builtin	FSetq, setq
 	builtin	FIf, if
@@ -1765,14 +1775,14 @@ kFn:	.asciz	"fn"
 	builtin	FAnd, and
 	builtin	FOr, or
 	builtin	FPush, push
-	.word	FPop-kNil
-kPop:	.asciz	"pop"
+	ref	FPop
+kPop:	.ascii	"pop"
 	builtin	FCatch, catch
 	builtin	FEval, eval
 	builtin	FApply, apply
-	.word	FSet-kNil
+	ref	FSet
 kFunctions:
-	.asciz	"set"
+	.ascii	"set"
 	builtin	FFirst, first
 	builtin	FRest, rest
 	builtin	FCons, cons
@@ -1799,19 +1809,19 @@ kFunctions:
 	builtin	FUtf8p, "utf8?"
 	builtin	FThrow, throw
 // Messages are entries too: above nil, so that each is a symbol.
-	.word	RetNil-kNil
+	ref	RetNil
 kPopRunning:
-	.asciz	"ERR: pop of running code"
-	.word	RetNil-kNil
+	.ascii	"ERR: pop of running code"
+	ref	RetNil
 kNoCatch:
-	.asciz	"ERR: throw without catch"
-	.word	RetNil-kNil
+	.ascii	"ERR: throw without catch"
+	ref	RetNil
 kDivZero:
-	.asciz	"ERR: division by zero"
-	.word	RetNil-kNil
+	.ascii	"ERR: division by zero"
+	ref	RetNil
 kNotNumber:
-	.asciz	"ERR: number expected"
-	.word	RetNil-kNil
+	.ascii	"ERR: number expected"
+	ref	RetNil
 kBadUtf8:
-	.asciz	"ERR: invalid UTF-8"
-kEnd:
+	.ascii	"ERR: invalid UTF-8"
+kEnd:	.byte	0				# ends the last name

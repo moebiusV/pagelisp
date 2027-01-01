@@ -39,3 +39,8 @@ true
 (print 'h 'i)
 (print '(a b))
 ((fn (x) x) 'y)
+(list (set 'i 1) (set 'iff 2) (set 'defin 3) (set 'definex 4) (set 'se 5) (set 'sett 6))
+(list i iff defin definex se sett (if i 'yes) (first '(a b)))
+(list (set 'abc 1) (set 'ab 2) (set 'a 3) (set 'abcd 4) abc ab a abcd)
+(list (set 'é 1) (set 'éé 2) (set 'π 3) é éé π)
+'(in int int2 le len leng length lengthy utf8 utf8? utf8?? = == < <= <== nil nill tru true truee)
