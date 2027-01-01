@@ -1,17 +1,11 @@
 # pagelisp
 
-A Lisp in one page of memory: a newLISP-like interpreter in 3737 bytes of
-x86-64 code and constants, which boots a PC by itself or runs under Linux.
+**The Case of the 4096 Bytes.**  One page of memory.  One Lisp that must fit
+inside it: newLISP's behaviour, integers, strings, UTF-8, tail calls.  And an
+instruction set in which a single call costs five bytes.
 
-## Why
-
-The aim is the most modern and functional Lisp interpreter that fits in one
-page of RAM, 4096 bytes.  The starting point is
-[sectorlisp](https://justine.lol/sectorlisp2/), a Lisp with a garbage
-collector that fits in a boot sector.  The memory management, names and
-behaviour to reach for are [newLISP](http://www.newlisp.org/)'s.
-
-## An example
+The verdict, for the impatient: a newLISP-like interpreter in **3737 bytes** of
+x86-64, which boots a PC by itself or runs under Linux.
 
 ```lisp
 (define (sq x) (* x x))
@@ -25,7 +19,14 @@ behaviour to reach for are [newLISP](http://www.newlisp.org/)'s.
 (catch (throw 42))                             ; 42
 ```
 
-## What is in the page
+## The client
+
+The brief: the most modern and functional Lisp interpreter that fits in one
+page of RAM.  Start from [sectorlisp](https://justine.lol/sectorlisp2/), a Lisp
+with a garbage collector that fits in a boot sector.  Manage memory, name
+things and behave like [newLISP](http://www.newlisp.org/).
+
+What that had to buy:
 
 - newLISP's names and behaviour: dynamic scope, a lambda is a list, `define`,
   `set`, `if`, `cond`, `let`, `while`, `push`, `pop`, `catch`, `throw`,
@@ -41,43 +42,29 @@ behaviour to reach for are [newLISP](http://www.newlisp.org/)'s.
 [pagelisp(7)](man/pagelisp.7) lists the language and where it differs from
 newLISP.
 
-## 3737 bytes, taken apart
+## The timeline
 
-| part | bytes |
+Every figure is the size of the interpreter at a commit.  Follow it: the
+number does not only go down.
+
+| bytes | what had just happened |
 |---|---|
-| UTF-8 range table | 18 |
-| startup and the read-eval-print loop | 103 |
-| reader: tokens, lists, strings, escapes, numbers | 593 |
-| printer and string unpacking | 272 |
-| output, cells, free, copy | 207 |
-| evaluator: calls, frames, bindings | 594 |
-| special forms, `push`, `pop`, `catch` | 804 |
-| list and string functions, comparisons | 352 |
-| arithmetic | 163 |
-| `length`, `append`, `int`, UTF-8 check, `print` | 232 |
-| tables: escapes, call offsets, symbols, error messages | 399 |
-| **total** | **3737** |
+| 1579 | newLISP's semantics work |
+| 2755 | functions that rewrite themselves, `catch` and `throw`, tail calls |
+| 2421 | first squeeze |
+| 3961 | integers and strings arrive: **135 bytes left** |
+| 3879 | second squeeze |
+| 4078 | UTF-8 checking moves in: **18 bytes left** |
+| 3820 | a run of squeezes, and `setq` is shown the door |
+| 3951 | six bugs found and fixed; the fixes are not free |
+| 3737 | the fourth squeeze |
 
-There is no data section and no runtime library.  That is the whole
-interpreter: [amd64/pagelisp.S](amd64/pagelisp.S).
+Who took the bytes, and how were they got back?
 
-## How it was squeezed
+## Chapter 1: the five-byte call
 
-x86-64 was not designed for this.  Pointers are eight bytes, a call is five,
-a constant is four.  Nearly everything below is a way of not paying that.
-
-### One register is `nil`
-
-`%ebp` permanently holds the address of `nil`.  Returning `nil` is
-`mov %ebp,%eax`, two bytes where loading the constant takes five; testing for
-it is `cmp %ebp,%eax`, also two.  Those two instructions appear 53 times.
-
-Then everything else is put *near* `nil`.  The symbol table is copied into
-zeroed RAM at startup with the interpreter's variables just below it, so every
-global is one byte of displacement away.  `true`, `quote` and `lambda` are
-`lea 5(%rbp),%eax`: three bytes.
-
-### 155 calls at three bytes
+The first suspect is the architecture itself.  x86-64 was not designed for
+this.  Pointers are eight bytes, a call is five, a constant is four.
 
 The twelve busiest routines are called through pointers that sit below `nil`:
 
@@ -90,7 +77,21 @@ call   Cons                ; e8 xx xx xx xx  5 bytes
 not ship as pointers: the image holds twelve 2-byte offsets, and a loop of
 `lodsw`, `add`, `stosq` inflates them into 96 bytes of RAM.
 
-### A value's address is its type
+## Chapter 2: the informer in `%ebp`
+
+`%ebp` permanently holds the address of `nil`.  Returning `nil` is
+`mov %ebp,%eax`, two bytes where loading the constant takes five; testing for
+it is `cmp %ebp,%eax`, also two.  Those two instructions appear 53 times.
+
+Then everything else is put *near* `nil`.  The symbol table is copied into
+zeroed RAM at startup with the interpreter's variables just below it, so every
+global is one byte of displacement away.  `true`, `quote` and `lambda` are
+`lea 5(%rbp),%eax`: three bytes.
+
+## Chapter 3: identity papers
+
+A Lisp asks "what is this thing?" constantly.  Type fields cost memory and
+tests cost code.  Where is the type kept?
 
 Values are 32 bits.  Cells have the sign bit set, so `test`/`js` asks "is it
 a list?".  Integers and strings are cells with the bit cleared, which drops
@@ -110,7 +111,7 @@ jb     Dispatch            ; which gets its arguments unevaluated
 
 There is no flag, type field or second table.
 
-### The symbol table with no terminators
+## Chapter 4: the missing NULs
 
 A builtin is a 2-byte handler offset followed by its name.  The high byte of
 the offset is always below `0x20`, and no name byte is, so **the next entry's
@@ -118,7 +119,7 @@ first byte ends the name before it**.  Not one NUL among 48 entries.  The
 error messages are entries too: each is a symbol that `throw` and `catch`
 already know how to carry and print.
 
-### Five comparisons, one routine, no table
+## Chapter 5: the routine that reads its own name
 
 `=`, `<`, `>`, `<=` and `>=` all point at the same code, which asks **its own
 name** what it is supposed to do:
@@ -134,7 +135,7 @@ Rel:    movzwl (%rax),%eax     ; the first two letters of the name
 `<`, `=` and `>` are consecutive in ASCII.  If the first letter does not
 match, a second letter `=` lets equality through.
 
-### Arithmetic: the return address is the operator
+## Chapter 6: the return address did it
 
 ```
 FAdd:   call   Arith
@@ -152,7 +153,9 @@ The same move appears elsewhere.  `set` and `apply`'s `set` are one loop,
 told apart by which fetch routine was pushed first.  `and` and `or` are one
 loop with a 0 or 1 on the stack.
 
-### UTF-8 validation in nine words
+## Chapter 7: nine words against Unicode
+
+The worst night of the case: checking UTF-8 left 18 bytes in the page.
 
 Well-formed UTF-8 is a set of ranges over the first two bytes of a sequence.
 pagelisp stores only the upper limit of each range, alternately bad and good,
@@ -174,7 +177,9 @@ the continuation bytes: `add %ah,%ah` pushes the lead byte's 1 bits out until
 the sign bit clears.  Overlong forms, surrogates and code points past
 U+10FFFF are all rejected.
 
-### The stack is the buffer, the frame and the garbage list
+## Chapter 8: accomplices
+
+### The stack
 
 - Printing a number recurses once per digit: each call pushes a remainder and
   prints it on the way back.  No digit buffer.
@@ -184,7 +189,7 @@ U+10FFFF are all rejected.
   into `Unpack`, `Num` into `IntOf`, `DivZero` into `Raise`.
 - A branch to a `ret` goes to whichever `ret` is within 127 bytes.
 
-### One routine, several jobs
+### The double lives
 
 - `\ddd`, `\xhh` and `\uhhhh` are one digit loop.  Count and base load
   together: `mov $0x020a,%ax` means two more digits, base 10.
@@ -193,14 +198,16 @@ U+10FFFF are all rejected.
 - Strings are chains of cells, so the allocator, `Free` and the free list
   handle them without knowing what they are.
 
-### Short encodings, everywhere
+### The small fry
 
 `xchg` with `%eax` is one byte against `mov`'s two: 61 of them.  `push` and
 `pop` move values in one byte.  `push $10` then `pop %rdi` is three bytes
 against five.  `lodsb`, `stosb`, `scasw` and `repe cmpsb` each do in one or
 two bytes what takes a load, an increment and a branch.
 
-### Design choices that are size choices
+## Chapter 9: motive
+
+Some bytes were never stolen, because the design refused to carry them.
 
 - **newLISP's memory model is also the small one.**  Every value has one
   owner, so there is no collector, no mark bits and no search for roots.  The
@@ -212,24 +219,50 @@ two bytes what takes a load, an increment and a branch.
   are one object, `'x` is the list `(quote x)`, and most mistakes give `nil`.
 - **What can be Lisp is Lisp:** [lib/pagelisp.lsp](lib/pagelisp.lsp).
 
-### The squeezes
+## The evidence
 
-Features went in first and were squeezed afterwards, each step measured:
+A clever saving that changes behaviour is a forgery.  The same programs run
+through pagelisp and through newLISP and the transcripts are compared.  A check
+build accounts for every cell after every expression.  The images boot in QEMU
+from a floppy, a hard disk and a USB stick.
 
-| squeeze | from | to |
-|---|---|---|
-| pointers below `nil`, the frame pointer there too | 2755 | 2421 |
-| escapes, string compare, `/` and `%` shared | 3961 | 3879 |
-| error messages into the symbol table | 4078 | 4008 |
-| twin routines share bodies | 4008 | 3936 |
-| no NUL after a builtin's name | 3932 | 3895 |
-| frame pointer kept across calls, helpers inlined | 3871 | 3828 |
-| call table stored as offsets, layout, peepholes | 3951 | 3737 |
+## The reconstruction
 
-Behaviour is held still while the bytes come out: the same programs run
-through pagelisp and through newLISP and the transcripts are compared, and a
-check build accounts for every cell after every expression.  The tests also
-boot in QEMU from a floppy, a hard disk and a USB stick.
+Where all 3737 bytes were found at the scene:
+
+| part | bytes |
+|---|---|
+| UTF-8 range table | 18 |
+| startup and the read-eval-print loop | 103 |
+| reader: tokens, lists, strings, escapes, numbers | 593 |
+| printer and string unpacking | 272 |
+| output, cells, free, copy | 207 |
+| evaluator: calls, frames, bindings | 594 |
+| special forms, `push`, `pop`, `catch` | 804 |
+| list and string functions, comparisons | 352 |
+| arithmetic | 163 |
+| `length`, `append`, `int`, UTF-8 check, `print` | 232 |
+| tables: escapes, call offsets, symbols, error messages | 399 |
+| **total** | **3737** |
+
+There is no data section and no runtime library.  That is the whole
+interpreter: [amd64/pagelisp.S](amd64/pagelisp.S).
+
+## Epilogue: the stick that would not boot
+
+The page was closed when a second case opened, in the boot sector in front of
+it.  From an emulated 64 MB USB stick, pagelisp booted.  From a 1 MB stick the
+machine reset, and reset, and reset.
+
+A dump of memory showed the stack had marched all the way down over the code:
+runaway recursion.  But why, on one stick and not the other?  Stopping the
+machine before the interpreter's first instruction gave the answer.  Of the
+whole image, **only the first sector was there**.
+
+The culprit was the BIOS.  Asked for the small stick's geometry, it answered
+"zero sectors per track", and reported no error.  The loader believed it.
+Now it asks for sectors by number where the BIOS allows, and refuses to
+believe in a track with nothing on it.  The stick boots.
 
 ## Versions
 
@@ -244,7 +277,7 @@ Each sector added after 1.0 is the next version: 1.1, 1.2 and so on.  The
 bytes are code and constants.  The amd64 boot sector in front of the page
 (boot code, disk header and partition table) is not counted.
 
-## Build and run
+## Try it yourself
 
 You need a C compiler, GNU as and ld, and QEMU to boot the images.
 
