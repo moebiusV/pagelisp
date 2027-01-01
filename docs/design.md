@@ -70,7 +70,9 @@ Version 2, two pages: everything in version 1, and
 - the red-black symbol tree; if its code is small enough it replaces the
   linear list of names;
 - floating point;
-- `define-macro`, and `setq` written with it;
+- `define-macro`, and `setq` written with it (built, in the library; `$it` is
+  the old value, as in newLISP.  Being a macro, its value expression sees the
+  macro's `(args)`, not the caller's);
 - `args`, as newLISP's: the arguments the parameters did not take;
 - anaphoric variables, as newLISP's `$it` and `$idx` (built): `$it` is the
   value of an `if`'s first condition, and `$idx` counts the passes of a
