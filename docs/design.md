@@ -2,6 +2,35 @@
 
 Decisions about pagelisp itself, beyond the brief in README.md.
 
+## One page and two: the versions
+
+The limit on code and constants is one page (4096 bytes) for version 1 and
+two pages (8192 bytes) for version 2: each added page is a new version, and
+either can be chosen.  How both are built from one tree is details tbd
+(proposed: a build option).
+
+Version 1, one page.  Measured on amd64, each step's size as first written:
+
+| feature                                             | bytes |
+|-----------------------------------------------------|------:|
+| newLISP semantics: one-reference-only memory,       |       |
+| lambda lists, dynamic scope, special forms          |  1579 |
+| functions run in place, push and pop                |  +407 |
+| catch and throw, errors                             |  +407 |
+| proper tail calls                                   |  +362 |
+| squeeze                                             |  -334 |
+| 64-bit integers and strings, after a second squeeze | +1458 |
+| total                                               |  3879 |
+
+217 bytes are left.  UTF-8 validation (57 bytes as a separate routine) would
+fit; proposed for version 1.
+
+Version 2, two pages: everything in version 1, with 4313 bytes more for line
+editing, namespaces and the red-black symbol tree.  Their sizes are not yet
+measured.
+
+Drivers and fonts count toward neither.
+
 ## Proper tail calls
 
 pagelisp has proper tail calls: any call in tail position does not grow the stack,

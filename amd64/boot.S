@@ -23,7 +23,7 @@ _start:	cli
 	mov	%ax,%es
 	mov	%ax,%ss
 	mov	$0x7c00,%sp
-	mov	$0x0208,%ax			# read 8 sectors
+	mov	$0x0210,%ax			# read 16 sectors: two pages
 	mov	$0x0002,%cx			# cylinder 0, sector 2
 	xor	%dh,%dh				# head 0; dl is the boot drive
 	mov	$0x7e00,%bx

@@ -5,7 +5,7 @@ pagelisp \- a Lisp that fits in one page of memory
 .B qemu-system-i386 \-nographic \-drive
 .BI format=raw,if=floppy,file= PREFIX /share/pagelisp/x86/sectorlisp.bin
 .SH DESCRIPTION
-The aim is the most capable Lisp whose code and constants fit in 4096 bytes,
+The aim is the most capable Lisp whose code and constants fit in one page of 4096 bytes (version 1) or two (version 2),
 with the memory management, names and behaviour of newLISP.
 Two interpreters are built: the starting point, sectorlisp, and pagelisp
 itself, so far only for x86_64.
