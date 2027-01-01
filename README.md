@@ -1,6 +1,6 @@
 # pagelisp
 
-A pleasant-to-use Lisp interpreter that fits in one **4,096-byte page** of memory (with a second page planned for larger features).  On x86-64, the interpreter core is **3,728 bytes** of code and constants — **368 bytes free** in one page, and **4,054 bytes** even including the **326-byte** BIOS boot loader.  It boots a PC by itself or runs under Linux.
+A historical what-if recreation: **what if the Commodore 64 had shipped with Lisp instead of BASIC as its built-in language?**  Commodore BASIC V2 fit in an 8 KB ROM (two **4,096-byte pages**); pagelisp builds a pleasant-to-use, boot-to-REPL Lisp in one 4,096-byte page or two.  On x86-64, the interpreter core is **3,728 bytes** of code and constants — **368 bytes free** in one page, and **4,054 bytes** even including the **326-byte** BIOS boot loader.  It boots a PC by itself or runs under Linux.
 
 ```lisp
 (define (sq x) (* x x))
@@ -21,7 +21,7 @@ pagelisp was **not grown from [sectorlisp](https://justine.lol/sectorlisp2/)**. 
 - **sectorlisp**, for bare-metal size discipline and packing a real Lisp into minimal memory;
 - **[newLISP](http://www.newlisp.org/)**, for practical ergonomics: one-reference-only (ORO) memory with no garbage collector, dynamic scope, 64-bit integers, length-counted UTF-8 strings, and readable names.
 
-The goal is a **pleasant-to-use Lisp system in one or two 4,096-byte pages** — very different from sectorlisp's minimalist metacircular-evaluator goal.  The repository also builds `x86/sectorlisp.bin` (463 bytes) and `amd64/sectorlisp.bin` (558-byte core, 884 bytes with boot code) alongside pagelisp as reference baselines.
+The aim is a historical what-if recreation — **what if the C64 had used Lisp instead of BASIC as its built-in language?** — delivering a **pleasant-to-use, boot-to-REPL Lisp system in one or two 4,096-byte pages** (matching C64 BASIC V2's 8 KB ROM ceiling), very different from sectorlisp's minimalist metacircular-evaluator goal.  The repository also builds `x86/sectorlisp.bin` (463 bytes) and `amd64/sectorlisp.bin` (558-byte core, 884 bytes with boot code) alongside pagelisp as reference baselines.
 
 What fits in page 1 today:
 

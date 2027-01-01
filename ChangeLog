@@ -1,5 +1,11 @@
 2027-01-01  David Walther
 
+	* README.md, README, docs/design.md, man/pagelisp.7, NEWS: frame
+	pagelisp as a historical what-if recreation of the Commodore 64 using
+	Lisp instead of BASIC (matching BASIC V2's 8 KB / two-page ROM budget).
+
+2027-01-01  David Walther
+
 	* amd64/boot.S: fall back to CHS if an INT 13h AH=42h LBA read fails.
 	* amd64/pagelisp.S: replace vAssign with vAdvance in the vtable, fold
 	FInt and FThrow nil returns, tighten PutChar (3737 to 3728 bytes);

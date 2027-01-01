@@ -7,9 +7,11 @@
   - Makefile.in installs amd64/pagelisp.bin, amd64/sectorlisp.bin, and the
     native amd64/pagelisp binary; check-pagelisp-bare now runs the library
     test as well.
-  - Docs clarify that one page is 4096 bytes (two pages is 8192 bytes) and
-    that pagelisp was inspired by both sectorlisp and newLISP, not grown
-    from sectorlisp.
+  - Docs clarify that one page is 4096 bytes (two pages is 8192 bytes, the
+    size of C64 BASIC V2's ROM), that pagelisp is a historical what-if
+    recreation of a Commodore 64 using Lisp instead of BASIC, and that it
+    was inspired by both sectorlisp and newLISP rather than grown from
+    sectorlisp.
   - The amd64 images boot from a USB stick: sectors are read by number where
     the BIOS can, a floppy's geometry of 0 is not believed, and the boot
     sector has room for a disk's parameter block and a partition table.  The

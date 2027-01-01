@@ -5,8 +5,11 @@ Decisions about pagelisp itself, beyond the brief in brief.md.
 ## Pages
 
 One page is **4,096 bytes** of code and constants (boot code, drivers, and
-fonts are not counted).  The project aims for a pleasant-to-use Lisp in one
-page (version 1) or two pages (8,192 bytes, version 2).
+fonts are not counted).  The project is a historical what-if recreation —
+**what if the Commodore 64 had used Lisp instead of BASIC as its built-in
+language?** — aiming for a pleasant-to-use, boot-to-REPL Lisp in one page
+(version 1) or two pages (8,192 bytes, version 2, matching C64 BASIC V2's
+8 KB ROM).
 
 pagelisp was **not grown from sectorlisp**; it was inspired by both
 sectorlisp (minimal bare-metal size discipline) and newLISP (ORO memory

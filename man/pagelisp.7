@@ -10,8 +10,11 @@ pagelisp \- a pleasant-to-use Lisp in one or two 4096-byte pages
 .B qemu-system-i386 \-nographic \-drive
 .BI format=raw,if=floppy,file= PREFIX /share/pagelisp/x86/sectorlisp.bin
 .SH DESCRIPTION
-pagelisp aims to be a pleasant-to-use Lisp whose code and constants fit in
-one 4096-byte page of memory (version 1) or two (8192 bytes, version 2).
+pagelisp is a historical what-if recreation: what if the Commodore 64 had
+used Lisp instead of BASIC as its built-in language?  It aims to be a
+pleasant-to-use, boot-to-REPL Lisp whose code and constants fit in
+one 4096-byte page of memory (version 1) or two (8192 bytes, version 2,
+matching C64 BASIC V2's 8 KB ROM).
 It was inspired by sectorlisp (for bare-metal size discipline) and newLISP
 (for one-reference-only memory management, dynamic scope, integers, UTF-8
 strings, and ergonomics), rather than grown from sectorlisp's metacircular

@@ -1,4 +1,7 @@
-pagelisp - a pleasant-to-use Lisp in one or two 4096-byte pages.
+pagelisp - a historical what-if recreation: what if the Commodore 64 had
+used Lisp instead of BASIC as its built-in language?  A pleasant-to-use,
+boot-to-REPL Lisp in one or two 4096-byte pages (8192 bytes, the size of
+C64 BASIC V2's ROM).
 
 Inspired by sectorlisp (bare-metal size discipline) and newLISP (ORO memory
 management, dynamic scope, integers, UTF-8 strings, and ergonomics).  Not
