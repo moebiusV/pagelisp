@@ -1,7 +1,8 @@
 0.1 (unreleased)
   - pagelisp on amd64: newLISP semantics, with one-reference-only memory,
-    dynamic scope, symbols with values and lambda as a list.  1987 bytes of
-    code and constants, not yet squeezed.  Functions run in place, so a
+    dynamic scope, symbols with values and lambda as a list.  2393 bytes of
+    code and constants, not yet squeezed.  catch and throw as in newLISP;
+    popping running code is an error.  Functions run in place, so a
     function can rewrite itself with push and pop while it runs.  No integers, strings or tail calls
     yet.
   - The amd64 core is 558 bytes, down from 607; the bare-metal image's code

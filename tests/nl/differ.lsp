@@ -16,4 +16,20 @@
 (define (me y) (begin (set 'me 'gone) y))
 (me 'still)
 me
+(throw 'loose)
+(begin (set 'g (lambda (u) (begin (pop g 1) (print 'not)) (print 'nor))) (quote ok))
+(g)
+g
+(begin (set 'h (lambda (u) (pop h 1) (print 'not))) (quote ok))
+(list (catch (h) 'e) e)
+h
+(list (catch (catch (h)) 'e) e)
+(set 'v 'kept)
+(begin (define (k v) (begin (set 'k2 (lambda (u) (set 'v (pop k2 1)))) (k2))) (quote ok))
+(k 'param)
+v
+(pop h 1)
+(begin (set 'm (lambda (u) (push (pop m 1) nil) (print 'not))) (quote ok))
+(m)
+(print 'alive)
 (read)(hello (world))

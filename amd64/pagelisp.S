@@ -28,7 +28,14 @@
 	.text
 	.globl	Lisp, kEnd
 
-	.set	oFree, -6			# the free list, before "nil"
+// Variables before "nil" in the symbol table.
+	.set	oFree, -6			# the free list
+	.set	oState, -10			# 0, ERROR or THROWN
+	.set	oThrown, -14			# the message, or what was thrown
+	.set	ERROR, 1
+	.set	THROWN, 2
+// While oState is not 0, Eval gives nil and nothing is changed, so every call
+// returns the ordinary way, until a catch or the top level takes it.
 
 Lisp:	mov	$kNil,%ebp
 	.ifdef	CHECK
@@ -42,7 +49,16 @@ Main:	mov	$'\r',%al
 	call	Eval
 	push	%rax
 	xchg	%eax,%esi
-	call	PrintObject
+	cmpb	$0,oState(%rbp)
+	je	2f
+	mov	oThrown(%rbp),%esi		# an error nobody caught
+	cmpb	$ERROR,oState(%rbp)
+	je	1f
+	xchg	%esi,%eax
+	call	Free				# what was thrown
+	mov	$kNoCatch,%esi
+1:	movb	$0,oState(%rbp)
+2:	call	PrintObject
 	pop	%rax
 	call	Free
 	pop	%rax
@@ -225,23 +241,32 @@ Take:	mov	%ebp,%eax
 
 // ---------------------------------------------------------------- evaluator
 
-Eval:	mov	%esi,%eax			# Eval(si): eax, owned
+Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
+	jne	RetNil
+	mov	%esi,%eax
 	test	%esi,%esi
 	js	1f
 	cmp	$kEnd,%eax			# builtins are themselves
 	jb	RetAx
 	mov	-4(%rax),%eax
 	jmp	Copy
-1:	lodsl					# ax = the head
+1:	push	%rsi				# a record of the running
+	pushq	Running(%rip)			# expression, for pop
+	mov	%rsp,Running(%rip)
+	call	2f
+	popq	Running(%rip)
+	pop	%rdx
+	ret
+2:	lodsl					# ax = the head
 	mov	(%rsi),%esi			# si = the arguments
 	cmp	$kEnd,%eax			# signed: a user's symbol,
-	jl	2f
+	jl	3f
 	cmpl	$0,-4(%rax)			# holding a list, is a function
-	jns	2f				# that runs where it is
+	jns	3f				# that runs where it is
 	mov	-4(%rax),%eax
 	mov	%ebp,%edx			# nothing to free after
 	jmp	Call
-2:	push	%rsi
+3:	push	%rsi
 	xchg	%eax,%esi
 	call	Eval
 	pop	%rsi
@@ -258,9 +283,12 @@ Call:	push	%rdx
 	call	Evlis
 	push	%rax				# the argument values
 	xchg	%eax,%esi
+	mov	%ebp,%eax
+	cmpb	$0,oState(%rbp)
+	jne	1f
 	mov	16(%rsp),%eax
 	call	Apply
-	pop	%rdx				# the values
+1:	pop	%rdx				# the values
 	popq	Frames(%rip)
 	pop	%rdi				# the function
 	pop	%rsi				# what is to be freed
@@ -359,7 +387,9 @@ Invoke:	push	$0				# marks the end of the saves
 
 // Assign(symbol di, value ax): eax = a copy of the value, which the symbol
 // now owns.  Anything else than a user's symbol is left alone and gives nil.
-Assign:	cmp	$kEnd,%edi
+Assign:	cmpb	$0,oState(%rbp)
+	jne	1f
+	cmp	$kEnd,%edi
 	jl	1f
 	mov	-4(%rdi),%edx
 	mov	%eax,-4(%rdi)
@@ -597,13 +627,28 @@ LetSplit:
 FPush:	call	Next				# x
 	push	%rsi
 	xchg	%eax,%esi
-	call	Eval
-	pop	%rsi
+	test	%esi,%esi			# x written as (pop ...)
+	jns	2f
+	cmpl	$kPop,(%rsi)
+	jne	2f
+	mov	(%rsp),%edi			# moved to a user's symbol,
+	test	%edi,%edi
+	jns	2f
+	cmpl	$kEnd,(%rdi)
+	jle	2f
+	mov	4(%rsi),%esi			# it is not discarded, so it
+	push	$1				# may be popped while running
+	call	PopIt
+	jmp	3f
+2:	call	Eval
+3:	pop	%rsi
 	push	%rax				# the value
 	call	Next				# the name
 	push	%rax
 	call	Index
 	pop	%rdi
+	cmpb	$0,oState(%rbp)
+	jne	1f
 	cmp	$kEnd,%edi
 	jl	1f
 	push	%rdi
@@ -622,18 +667,34 @@ FPush:	call	Next				# x
 	call	Free
 	jmp	RetNil
 
-FPop:	call	Next				# the name
+FPop:	push	$0				# 1 when push takes the value
+	call	PopIt
+	ret
+// PopIt(si = name [index]), with that flag on the stack, which it removes.
+PopIt:	call	Next				# the name
 	push	%rax
 	call	Index
 	pop	%rdi
+	cmpb	$0,oState(%rbp)
+	jne	9f
 	cmp	$kEnd,%edi
-	jl	RetNil
+	jl	9f
 	xor	%r9d,%r9d			# -1 is the last
 	call	Place
 	mov	(%rdi),%eax
 	test	%eax,%eax
-	jns	RetNil
-	mov	4(%rax),%edx			# unlink the cell
+	jns	9f
+	cmpb	$0,8(%rsp)
+	jne	2f
+	mov	(%rax),%esi			# is what it holds running?
+	mov	Running(%rip),%r8
+1:	test	%r8,%r8
+	jz	2f
+	cmp	%esi,8(%r8)
+	je	8f
+	mov	(%r8),%r8
+	jmp	1b
+2:	mov	4(%rax),%edx			# unlink the cell
 	mov	%edx,(%rdi)
 	mov	%ebp,4(%rax)
 	mov	(%rax),%edx			# take what it held
@@ -641,7 +702,58 @@ FPop:	call	Next				# the name
 	push	%rdx
 	call	Free
 	pop	%rax
-	ret
+	ret	$8
+8:	call	Refuse
+	ret	$8
+9:	mov	%ebp,%eax
+	ret	$8
+
+Refuse:	movl	$kPopRunning,oThrown(%rbp)
+	movb	$ERROR,oState(%rbp)
+	jmp	RetNil
+
+// (catch expression [symbol]) and (throw value), as in newLISP: without a
+// symbol only a throw is caught and its value returned; with one, errors are
+// caught too, the symbol gets the value, thrown value or message, and the
+// result is true, or nil for an error.
+FCatch:	call	Next				# the expression
+	push	%rax
+	call	Next
+	xchg	%eax,%esi
+	call	Eval				# the symbol, or nil
+	pop	%rsi
+	push	%rax
+	call	Eval
+	pop	%rdi
+	cmpb	$ERROR,oState(%rbp)
+	ja	2f
+	je	3f
+1:	cmp	%ebp,%edi
+	je	RetAx
+4:	call	Assign
+	call	Free
+	jmp	RetT
+2:	push	%rdi				# thrown
+	call	Free
+	pop	%rdi
+	mov	oThrown(%rbp),%eax
+	movb	$0,oState(%rbp)
+	jmp	1b
+3:	cmp	%ebp,%edi			# an error
+	je	RetAx
+	push	%rdi
+	call	Free
+	pop	%rdi
+	mov	oThrown(%rbp),%eax
+	movb	$0,oState(%rbp)
+	call	Assign
+	call	Free
+	jmp	RetNil
+
+FThrow:	call	Take
+	mov	%eax,oThrown(%rbp)
+	movb	$THROWN,oState(%rbp)
+	jmp	RetNil
 
 // Index(si): edx = the value of the next argument read as a number, else 0.
 Index:	xor	%edx,%edx
@@ -853,6 +965,7 @@ Base:	.long	0
 	.endif
 
 Frames:	.quad	0				# the innermost call's frame
+Running:.quad	0				# the innermost running list
 
 // ------------------------------------------------------------ symbol table
 // It must end the image: symbols are appended to it.  Special forms come
@@ -863,7 +976,14 @@ Frames:	.quad	0				# the innermost call's frame
 	.asciz	"\name"
 	.endm
 
-	.long	0				# the free list
+	builtin	RetNil, "ERR: pop of running code"
+	.set	kPopRunning, . - 26
+	builtin	RetNil, "ERR: throw without catch"
+	.set	kNoCatch, . - 26
+
+	.long	0				# oThrown
+	.long	0				# oState
+	.long	0				# oFree
 kTable:	.word	RetNil-Lisp
 kNil:	.asciz	"nil"
 	.word	RetNil-Lisp
@@ -884,7 +1004,9 @@ kFn:	.asciz	"fn"
 	builtin	FAnd, and
 	builtin	FOr, or
 	builtin	FPush, push
-	builtin	FPop, pop
+	.word	FPop-Lisp
+kPop:	.asciz	"pop"
+	builtin	FCatch, catch
 	.word	FSet-Lisp
 kFunctions:
 	.asciz	"set"
@@ -899,4 +1021,5 @@ kFunctions:
 	builtin	FApply, apply
 	builtin	Read, read
 	builtin	FPrint, print
+	builtin	FThrow, throw
 kEnd:

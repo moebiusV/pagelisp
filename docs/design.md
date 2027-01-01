@@ -72,8 +72,15 @@ evaluator walks the list the symbol holds, as newLISP does, and `begin` and
 function bodies read each next expression after the one before it has run.  A
 function can therefore rewrite itself with `push` and `pop` while running (the
 "crawler tractor").  A definition replaced during its own call is kept until
-that call returns.  Known bug: a function that pops and discards the very
-expression it is executing runs freed cells.
+that call returns.  Popping an expression that
+is being executed is an error, except as the value of a `push`, which moves it
+and discards nothing.
+
+**Errors.**  `throw` and `catch` are newLISP's.  An error makes every
+evaluation give `nil` and change nothing until a `catch` with a symbol, or the
+top level, takes it, so calls return the ordinary way, restoring their
+bindings and freeing their cells.  The only error so far is popping running
+code; other mistakes still give `nil`.
 
 `push` and `pop` take a list held by a symbol and an optional index; in a
 lambda list the leading symbol is not counted, so index 0 is the parameters.
@@ -86,8 +93,9 @@ use as an index.
   `nil` and `(cons 'a nil)` is `(a)`;
 - a lambda list begins with the symbol `lambda` or `fn`, so `(first f)` is
   that symbol and not the parameter list;
-- there are no error messages: `(first '())` is `nil`, and applying something
-  that is not a function gives `nil`;
+- there are few errors: `(first '())` is `nil`, and applying something that
+  is not a function gives `nil`;
+- an error message is a symbol, not a string;
 - `=` takes two arguments;
 - `'x` is the list `(quote x)`, and prints that way; newLISP has a separate
   quoted value;
@@ -100,3 +108,15 @@ and poked, and that acts on tab, newline and line feed.  On machines with only
 a pixel framebuffer it is emulated.  Its fonts do not count toward the 4096
 bytes, any more than the built-in character generator of a machine with a text
 console does.
+
+## Where drivers go
+
+Hardware support, USB keyboard and mouse included, does not count toward the
+4096 bytes.  On the PC it belongs with the boot code: the boot code comes
+first, the drivers follow it (past the first sector, which has no room for
+them, so the boot code loads them), and the interpreter comes after.
+
+## Namespaces and the symbol tree
+
+pagelisp will have namespaces (newLISP's contexts), and will keep symbols in a
+red-black tree, as newLISP does.  Details tbd.
