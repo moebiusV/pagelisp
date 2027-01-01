@@ -8,6 +8,8 @@ nil
 nil
 (rest nil)
 nil
+(rest 'foo)
+nil
 ''a
 (quote a)
 (nothing 'at 'all)

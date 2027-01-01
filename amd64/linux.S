@@ -1,5 +1,5 @@
 // Linux shim for amd64/core.S: cell memory and console by system call.
-// Not part of the measured image.
+// Counted toward page 1 with the core.
 // Copyright (c) 2026 David Walther.  ISC licence, see ../COPYING.
 
 	.code64
@@ -32,12 +32,16 @@ phdr:	.long	1				# e_flags / p_type: load
 	.quad	kEnd - ehdr + 65536		# p_memsz: room for symbols
 	.quad	0				# p_align
 
-_start:	mov	$9,%eax				# mmap
+_start:	push	$9				# mmap
+	pop	%rax
 	mov	$0x80100000,%edi		# cells: sign bit set
 	mov	$1<<26,%esi
-	mov	$3,%edx				# read, write
-	mov	$0x32,%r10d			# private, fixed, anonymous
-	mov	$-1,%r8
+	push	$3				# read, write
+	pop	%rdx
+	push	$0x32				# private, fixed, anonymous
+	pop	%r10
+	push	$-1
+	pop	%r8
 	xor	%r9d,%r9d
 	syscall
 	cmp	%rdi,%rax
@@ -45,7 +49,8 @@ _start:	mov	$9,%eax				# mmap
 	mov	%eax,%ecx
 	jmp	Lisp
 
-Fail:	mov	$1,%edi
+Fail:	push	$1
+	pop	%rdi
 	jmp	Exit
 
 RawGet:	push	%rax			# its low byte is the buffer
@@ -56,11 +61,13 @@ RawGet:	push	%rax			# its low byte is the buffer
 	pop	%rax
 	ret
 1:	xor	%edi,%edi
-Exit:	mov	$60,%eax
+Exit:	push	$60
+	pop	%rax
 	syscall
 
 RawPut:	push	%rax
-	mov	$1,%eax				# write
+	push	$1				# write
+	pop	%rax
 	call	Io
 	pop	%rax
 	ret
@@ -73,7 +80,8 @@ Io:	push	%rcx
 	push	%r11
 	mov	%eax,%edi			# 0 input, 1 output
 	lea	48(%rsp),%rsi
-	mov	$1,%edx
+	push	$1
+	pop	%rdx
 	syscall
 	pop	%r11
 	pop	%rdi

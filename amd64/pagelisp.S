@@ -90,6 +90,9 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	oQuote, 15
 	.set	oLambda, 22
 	.set	oPop, 87
+	.ifdef	PAGE2
+	.set	oLambdaMacro, 112
+	.endif
 // While oState is not 0, Eval gives nil and nothing is changed, so every call
 // returns the ordinary way, until a catch or the top level takes it.
 
@@ -967,19 +970,40 @@ BindArgs:
 	jmp	BindSym
 2:	ret
 
-// (args) and (args i): $args, or its element i, from the end if negative.
+// (args) and (args i): $args, or its element i, from the end if negative;
+// nil past either end or on error.
 FArgs:	test	%esi,%esi
 	js	1f
 	mov	kArgs-4,%eax
 	jmp	*vCopy(%rbp)
 1:	call	Num
+	cmpb	$0,oState(%rbp)
+	jne	2f
 	xchg	%eax,%edx
 	mov	$kArgs-4,%edi
-	xor	%esi,%esi
-	call	PlaceAt
-	mov	(%rdi),%esi
-	call	*vNext(%rbp)
+	mov	(%rdi),%eax
+	test	%edx,%edx
+	jns	4f
+	xor	%esi,%esi			# count length
+3:	test	%eax,%eax
+	jns	35f
+	inc	%esi
+	mov	4(%rax),%eax
+	jmp	3b
+35:	add	%esi,%edx
+	js	2f				# past the front
+	mov	(%rdi),%eax
+4:	test	%eax,%eax
+	jns	2f				# past the end
+	test	%edx,%edx
+	jz	5f
+	mov	4(%rax),%eax
+	dec	%edx
+	jmp	4b
+5:	mov	(%rax),%eax
 	jmp	*vCopy(%rbp)
+2:	mov	%ebp,%eax
+	ret
 
 	.endif
 // Falsy(ax): below or equal if ax is nil or (), above if anything else.
@@ -1017,6 +1041,10 @@ Assign:	cmpb	$0,oState(%rbp)
 	jne	1f
 	cmp	vEnd(%rbp),%edi
 	jl	1f
+	.ifdef	PAGE2
+	cmp	$kArgs,%edi
+	je	1f
+	.endif
 	push	%rax
 	xchg	%eax,-4(%rdi)
 	call	Retire				# the old value
@@ -1042,7 +1070,7 @@ FLambda:push	%rax				# (lambda . args), itself
 
 	.ifdef	PAGE2
 FDefineMacro:
-	mov	$kLambdaMacro,%eax
+	lea	oLambdaMacro(%rbp),%eax
 	jmp	1f
 FDefine:lea	oLambda(%rbp),%eax
 1:	push	%rax				# the head
@@ -1116,10 +1144,11 @@ FIf:	call	*vNext(%rbp)				# (if c a c2 b ... else)
 	call	*vFree(%rbp)
 	call	*vNext(%rbp)
 	jmp	2f
-1:	call	*vNext(%rbp)
+1:	push	%rax
+	call	*vNext(%rbp)
+	pop	%rax
 	test	%esi,%esi
 	js	FIf
-	mov	%ebp,%eax
 LX4:	ret
 2:	xchg	%eax,%esi
 	jmp	*vStep(%rbp)
@@ -1258,6 +1287,10 @@ FPush:	call	*vNext(%rbp)				# x
 	mov	(%rdi),%eax
 	cmp	vEnd(%rbp),%eax
 	jl	2f
+	.ifdef	PAGE2
+	cmp	$kArgs,%eax
+	je	2f
+	.endif
 	mov	-4(%rax),%edx			# whose value is a list or nil
 	xchg	%eax,%edx
 	call	*vFalsy(%rbp)
@@ -1302,6 +1335,10 @@ FPush:	call	*vNext(%rbp)				# x
 	jne	1f
 	cmp	vEnd(%rbp),%edi
 	jl	1f
+	.ifdef	PAGE2
+	cmp	$kArgs,%edi
+	je	1f
+	.endif
 	push	%rdi
 	push	$1				# -1 is after the last
 	pop	%rsi
@@ -1335,6 +1372,10 @@ PopIt:	push	%rax
 	jne	7f
 	cmp	vEnd(%rbp),%edi
 	jl	7f
+	.ifdef	PAGE2
+	cmp	$kArgs,%edi
+	je	7f
+	.endif
 	xor	%esi,%esi			# -1 is the last
 	call	Place
 	mov	(%rdi),%eax
@@ -1439,7 +1480,6 @@ Place:	sub	$4,%edi				# the value cell
 	.endif
 	jne	2f
 1:	lea	4(%rax),%edi			# skip "lambda"
-PlaceAt:
 2:	test	%edx,%edx
 	jns	4f
 	mov	(%rdi),%eax			# from the end: count
@@ -1478,12 +1518,12 @@ FUtf8p:	call	*vNext(%rbp)
 	mov	%edi,%edx
 	call	Utf8
 	jnc	RetT0
-5:	mov	%ebp,%eax
-	ret
+	jmp	5f
 FNot:	call	*vNext(%rbp)
 	call	*vFalsy(%rbp)
 	jbe	RetT0
-	jmp	5b
+5:	mov	%ebp,%eax
+	ret
 
 FFirst:	call	*vNext(%rbp)			# the list or string
 	cmp	%ebp,%eax
@@ -1500,7 +1540,12 @@ FFirst:	call	*vNext(%rbp)			# the list or string
 FRest:	call	*vNext(%rbp)
 	cmp	%ebp,%eax
 	jb	1f
-	xchg	%eax,%esi			# a symbol is its own rest
+	test	%eax,%eax
+	js	2f
+	call	*vFalsy(%rbp)
+	jne	5b
+	ret
+2:	xchg	%eax,%esi
 	call	*vNext(%rbp)
 	xchg	%esi,%eax
 	jmp	*vCopy(%rbp)
@@ -1656,7 +1701,7 @@ FMul:	call	Arith
 	ret
 FMod:	call	Arith
 	call	Divide
-	mov	%rdx,%rax
+	xchg	%rdx,%rax
 	ret
 FDiv:	call	Arith
 // Divide: rax = the quotient, rdx = the remainder of rax by rdi.
@@ -1681,7 +1726,7 @@ Arith:	call	Num
 	jns	2f
 	push	%rax
 	call	Num
-	mov	%rax,%rdi
+	xchg	%rax,%rdi
 	pop	%rax
 	call	*(%rsp)
 	jmp	1b
@@ -1723,6 +1768,17 @@ FLength:call	*vNext(%rbp)
 	xchg	%eax,%edx
 	jmp	8b
 
+FInt:	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	LX6
+	test	$1,%al
+	jz	CopyBox
+	call	*vChars(%rbp)
+	movb	$0,(%rdi)
+	call	ParseNum
+	jnc	8b
+	jmp	LX6
+
 FAppend:test	%esi,%esi
 	jns	LX6
 	mov	(%rsi),%eax
@@ -1755,17 +1811,6 @@ FString:lea	SCRATCH(%rcx),%edi
 	andl	$0,oOut(%rbp)
 	pop	%rsi
 	jmp	MakeString
-
-FInt:	call	*vNext(%rbp)
-	cmp	%ebp,%eax
-	jae	LX6
-	test	$1,%al
-	jz	CopyBox
-	call	*vChars(%rbp)
-	movb	$0,(%rdi)
-	call	ParseNum
-	jnc	BoxInt
-	jmp	LX6
 
 // Utf8(si, dx): carry if the bytes from si to dx are not well-formed UTF-8;
 // dx holds a zero, which stops a sequence cut short.  Zero bytes inside
@@ -2006,4 +2051,9 @@ kEnd:	.byte	0				# ends the last name
 	.endif
 	.if	(kLambdaInit-kNilInit-oLambda) | (kPopInit-kNilInit-oPop)
 	.error	"symbol offsets are wrong"
+	.endif
+	.ifdef	PAGE2
+	.if	kLambdaMacroInit-kNilInit-oLambdaMacro
+	.error	"lambda-macro offset is wrong"
+	.endif
 	.endif

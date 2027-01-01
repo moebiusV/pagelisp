@@ -1,5 +1,26 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (FRest): return () for () and nil for any other
+	non-list/non-string symbol (not the symbol itself).
+	(FIf): preserve the falsy condition when no else branch is present.
+	(FInt): move beside FLength so BoxInt/LX6 are short jumps (-7 bytes).
+	(FNot): fall through into mov %ebp,%eax; ret (-2 bytes).
+	(FMod, Arith): xchg for dead 64-bit mov (-2 bytes).
+	(FArgs): check oState after Num; return nil for negative indices past
+	the front instead of reusing PlaceAt's clamp.
+	(Assign, FPush, FPop): protect $args from mutation.
+	(FDefineMacro): use lea oLambdaMacro(%rbp),%eax (-2 bytes).
+	* amd64/boot.S (Loaded): mov $0x1800,%cx to clear %cl; reuse %al for
+	PD+8 (326 bytes unchanged).
+	* amd64/linux.S: push/pop small immediates (-17 bytes); update header
+	comment.
+	* tests/nl/empty.lsp, tests/nl/differ.lsp, tests/nl/differ.expect,
+	tests/nl/macro.lsp, tests/nl/macro.expect: add regression tests.
+	* README.md, docs/design.md, man/pagelisp.7, NEWS: update sizes,
+	counts, and fixed differences.
+
+2027-01-01  David Walther
+
 	* amd64/pagelisp.S: make () an object of its own, after nil in the
 	table; every list ends in it.  (Falsy): new; takes the vtable slot of
 	Advance.  (Take): share the end of Next.  (FAtom): fall into RetT0.

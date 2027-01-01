@@ -1,7 +1,13 @@
 1.0 (unreleased)
+  - Fix (rest 'foo)/(rest nil) returning foo/nil (now nil, () gives ()) and
+    (if '() x) returning nil (now ()); protect $args from user mutation and
+    make (args -N) past the front return nil (checking oState after Num).
+    Clear %cl before rep stosw in boot.S and shrink linux.S by 17 bytes
+    (push/pop).  Version 1 is 4095 bytes on bare metal (boot 326 + core
+    3769, 1 free) and 3981 bytes as a Linux ELF (115 free).  Version 2 core
+    is 4011 bytes (4337 bare metal, 4223 Linux ELF).
   - nil and () are two objects, as in newLISP: () is the empty list, it is
-    not an atom, and (cons 'a nil) is (a nil).  Version 1 is 4094 bytes with
-    its boot code (2 free).
+    not an atom, and (cons 'a nil) is (a nil).
   - Version 2, two pages, builds beside version 1 as amd64/pagelisp2 and
     amd64/pagelisp2.bin.  The build refuses a core larger than its pages.
   - Version 2 has define-macro, lambda-macro and args, as newLISP's.

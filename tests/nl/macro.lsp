@@ -32,3 +32,12 @@ $args
 (p 1)
 (p)
 (apply m1 '((+ 1 2)))
+(define (qn) (list (args -5) (args -3) (args -1) (args 3)))
+(qn 'a 'b 'c)
+(set '$args 99)
+$args
+(define-macro (bm) (pop $args))
+(bm 1 2)
+(define (be) (args "bad"))
+(be 1 2)
+(args)

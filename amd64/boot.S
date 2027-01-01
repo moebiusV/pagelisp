@@ -101,7 +101,7 @@ Loaded:	push	%ds				# es = 0
 	out	%al,$0x92
 	mov	$PML4,%di
 	xor	%eax,%eax
-	mov	$0x18,%ch
+	mov	$0x1800,%cx
 	rep	stosw
 	movw	$PDPT+3,PML4
 	mov	$PD+3,%ax
@@ -111,7 +111,8 @@ Loaded:	push	%ds				# es = 0
 	mov	$0x83,%al
 	mov	%al,PD				# 2 MB page at 0
 	mov	%al,PD+511*8
-	movl	$0x200083,PD+8			# and the next
+	mov	%al,PD+8			# and the next
+	movb	$0x20,PD+10
 	mov	$0x20,%ax			# PAE (upper eax is 0)
 	mov	%eax,%cr4
 	mov	$PML4,%ax

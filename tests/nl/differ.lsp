@@ -3,6 +3,7 @@
 (cons 'a nil)
 (first '())
 (rest nil)
+(rest 'foo)
 ''a
 (nothing 'at 'all)
 ('not-a-function)

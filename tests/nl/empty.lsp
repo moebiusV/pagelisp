@@ -57,3 +57,5 @@ e
 (f2 '())
 (apply f2 '())
 (catch (throw '()))
+(if '() 1)
+(if nil 1)

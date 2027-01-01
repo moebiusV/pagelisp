@@ -53,11 +53,12 @@ first written:
 | fourth squeeze (vtable unpack, layout, peepholes)   |  -214 |
 | fifth squeeze (`vAdvance`, folded nil, `PutChar`)   |    -9 |
 | `nil` and `()` apart, after a sixth squeeze         |   +40 |
-| total                                               |  3768 |
+| fix `FRest`/`FIf`; squeeze `FInt`, `FNot`, `xchg`   |    +1 |
+| total                                               |  3769 |
 
 The table is the core alone.  With the 326 bytes of boot code version 1 is
-4,094 bytes, so **2 bytes are left**.  The Linux ELF file is 3,996 bytes
-(100 left).  The build refuses either over 4,096.
+4,095 bytes, so **1 byte is left**.  The Linux ELF file is 3,981 bytes
+(115 left).  The build refuses either over 4,096.
 
 Version 2, two pages: everything in version 1, and
 
@@ -77,9 +78,10 @@ Version 2, two pages: everything in version 1, and
   tbd);
 - more string and math functions (which ones: details tbd).
 
-`define-macro` and `args` are built: the version 2
-core is 3,942 bytes (4,268 with the boot code).  The rest is not yet measured.  Line editing is not in
-version 1.
+`define-macro` and `args` are built (with `$args` protected and negative
+out-of-bounds indices returning `nil`): the version 2 core is 4,011 bytes
+(4,337 with the boot code; 4,223 as a Linux ELF file).  The rest is not yet
+measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
 `lib/pagelisp.lsp`, outside the byte count: `zero?` and `empty?` so far.  A

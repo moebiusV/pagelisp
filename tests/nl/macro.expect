@@ -66,3 +66,21 @@ $args
 (nil nil)
 (apply m1 '((+ 1 2)))
 nil
+(define (qn) (list (args -5) (args -3) (args -1) (args 3)))
+(lambda () (list (args -5) (args -3) (args -1) (args 3)))
+(qn 'a 'b 'c)
+(nil a c nil)
+(set '$args 99)
+nil
+$args
+()
+(define-macro (bm) (pop $args))
+(lambda-macro () (pop $args))
+(bm 1 2)
+nil
+(define (be) (args "bad"))
+(lambda () (args "bad"))
+(be 1 2)
+ERR: number expected
+(args)
+()
