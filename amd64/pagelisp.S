@@ -18,7 +18,7 @@
 // owns and must Free or hand on.
 //
 // ebp nil    ecx top of the cells    bl lookahead
-// Eval, Copy, Cons, Invoke and the printer keep ecx, ebp and ebx only.
+// Eval, Step, Copy, Cons and the printer keep ecx, ebp and ebx only.
 //
 // The platform supplies RawGet (byte in %al) and RawPut (byte from %al), both
 // preserving every other register, and enters at Lisp with %ecx at the
@@ -240,82 +240,211 @@ Take:	mov	%ebp,%eax
 1:	ret
 
 // ---------------------------------------------------------------- evaluator
+// Eval makes an activation on the stack and calls Step.  A tail expression is
+// run by jumping to Step or Body in the same activation, so tail calls grow
+// neither the stack nor, for names already bound here, the saved bindings.
+//	 0 previous frame	Frames is the innermost
+//	 8 function		being run
+//	16 to free		code no symbol holds, kept while it may run
+//	24 expression		given to Eval
+//	32 element		the body element being run in its place
+//	40 cursor		the cell of that element, to find any after it
+//	48 saves		(symbol old symbol old ...)
+// A frame made while arguments are evaluated has only the first five.
 
 Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 	jne	RetNil
-	mov	%esi,%eax
+	test	%esi,%esi
+	jns	Step				# a symbol needs no frame
+	push	%rbp
+	push	$0
+	push	$0
+	push	%rsi
+	push	%rbp
+	push	$0
+	pushq	Frames(%rip)
+	mov	%rsp,Frames(%rip)
+	call	Step
+1:	mov	Frames(%rip),%rdi
+	mov	40(%rdi),%esi
+	test	%esi,%esi
+	jns	2f
+	mov	4(%rsi),%esi			# was the body added to?
+	test	%esi,%esi
+	jns	2f
+	call	Free
+	call	Body
+	jmp	1b
+2:	push	%rax				# the value
+	mov	48(%rdi),%esi
+3:	test	%esi,%esi			# restore the bindings
+	jns	4f
+	call	Take
+	mov	%eax,%edi			# symbol
+	call	Take				# old value
+	xchg	%eax,-4(%rdi)
+	call	Free
+	jmp	3b
+4:	mov	Frames(%rip),%rdi
+	mov	48(%rdi),%eax
+	call	Free
+	mov	Frames(%rip),%rdi
+	mov	16(%rdi),%eax
+	call	Free
+	pop	%rax
+	popq	Frames(%rip)
+	add	$48,%rsp
+	ret
+
+Step:	mov	%esi,%eax			# Step(si): eax
 	test	%esi,%esi
 	js	1f
 	cmp	$kEnd,%eax			# builtins are themselves
 	jb	RetAx
 	mov	-4(%rax),%eax
 	jmp	Copy
-1:	push	%rsi				# a record of the running
-	pushq	Running(%rip)			# expression, for pop
-	mov	%rsp,Running(%rip)
-	call	2f
-	popq	Running(%rip)
-	pop	%rdx
-	ret
-2:	lodsl					# ax = the head
+1:	lodsl					# ax = the head
 	mov	(%rsi),%esi			# si = the arguments
 	cmp	$kEnd,%eax			# signed: a user's symbol,
-	jl	3f
+	jl	2f
 	cmpl	$0,-4(%rax)			# holding a list, is a function
-	jns	3f				# that runs where it is
+	jns	2f				# that runs where it is
 	mov	-4(%rax),%eax
 	mov	%ebp,%edx			# nothing to free after
 	jmp	Call
-3:	push	%rsi
+2:	push	%rsi
 	xchg	%eax,%esi
 	call	Eval
 	pop	%rsi
 	cmp	$kFunctions,%eax		# unsigned: cells are above
 	jb	Dispatch			# a special form
 	mov	%eax,%edx			# ours to free after
-// Call(function ax, arguments si, to free dx).  While it runs, a frame on the
-// stack names it: previous 0, function 8, to free 16.  A function replaced
-// meanwhile is put in "to free" by Retire.
-Call:	push	%rdx
+// Call(function ax, arguments si, to free dx)
+Call:	push	$0
+	push	$0
+	push	%rdx
 	push	%rax
 	pushq	Frames(%rip)
 	mov	%rsp,Frames(%rip)
 	call	Evlis
-	push	%rax				# the argument values
-	xchg	%eax,%esi
-	mov	%ebp,%eax
-	cmpb	$0,oState(%rbp)
-	jne	1f
-	mov	16(%rsp),%eax
-	call	Apply
-1:	pop	%rdx				# the values
+	xchg	%eax,%esi			# the argument values
 	popq	Frames(%rip)
-	pop	%rdi				# the function
-	pop	%rsi				# what is to be freed
+	pop	%rax				# the function
+	pop	%rdx
+	add	$16,%rsp
+	cmpb	$0,oState(%rbp)
+	jne	Drop
+// Invoke(function ax, values si, to free dx)
+Invoke:	test	%eax,%eax
+	js	Lambda
+	cmp	$kEnd,%eax
+	jl	1f
+	mov	-4(%rax),%eax			# a function's name
+	test	%eax,%eax
+	js	Lambda
+	jmp	Drop				# not a function
+1:	push	%rsi
+	push	%rdx
+	call	Dispatch
+	pop	%rdx
+	pop	%rsi
 	push	%rax
-	push	%rsi
-	xchg	%eax,%edx
+	call	2f
+	pop	%rax
+	ret
+Drop:	call	2f
+	jmp	RetNil
+2:	push	%rdx
+	mov	%esi,%eax
 	call	Free				# the values
 	pop	%rax
-	call	Free
-	pop	%rax
-	ret
+	jmp	Free
 
-// Retire(ax): free a value a symbol no longer holds, unless a call is running
-// it: then the outermost such call frees it.
-Retire:	xor	%r8d,%r8d
+// A call of a list.  The activation takes it over: what it held to free can
+// no longer be run.
+Lambda:	push	%rax				# the function
+	push	%rsi				# the values
 	mov	Frames(%rip),%rdi
-1:	test	%rdi,%rdi
-	jz	3f
-	cmp	%eax,8(%rdi)
-	jne	2f
-	mov	%rdi,%r8
-2:	mov	(%rdi),%rdi
+	mov	16(%rdi),%eax
+	movl	$0,40(%rdi)
+	push	%rdx
+	call	Free
+	pop	%rdx
+	mov	Frames(%rip),%rdi
+	mov	%edx,16(%rdi)
+	pop	%rdx				# the values
+	pop	%rax
+	mov	%eax,8(%rdi)
+	xchg	%eax,%esi
+	call	Next				# "lambda"
+	call	Next				# ax = params, si = body
+	push	%rsi
+	push	%rdx
+	xchg	%eax,%edi
+	mov	%edx,%esi
+	call	Bind
+	pop	%rax
+	call	Free				# the list of values
+	pop	%rsi
+// Body(si): run a list of expressions, the last in this activation.
+Body:	mov	%ebp,%eax
+	test	%esi,%esi
+	jns	RetAx
+1:	mov	4(%rsi),%eax
+	test	%eax,%eax
+	jns	2f
+	push	%rsi				# the cell
+	mov	(%rsi),%esi
+	call	Eval
+	pop	%rsi
+	mov	4(%rsi),%esi			# the next one is read after
+	test	%esi,%esi
+	jns	RetAx				# it became the last
+	call	Free
 	jmp	1b
-3:	test	%r8,%r8
-	jz	Free
-	mov	%eax,16(%r8)
-	ret
+2:	mov	Frames(%rip),%rdi
+	mov	%esi,40(%rdi)
+	mov	(%rsi),%esi
+	mov	%esi,32(%rdi)
+	jmp	Step
+
+// Bind(params di, values si): the values move into the symbols, and the old
+// ones into the activation, once for each symbol.
+Bind:	test	%edi,%edi
+	jns	RetAx
+	mov	(%rdi),%eax			# the parameter
+	mov	4(%rdi),%edi
+	push	%rdi
+	push	%rax
+	call	Take				# its value
+	pop	%rdi
+	cmp	$kEnd,%edi			# signed: not a builtin,
+	jg	1f				# not a list
+	call	Free
+	jmp	4f
+1:	mov	Frames(%rip),%r8
+	mov	48(%r8),%edx
+	mov	%edx,%r9d
+2:	test	%r9d,%r9d			# saved here already?
+	jns	3f
+	cmp	%edi,(%r9)
+	je	5f
+	mov	4(%r9),%r9d
+	mov	4(%r9),%r9d
+	jmp	2b
+3:	push	%rdi
+	xchg	%eax,-4(%rdi)
+	call	Cons				# (old . saves)
+	xchg	%eax,%edx
+	pop	%rax
+	call	Cons				# (symbol old . saves)
+	mov	Frames(%rip),%r8
+	mov	%eax,48(%r8)
+	jmp	4f
+5:	xchg	%eax,-4(%rdi)
+	call	Retire				# may be the running function
+4:	pop	%rdi
+	jmp	Bind
 
 Evlis:	mov	%ebp,%eax			# Evlis(si): eax, owned
 	test	%esi,%esi
@@ -331,59 +460,28 @@ Evlis:	mov	%ebp,%eax			# Evlis(si): eax, owned
 	pop	%rax
 	jmp	Cons
 
-Apply:	test	%eax,%eax			# Apply(ax, values si): eax
-	js	Lambda
-	cmp	$kEnd,%eax
-	jae	RetNil				# not a function
+// Retire(ax): free a value a symbol no longer holds, unless a frame is running
+// it: then the outermost such frame frees it.
+Retire:	xor	%r8d,%r8d
+	mov	Frames(%rip),%rdi
+1:	test	%rdi,%rdi
+	jz	3f
+	cmp	%eax,8(%rdi)
+	jne	2f
+	mov	%rdi,%r8
+2:	mov	(%rdi),%rdi
+	jmp	1b
+3:	test	%r8,%r8
+	jz	Free
+	mov	16(%r8),%edx
+	call	Cons
+	mov	%eax,16(%r8)
+	ret
+
 Dispatch:
 	movzwl	-2(%rax),%edi
 	add	$Lisp,%edi
 	jmp	*%rdi
-
-Lambda:	xchg	%esi,%eax			# si = (lambda params body...)
-	xchg	%eax,%edi			# di = the values
-	call	Next				# "lambda"
-	call	Next				# ax = params, si = body
-	mov	%esi,%edx
-	mov	%edi,%esi
-	// falls into Invoke
-
-// Invoke(params ax, values si, body dx): eax.  Bind, run, unbind.  The values
-// move into the symbols.
-Invoke:	push	$0				# marks the end of the saves
-	xchg	%eax,%edi
-1:	test	%edi,%edi
-	jns	3f
-	mov	(%rdi),%eax			# the parameter
-	mov	4(%rdi),%edi
-	push	%rax
-	call	Take				# its value
-	pop	%r8
-	cmp	$kEnd,%r8d			# signed: not a builtin,
-	jl	2f				# not a list
-	pushq	-4(%r8)
-	push	%r8
-	mov	%eax,-4(%r8)
-	jmp	1b
-2:	push	%rdi
-	push	%rdx
-	call	Free
-	pop	%rdx
-	pop	%rdi
-	jmp	1b
-3:	mov	%edx,%esi
-	call	Begin
-	xchg	%eax,%r8d
-4:	pop	%rdi				# symbol, or the mark
-	test	%edi,%edi
-	jz	5f
-	mov	-4(%rdi),%eax
-	pop	%rsi
-	mov	%esi,-4(%rdi)
-	call	Free
-	jmp	4b
-5:	mov	%r8d,%eax
-	ret
 
 // Assign(symbol di, value ax): eax = a copy of the value, which the symbol
 // now owns.  Anything else than a user's symbol is left alone and gives nil.
@@ -480,7 +578,7 @@ FIf:	call	Next				# (if c a c2 b ... else)
 	js	FIf
 	jmp	RetNil
 2:	xchg	%eax,%esi
-	jmp	Eval
+	jmp	Step
 
 FCond:	call	Next				# (cond (c body...) ...)
 	cmp	%ebp,%eax
@@ -499,9 +597,10 @@ FCond:	call	Next				# (cond (c body...) ...)
 	je	RetAx				# no body: the condition
 	mov	%edx,%esi
 	call	Free
-	// falls into Begin
+	jmp	Body
 
-Begin:	mov	%ebp,%eax			# Begin(si): the last value
+// Progn(si): eax = the last value.
+Progn:	mov	%ebp,%eax
 1:	test	%esi,%esi
 	jns	2f
 	call	Free
@@ -525,7 +624,7 @@ FWhile:	call	Next				# (while c body...)
 	mov	16(%rsp),%eax
 	call	Free
 	mov	(%rsp),%esi
-	call	Begin
+	call	Progn
 	mov	%eax,16(%rsp)
 	pop	%rsi
 	pop	%rax
@@ -540,6 +639,8 @@ FAnd:	mov	$kTrue,%eax
 	jns	2f
 	call	Free
 	call	Next
+	test	%esi,%esi
+	jns	3f				# the last is run in place
 	push	%rsi
 	xchg	%eax,%esi
 	call	Eval
@@ -547,11 +648,15 @@ FAnd:	mov	$kTrue,%eax
 	cmp	%ebp,%eax
 	jne	1b
 2:	ret
+3:	xchg	%eax,%esi
+	jmp	Step
 
 FOr:	mov	%ebp,%eax
 1:	test	%esi,%esi
 	jns	2f
 	call	Next
+	test	%esi,%esi
+	jns	3f
 	push	%rsi
 	xchg	%eax,%esi
 	call	Eval
@@ -559,27 +664,50 @@ FOr:	mov	%ebp,%eax
 	cmp	%ebp,%eax
 	je	1b
 2:	ret
+3:	xchg	%eax,%esi
+	jmp	Step
 
 FLet:	call	Next				# (let ((a x) ...) body...)
 	push	%rsi				# (let (a x ...) body...)
 	xchg	%eax,%esi
 	call	LetSplit			# ax = names, dx = values
-	pop	%rdi				# the body
 	push	%rax
 	push	%rdx
+	xchg	%eax,%edi
 	mov	%edx,%esi
-	mov	%edi,%edx
-	call	Invoke
-	pop	%rdx
-	pop	%rdi
-	push	%rax
-	push	%rdi
-	xchg	%eax,%edx
-	call	Free				# the list of values
+	call	Bind
 	pop	%rax
-	call	Free				# the list of names
+	call	Free
 	pop	%rax
-	ret
+	call	Free
+	pop	%rsi				# the body
+	jmp	Body
+
+// (eval x) and (apply f values) are forms so that they can end in a tail.
+FEval:	call	Next
+	xchg	%eax,%esi
+	call	Eval
+	mov	%eax,%esi
+	mov	Frames(%rip),%rdi		# keep the code while it runs
+	mov	16(%rdi),%edx
+	call	Cons
+	mov	Frames(%rip),%rdi
+	mov	%eax,16(%rdi)
+	jmp	Step
+
+FApply:	call	Next
+	push	%rsi
+	xchg	%eax,%esi
+	call	Eval
+	pop	%rsi
+	push	%rax				# the function
+	call	Next
+	xchg	%eax,%esi
+	call	Eval
+	xchg	%eax,%esi			# its arguments
+	pop	%rax
+	mov	%eax,%edx
+	jmp	Invoke
 
 LetSplit:
 	test	%esi,%esi
@@ -687,10 +815,12 @@ PopIt:	call	Next				# the name
 	cmpb	$0,8(%rsp)
 	jne	2f
 	mov	(%rax),%esi			# is what it holds running?
-	mov	Running(%rip),%r8
+	mov	Frames(%rip),%r8
 1:	test	%r8,%r8
 	jz	2f
-	cmp	%esi,8(%r8)
+	cmp	%esi,24(%r8)
+	je	8f
+	cmp	%esi,32(%r8)
 	je	8f
 	mov	(%r8),%r8
 	jmp	1b
@@ -897,17 +1027,6 @@ FNot:	call	Next
 	je	RetT
 	jmp	RetNil
 
-FEval:	call	Next
-	xchg	%eax,%esi
-	jmp	Eval
-
-FApply:	call	Next
-	push	%rax				# the function
-	call	Next
-	xchg	%eax,%esi			# its arguments
-	pop	%rax
-	jmp	Apply
-
 FPrint:	mov	%ebp,%eax			# print each; the last is the value
 1:	test	%esi,%esi
 	jns	2f
@@ -965,7 +1084,6 @@ Base:	.long	0
 	.endif
 
 Frames:	.quad	0				# the innermost call's frame
-Running:.quad	0				# the innermost running list
 
 // ------------------------------------------------------------ symbol table
 // It must end the image: symbols are appended to it.  Special forms come
@@ -976,10 +1094,12 @@ Running:.quad	0				# the innermost running list
 	.asciz	"\name"
 	.endm
 
-	builtin	RetNil, "ERR: pop of running code"
-	.set	kPopRunning, . - 26
-	builtin	RetNil, "ERR: throw without catch"
-	.set	kNoCatch, . - 26
+	.word	RetNil-Lisp
+kPopRunning:
+	.asciz	"ERR: pop of running code"
+	.word	RetNil-Lisp
+kNoCatch:
+	.asciz	"ERR: throw without catch"
 
 	.long	0				# oThrown
 	.long	0				# oState
@@ -999,7 +1119,7 @@ kFn:	.asciz	"fn"
 	builtin	FIf, if
 	builtin	FCond, cond
 	builtin	FLet, let
-	builtin	Begin, begin
+	builtin	Body, begin
 	builtin	FWhile, while
 	builtin	FAnd, and
 	builtin	FOr, or
@@ -1007,6 +1127,8 @@ kFn:	.asciz	"fn"
 	.word	FPop-Lisp
 kPop:	.asciz	"pop"
 	builtin	FCatch, catch
+	builtin	FEval, eval
+	builtin	FApply, apply
 	.word	FSet-Lisp
 kFunctions:
 	.asciz	"set"
@@ -1017,8 +1139,6 @@ kFunctions:
 	builtin	FEq, "="
 	builtin	FAtom, "atom?"
 	builtin	FNot, not
-	builtin	FEval, eval
-	builtin	FApply, apply
 	builtin	Read, read
 	builtin	FPrint, print
 	builtin	FThrow, throw

@@ -35,27 +35,27 @@ still
 me
 gone
 (throw 'loose)
-ERR: throw without catch
+ERR: throw without catch
 (begin (set 'g (lambda (u) (begin (pop g 1) (print 'not)) (print 'nor))) (quote ok))
 ok
 (g)
-ERR: pop of running code
+ERR: pop of running code
 g
 (lambda (u) (begin (pop g 1) (print (quote not))) (print (quote nor)))
 (begin (set 'h (lambda (u) (pop h 1) (print 'not))) (quote ok))
 ok
 (list (catch (h) 'e) e)
-(nil ERR: pop of running code)
+(nil ERR: pop of running code)
 h
 (lambda (u) (pop h 1) (print (quote not)))
 (list (catch (catch (h)) 'e) e)
-(nil ERR: pop of running code)
+(nil ERR: pop of running code)
 (set 'v 'kept)
 kept
 (begin (define (k v) (begin (set 'k2 (lambda (u) (set 'v (pop k2 1)))) (k2))) (quote ok))
 ok
 (k 'param)
-ERR: pop of running code
+ERR: pop of running code
 v
 kept
 (pop h 1)
@@ -63,7 +63,7 @@ kept
 (begin (set 'm (lambda (u) (push (pop m 1) nil) (print 'not))) (quote ok))
 ok
 (m)
-ERR: pop of running code
+ERR: pop of running code
 (print 'alive)
 alivealive
 (read)(hello (world))

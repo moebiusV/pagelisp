@@ -1,5 +1,13 @@
 2026-12-31  David Walther
 
+	* amd64/pagelisp.S: proper tail calls.  Bindings are a list held by
+	the activation; tail expressions run in it.  eval and apply are forms.
+	(apply 'name args) now calls the function.  Error messages were one
+	byte early.
+	* tests/nl/tail.lsp: new.
+
+2026-12-31  David Walther
+
 	* amd64/pagelisp.S: add catch and throw; refuse to pop an expression
 	that is being executed, unless push takes it.
 	* tests/nl/catch.lsp: new.

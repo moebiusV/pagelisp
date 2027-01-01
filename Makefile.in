@@ -15,7 +15,7 @@ VERSION = 0.1
 IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@
 PROGRAMS = amd64/sectorlisp amd64/pagelisp
 NEWLISP = newlisp
-NL_TESTS = basic lambda memory sector crawl catch
+NL_TESTS = basic lambda memory sector crawl catch tail
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \

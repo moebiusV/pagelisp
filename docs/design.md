@@ -7,7 +7,15 @@ Decisions about pagelisp itself, beyond the brief in README.md.
 pagelisp has proper tail calls: any call in tail position does not grow the stack,
 whether it is to the same function, to another one or to one passed in as a
 value.  This is more than tail recursion (a
-function calling itself).  Details tbd.
+function calling itself).
+
+A tail expression (a branch of `if` or `cond`, the last of `begin`, `and`,
+`or` or a body, and what `eval` or `apply` runs) is run in the caller's
+activation.  Scope stays dynamic: the caller's names remain bound for the
+callee, and a name already bound there is overwritten rather than saved again,
+so a loop written as calls uses constant stack and memory.  One edge differs
+from newLISP: code added to the caller after it has made its tail call is not
+run.
 
 This goes beyond newLISP, whose semantics pagelisp otherwise follows and
 which does not eliminate tail calls.
