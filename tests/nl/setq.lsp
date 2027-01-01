@@ -12,3 +12,12 @@ n
 (setq lst '(a b))
 (setq lst (append lst '(c)))
 (setq lst (append $it '(d)))
+(define (g) (setq y (args 0)) y)
+(g 42)
+(define (h) (setq h2 7) h2)
+(h)
+(setq p 1 q p r (list p q $it))
+r
+(setq z 10)
+(setq z (+ $it 1))
+$it

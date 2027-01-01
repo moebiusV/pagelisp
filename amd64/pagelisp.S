@@ -1161,6 +1161,32 @@ FSet:	pushq	vEvalNext(%rbp)
 3:	pop	%rdx
 	ret
 
+	.ifdef	PAGE2
+// (setq a x b y ...): as set, but the names are not evaluated, and $it is the
+// old value while the new one is.
+FSetq:	mov	%ebp,%eax
+1:	test	%esi,%esi
+	jns	3f
+	call	*vFree(%rbp)			# the earlier result
+	call	*vNext(%rbp)			# the name
+	push	%rax
+	cmp	vEnd(%rbp),%eax			# signed: a user's symbol
+	jl	2f
+	mov	-4(%rax),%eax
+	push	%rsi
+	call	*vCopy(%rbp)
+	mov	$kIt,%edi
+	call	BindOne
+	pop	%rsi
+2:	call	*vEvalNext(%rbp)
+	pop	%rdi
+	push	%rsi
+	call	Assign				# frees what it cannot give
+	pop	%rsi
+	jmp	1b
+3:	ret
+	.endif
+
 	.ifndef	PAGE2
 	.set	FIfMore, FIf
 	.endif
@@ -2042,6 +2068,7 @@ kPopInit:
 kLambdaMacroInit:
 	.ascii	"lambda-macro"
 	builtin	FDefineMacro, define-macro
+	builtin	FSetq, setq
 	.endif
 	ref	FFirst
 kFunctionsInit:

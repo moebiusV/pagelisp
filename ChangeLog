@@ -1,5 +1,10 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2, FSetq): new.
+	* lib/pagelisp2.lsp (setq): remove; now builtin.
+	* tests/nl/setq.lsp: more cases.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* lib/pagelisp2.lsp (setq): new.
 	* tests/nl/setq.lsp: new.
 	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.

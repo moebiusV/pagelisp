@@ -12,4 +12,3 @@
 (set (quote inc) ++)
 (set (quote dec) --)
 (define (mod _a _b) (if _b (let ((_m (args))) (set (quote _a) (% _a _b)) (while _m (set (quote _a) (% _a (pop _m)))) _a) 0))
-(define-macro (setq) (if (eval (args 0)) (set (args 0) (eval (args 1))) (set (args 0) (eval (args 1)))) (cond ((args 2) (eval (cons (quote setq) (rest (rest (args)))))) (true (eval (args 0)))))

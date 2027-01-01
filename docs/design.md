@@ -70,9 +70,11 @@ Version 2, two pages: everything in version 1, and
 - the red-black symbol tree; if its code is small enough it replaces the
   linear list of names;
 - floating point;
-- `define-macro`, and `setq` written with it (built, in the library; `$it` is
-  the old value, as in newLISP.  Being a macro, its value expression sees the
-  macro's `(args)`, not the caller's);
+- `define-macro`;
+- `setq`, as newLISP's (built): a builtin, so that `(args)`, `$it` and
+  `$idx` in a value are the caller's.  (It was to be written with
+  `define-macro`; a macro hides the caller's `(args)`.)  `$it` is the old
+  value while the new one is evaluated;
 - `args`, as newLISP's: the arguments the parameters did not take;
 - anaphoric variables, as newLISP's `$it` and `$idx` (built): `$it` is the
   value of an `if`'s first condition, and `$idx` counts the passes of a
@@ -93,8 +95,8 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 4,106 bytes
-(4,425 with the boot code; 4,314 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 4,162 bytes
+(4,481 with the boot code; 4,370 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -185,7 +187,7 @@ A macro gets its arguments unevaluated and its value is not evaluated again.
 when `i` is negative, and an index past the end gives `nil` where newLISP
 raises an error.
 
-There is no `setq`: `set` evaluates and assigns one pair at a time, as
+Version 1 has no `setq`: `set` evaluates and assigns one pair at a time, as
 newLISP's does, so `(set 'a 1 'b a)` gives `b` the value 1.  Later `setq`
 comes back as a `define-macro` over `set` and `quote`, outside the byte
 count (version 2).
