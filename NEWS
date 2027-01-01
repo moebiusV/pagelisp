@@ -1,10 +1,15 @@
-0.1 (unreleased)
-  - The size limit is one page for version 1 and two pages for version 2.
-    The boot sector loads two, or any
-    number set with BOOT_SECTORS.
+1.0 (unreleased)
+  - The amd64 images boot from a USB stick: sectors are read by number where
+    the BIOS can, a floppy's geometry of 0 is not believed, and the boot
+    sector has room for a disk's parameter block and a partition table.  The
+    boot code went from 261 to 324 bytes.
+  - Versions are numbered by 512-byte sectors: sectorlisp is 0.1, pagelisp
+    in one page is 1.0, and each sector added is 1.1, 1.2 and so on.  The
+    larger limit is two pages; the boot sector loads two, or any number set
+    with BOOT_SECTORS.
   - pagelisp on amd64: newLISP semantics, with one-reference-only memory,
     dynamic scope, symbols with values and lambda as a list.  3737 bytes of
-    code and constants after four squeezes, 3998 with the boot code.  Proper tail calls.  catch and throw as in newLISP;
+    code and constants after four squeezes, 4061 with the boot code.  Proper tail calls.  catch and throw as in newLISP;
     popping running code is an error.  set, and no setq; lambda, and no fn.
     zero? and empty? in a library written in Lisp.  Functions run in place, so a
     function can rewrite itself with push and pop while it runs.  64-bit integers

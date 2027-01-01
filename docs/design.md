@@ -2,14 +2,22 @@
 
 Decisions about pagelisp itself, beyond the brief in README.md.
 
-## One page and two: the versions
+## Versions
 
-The limit on code and constants is one page (4096 bytes) for version 1 and
-two pages (8192 bytes) for version 2: each added page is a new version, and
-either can be chosen.  How both are built from one tree is details tbd
-(proposed: a build option).
+Versions are numbered by the size of the interpreter in 512-byte sectors:
 
-Version 1, one page.  Measured on amd64, each step's size as first written:
+- v0.1 is sectorlisp, one sector;
+- v1.0 is pagelisp in one page (4096 bytes, eight sectors) of code and
+  constants;
+- each 512-byte sector added after that is the next version: v1.1, v1.2 and
+  so on.
+
+Two pages (8192 bytes) remain the larger limit, called version 2 below; by
+the count of sectors that size would be v1.8, and which name it takes is
+open.  How the versions are built from one tree is details tbd (proposed: a
+build option).
+
+Version 1.0, one page.  Measured on amd64, each step's size as first written:
 
 | feature                                             | bytes |
 |-----------------------------------------------------|------:|
@@ -29,8 +37,8 @@ Version 1, one page.  Measured on amd64, each step's size as first written:
 | fourth squeeze (vtable unpack, layout, peepholes)   |  -214 |
 | total                                               |  3737 |
 
-359 bytes are left.  The 261 bytes of boot code are not counted, and with
-them version 1 still fits: 3998 bytes.
+359 bytes are left.  The 324 bytes of boot code are not counted, and with
+them version 1 still fits: 4061 bytes.
 
 Version 2, two pages: everything in version 1, and
 

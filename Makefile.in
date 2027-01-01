@@ -11,7 +11,7 @@ NM = @NM@
 QEMU_X86 = @QEMU_X86@
 CFLAGS = -O2 -Wall -Wextra
 
-VERSION = 0.1
+VERSION = 1.0
 IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@ @PAGELISP_IMAGE@
 PROGRAMS = amd64/sectorlisp amd64/pagelisp
 NEWLISP = newlisp
@@ -28,6 +28,13 @@ X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
 AMD64_RUN = @QEMU_AMD64@ -icount shift=auto,sleep=off -nographic -nic none \
 	-drive format=raw,if=floppy,readonly=on,file=
 BOOTED = Booting from Floppy...
+# A USB stick, and the same image as a hard disk.
+USB_RUN = @QEMU_AMD64@ -icount shift=auto,sleep=off -nographic -nic none \
+	-device qemu-xhci -device usb-storage,drive=stick,bootindex=0 \
+	-drive if=none,id=stick,format=raw,readonly=on,file=
+DISK_RUN = @QEMU_AMD64@ -icount shift=auto,sleep=off -nographic -nic none \
+	-snapshot -drive format=raw,file=
+BOOTED_DISK = Booting from Hard Disk..
 
 all: $(IMAGES) @NATIVE@
 
@@ -82,13 +89,13 @@ amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
 
-check: check-x86 check-amd64 check-amd64-bare check-pagelisp
+check: check-x86 check-amd64 check-amd64-bare check-pagelisp check-pagelisp-bare check-usb
 
 # pagelisp's transcript of tests/nl/NAME.lsp must be what newlisp prints for
 # the same lines, or tests/nl/NAME.expect where the two are meant to differ.
-# Blank lines do not count.
+# Blank lines do not count.  run-nl MACHINE, BOOT-MARKER-OPTION, COMMAND, NAMES
 define run-nl
-	@fail=0; for t in $(NL_TESTS) differ; do \
+	@fail=0; for t in $(4); do \
 		if [ -f tests/nl/$$t.expect ]; then cp tests/nl/$$t.expect tests/$$t.want; \
 		elif command -v $(NEWLISP) >/dev/null; then \
 			$(NEWLISP) -n tests/nl/oracle.lsp tests/nl/$$t.lsp > tests/$$t.want; \
@@ -104,7 +111,7 @@ check-pagelisp: tests/drive @NATIVE_PAGELISP@
 ifeq (@NATIVE_PAGELISP@,)
 	@echo "SKIP pagelisp: not an x86-64 Linux host"
 else
-	$(call run-nl,pagelisp,,amd64/pagelisp-check)
+	$(call run-nl,pagelisp,,amd64/pagelisp-check,$(NL_TESTS) differ)
 	@cat lib/pagelisp.lsp tests/library.lsp > tests/library.in; \
 	if tests/drive tests/library.in amd64/pagelisp-check | sed '/^$$/d' \
 	    | cmp -s - tests/expect/library.out; \
@@ -116,7 +123,27 @@ check-pagelisp-bare: tests/drive @PAGELISP_IMAGE@
 ifeq (@PAGELISP_IMAGE@,)
 	@echo "SKIP pagelisp bare: no qemu-system-x86_64 or x86-64 assembler"
 else
-	$(call run-nl,pagelisp-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/pagelisp.bin)
+	$(call run-nl,pagelisp-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/pagelisp.bin,$(NL_TESTS) differ)
+endif
+
+# The image on a stick of 1 MB, which has no geometry, and of 64 MB.
+tests/usb-small.img: amd64/pagelisp.bin
+	cp amd64/pagelisp.bin $@
+	dd if=/dev/null of=$@ bs=1024 seek=1024
+
+tests/usb-large.img: amd64/pagelisp.bin
+	cp amd64/pagelisp.bin $@
+	dd if=/dev/null of=$@ bs=1024 seek=65536
+
+ifeq (@PAGELISP_IMAGE@,)
+check-usb:
+	@echo "SKIP usb: no qemu-system-x86_64 or x86-64 assembler"
+else
+check-usb: tests/drive tests/usb-small.img tests/usb-large.img
+	$(call run-nl,usb-small,-w '$(BOOTED_DISK)',$(USB_RUN)tests/usb-small.img,basic)
+	$(call run-nl,usb-large,-w '$(BOOTED_DISK)',$(USB_RUN)tests/usb-large.img,basic)
+	$(call run-nl,disk-small,-w '$(BOOTED_DISK)',$(DISK_RUN)tests/usb-small.img,basic)
+	$(call run-nl,disk-large,-w '$(BOOTED_DISK)',$(DISK_RUN)tests/usb-large.img,basic)
 endif
 
 # run-tests MACHINE, BOOT-MARKER-OPTION, COMMAND: compare each transcript with
@@ -163,8 +190,10 @@ size: $(IMAGES) @AMD64_CORE@
 ifneq (@AMD64_CORE@,)
 	@$(OBJCOPY) -O binary -j .text amd64/core.o amd64/core.bin
 	@boot=$$($(NM) amd64/boot.o | awk '/ BootEnd$$/ { print $$1 }'); \
+	header=$$($(NM) amd64/boot.o | awk '/ HEADER$$/ { print $$1 }'); \
 	core=$$(wc -c < amd64/core.bin); \
-	printf '%-24s %s\n' amd64/sectorlisp.bin $$((0x$$boot + core)) \
+	printf '%-24s %s\n' 'boot code' $$((0x$$boot - 0x$$header)) \
+	    amd64/sectorlisp.bin $$((0x$$boot - 0x$$header + core)) \
 	    'amd64/ core only' $$core
 	@rm -f amd64/core.bin
 endif
@@ -197,6 +226,7 @@ clean:
 	rm -f amd64/boot.o amd64/sectorlisp.bin
 	rm -f amd64/pagelisp.o amd64/pagelisp-check.o amd64/pagelisp
 	rm -f amd64/pagelisp-check amd64/pagelisp.bin
+	rm -f tests/usb-small.img tests/usb-large.img
 	rm -f $(NL_TESTS:%=tests/%.out) $(NL_TESTS:%=tests/%.want)
 	rm -f $(NL_TESTS:%=tests/%.log) tests/differ.out tests/differ.want tests/differ.log
 	rm -f $(TESTS:%=tests/%.out) $(TESTS:%=tests/%.log)
@@ -210,4 +240,4 @@ dist:
 	tar czf pagelisp-$(VERSION).tar.gz pagelisp-$(VERSION)
 	rm -rf -- pagelisp-$(VERSION)
 
-.PHONY: all check check-pagelisp check-pagelisp-bare check-x86 check-amd64 check-amd64-bare size install uninstall clean distclean dist
+.PHONY: all check check-pagelisp check-pagelisp-bare check-usb check-x86 check-amd64 check-amd64-bare size install uninstall clean distclean dist

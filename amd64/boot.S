@@ -6,6 +6,10 @@
 //	0x00000000 -> RAM 0	identity, this sector and the stack
 //	0x7fe00000 -> RAM 0	the image, and NIL, just below the sign bit
 //	0x80000000 -> RAM 0	cells, from 0x80100000: RAM above 1 MB
+//
+// The sector also boots from a USB stick: it starts by jumping over the room
+// a disk's parameter block would take, which some BIOSes write into, and it
+// ends with a partition table, which some want to see.
 
 // Sectors loaded after this one: any number from 1 to about 900, which is
 // where the stack begins.  The build refuses an image that does not fit.
@@ -20,26 +24,49 @@
 	.set	PD, 0x3000
 
 	.text
-	.globl	_start, RawGet, RawPut, SECTORS
+	.globl	_start, RawGet, RawPut, SECTORS, HEADER
+	.set	HEADER, 0x5a - 3		# zeros: not code
 
 	.code16
-_start:	cli
+_start:	jmp	Boot
+	nop
+	.org	0x5a				# past a FAT32 parameter block
+Boot:	cli
 	cld
 	xor	%ax,%ax
 	mov	%ax,%ds
 	mov	%ax,%ss
 	mov	$0x7c00,%sp
 	// One sector a call: a read may cross neither a track nor a 64 KB
-	// boundary.  The BIOS says how many sectors a track and heads the
-	// drive has; if it will not, take a 1.44 MB floppy's.
-	push	%dx				# dl is the boot drive
+	// boundary.  Hard disks and USB sticks are read by sector number,
+	// which needs no geometry: a small stick may have none to give.
+	mov	$0x41,%ah			# dl is the boot drive
+	mov	$0x55aa,%bx
+	int	$0x13				# can it?
+	jc	Chs
+	cmp	$0xaa55,%bx
+	jne	Chs
+	test	$1,%cl
+	jz	Chs
+	mov	$SECTORS,%cx
+	mov	$Packet-HIGH,%si
+1:	mov	$0x42,%ah
+	int	$0x13
+	addw	$0x20,6(%si)			# 512 bytes further up
+	incw	8(%si)				# the next sector
+	loop	1b
+	jmp	Loaded
+	// A floppy is read by track.  The BIOS says how many sectors a track
+	// and heads it has; if it will not, take a 1.44 MB floppy's.
+Chs:	push	%dx
 	mov	$8,%ah
 	int	$0x13				# cl sectors, dh last head
-	jnc	3f
-	mov	$18,%cl
+	jc	4f
+	and	$0x3f,%cx
+	jnz	3f
+4:	mov	$18,%cx
 	mov	$1,%dh
-3:	and	$0x3f,%cx
-	mov	%cx,%bp				# sectors a track
+3:	mov	%cx,%bp				# sectors a track
 	shr	$8,%dx
 	mov	%dx,%di				# the last head
 	pop	%dx
@@ -66,7 +93,7 @@ _start:	cli
 	add	$0x20,%ax
 	dec	%si
 	jnz	1b
-	push	%ds				# es back to 0
+Loaded:	push	%ds				# es = 0
 	pop	%es
 	in	$0x92,%al			# A20
 	or	$2,%al
@@ -103,6 +130,11 @@ Gdt:	.word	2*8-1
 	.word	0
 	.quad	0x00209a0000000000		# 64-bit code
 
+// What to read: one sector, to 0x7e0:0, from sector 1.
+Packet:	.byte	16, 0
+	.word	1, 0, 0x7e0
+	.quad	1
+
 	.code64
 High:	mov	$0x80000,%esp
 	mov	$kEnd,%edi			# room for symbols, zeroed
@@ -136,5 +168,12 @@ RawPut:	push	%rdx
 
 	.globl	BootEnd
 BootEnd:
-	.org	510
+// Partition table.  One active entry, the third, which starts at this sector
+// and holds the image.
+	.org	446
+	.fill	32, 1, 0
+	.byte	0x80, 0, 1, 0			# active; cylinder 0, sector 1
+	.byte	0x7f, 0xfe, 0xff, 0xff		# type; last sector
+	.long	0, SECTORS + 1			# first sector, sectors
+	.fill	16, 1, 0
 	.word	0xaa55

@@ -1,3 +1,20 @@
+2027-01-01  David Walther
+
+	Boot from a USB stick.  A 1 MB stick made the BIOS report no sectors
+	a track, and only the first sector of the image was loaded.
+	* amd64/boot.S (_start): jump over the place of a disk's parameter
+	block.  Read with INT 13h AH=42h where the BIOS has it.  (Chs): take
+	a floppy's geometry when the BIOS gives 0 sectors a track.  Add a
+	partition table.  (HEADER): new.
+	* Makefile.in (check-usb): new.
+	(check): run it and check-pagelisp-bare.
+	(run-nl): take the test names as an argument.
+	(size): print the boot code, without the zeros of HEADER.
+	(VERSION): 1.0.
+	* .gitignore: *.img.
+	* INSTALL, man/pagelisp.7, docs/design.md, NEWS: accordingly, and
+	number the versions by 512-byte sectors.
+
 2026-12-31  David Walther
 
 	* amd64/pagelisp.S: proper tail calls.  Bindings are a list held by

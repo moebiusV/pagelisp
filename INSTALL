@@ -6,6 +6,16 @@ images; newlisp to check pagelisp against it (skipped without).
   make check
   make install
 
+amd64/pagelisp.bin boots from a floppy, a hard disk or a USB stick.  To put
+it on a stick, which destroys what is on it, write the image to the whole
+device, not to a partition:
+
+    dd if=amd64/pagelisp.bin of=/dev/sdX bs=512
+
+The PC must start it in legacy BIOS mode (not UEFI only), and the console is
+the serial port COM1: nothing appears on the screen, and the keyboard is not
+read.  make check boots the image in QEMU; it has not been tried on a PC.
+
 The amd64 boot sector loads 16 sectors (8192 bytes) after itself.  For
 another number, from 1 to about 900:
 
