@@ -5,7 +5,10 @@
 	(apply 'name args) now calls the function.  Error messages were one
 	byte early.
 	* tests/nl/tail.lsp: new.
-	* amd64/boot.S: load 16 sectors, room for two pages.
+	* amd64/boot.S: load SECTORS sectors (default 16), one at a time,
+	  by the drive geometry the BIOS gives.
+	* Makefile.in: BOOT_SECTORS; refuse an image the boot sector would
+	  cut short.
 	* tests/drive.c: wait for the reply to the last line.
 	* amd64/pagelisp.S: 64-bit integers and length-counted strings:
 	  + - * / % < > <= >= = length append string int println.

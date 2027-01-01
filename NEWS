@@ -1,6 +1,7 @@
 0.1 (unreleased)
   - The size limit is one page for version 1 and two pages for version 2.
-    The boot sector loads two.
+    The boot sector loads two, or any
+    number set with BOOT_SECTORS.
   - pagelisp on amd64: newLISP semantics, with one-reference-only memory,
     dynamic scope, symbols with values and lambda as a list.  2421 bytes of
     code and constants after a first squeeze.  Proper tail calls.  catch and throw as in newLISP;
@@ -8,7 +9,7 @@
     function can rewrite itself with push and pop while it runs.  64-bit integers
     with arithmetic and comparisons, and length-counted strings.
   - The amd64 core is 558 bytes, down from 607; the bare-metal image's code
-    is 786 bytes and the Linux ELF file 784.
+    is 849 bytes with that loader and the Linux ELF file 784.
   - The amd64 Linux build writes its own ELF header, which took the file from
     2952 bytes to 833.
   - amd64 boots on bare metal (BIOS to long mode, serial console): 835 bytes.

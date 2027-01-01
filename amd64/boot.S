@@ -7,13 +7,20 @@
 //	0x7fe00000 -> RAM 0	the image, and NIL, just below the sign bit
 //	0x80000000 -> RAM 0	cells, from 0x80100000: RAM above 1 MB
 
+// Sectors loaded after this one: any number from 1 to about 900, which is
+// where the stack begins.  The build refuses an image that does not fit.
+// Override with --defsym SECTORS=n (make BOOT_SECTORS=n).
+	.ifndef	SECTORS
+	.set	SECTORS, 16			# two pages
+	.endif
+
 	.set	HIGH, 0x7fe00000
 	.set	PML4, 0x1000
 	.set	PDPT, 0x2000
 	.set	PD, 0x3000
 
 	.text
-	.globl	_start, RawGet, RawPut
+	.globl	_start, RawGet, RawPut, SECTORS
 
 	.code16
 _start:	cli
@@ -23,11 +30,45 @@ _start:	cli
 	mov	%ax,%es
 	mov	%ax,%ss
 	mov	$0x7c00,%sp
-	mov	$0x0210,%ax			# read 16 sectors: two pages
+	// One sector a call: a read may cross neither a track nor a 64 KB
+	// boundary.  The BIOS says how many sectors a track and heads the
+	// drive has; if it will not, take a 1.44 MB floppy's.
+	push	%dx				# dl is the boot drive
+	mov	$8,%ah
+	int	$0x13				# cl sectors, dh last head
+	jnc	3f
+	mov	$18,%cl
+	mov	$1,%dh
+3:	and	$0x3f,%cx
+	mov	%cx,%bp				# sectors a track
+	shr	$8,%dx
+	mov	%dx,%di				# the last head
+	pop	%dx
+	xor	%dh,%dh				# head 0
+	mov	$SECTORS,%si
 	mov	$0x0002,%cx			# cylinder 0, sector 2
-	xor	%dh,%dh				# head 0; dl is the boot drive
-	mov	$0x7e00,%bx
+	xor	%bx,%bx
+	mov	$0x7e0,%ax			# to es:0, from 0x7e00 up
+1:	mov	%ax,%es
+	mov	$0x0201,%ax
 	int	$0x13
+	inc	%cl
+	mov	%bp,%ax
+	cmp	%al,%cl
+	jbe	2f
+	mov	$1,%cl				# the next head
+	inc	%dh
+	mov	%di,%ax
+	cmp	%al,%dh
+	jbe	2f
+	xor	%dh,%dh				# the next cylinder
+	inc	%ch
+2:	mov	%es,%ax
+	add	$0x20,%ax
+	dec	%si
+	jnz	1b
+	mov	%ds,%ax				# es back to 0
+	mov	%ax,%es
 	in	$0x92,%al			# A20
 	or	$2,%al
 	out	%al,$0x92

@@ -46,11 +46,19 @@ amd64/sectorlisp: amd64/linux.o amd64/core.o
 	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/core.o
 	chmod +x $@
 
+# The boot sector loads SECTORS sectors after itself: the image must fit.
+check-loaded = @s=$$($(NM) amd64/boot.o | awk '/ SECTORS$$/ { print $$1 }'); \
+	n=$$(wc -c < $(1)); \
+	if [ $$n -gt $$((512 * (0x$$s + 1))) ]; then \
+		echo "$(1): $$n bytes, more than the boot sector loads" >&2; \
+		rm -f $(1); exit 1; fi
+
 amd64/boot.o: amd64/boot.S
-	$(AS) -o $@ amd64/boot.S
+	$(AS) $(if $(BOOT_SECTORS),--defsym SECTORS=$(BOOT_SECTORS)) -o $@ amd64/boot.S
 
 amd64/sectorlisp.bin: amd64/boot.o amd64/core.o
 	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/core.o
+	$(call check-loaded,$@)
 
 amd64/pagelisp.o: amd64/pagelisp.S
 	$(AS) -o $@ amd64/pagelisp.S
@@ -69,6 +77,7 @@ amd64/pagelisp-check: amd64/linux.o amd64/pagelisp-check.o
 
 amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o
 	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp.o
+	$(call check-loaded,$@)
 
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c

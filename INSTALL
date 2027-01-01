@@ -5,3 +5,11 @@ images; newlisp to check pagelisp against it (skipped without).
   make
   make check
   make install
+
+The amd64 boot sector loads 16 sectors (8192 bytes) after itself.  For
+another number, from 1 to about 900:
+
+    make -B BOOT_SECTORS=32 amd64/boot.o
+    make
+
+The build stops if an image is larger than what is loaded.
