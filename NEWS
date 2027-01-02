@@ -1,4 +1,5 @@
 1.0 (unreleased)
+  - Fixed: a full line history lost every line; now only the oldest go.
   - Version 3 has newLISP's sqrt, abs, floor, ceil, round, pow, exp, log, sin,
     cos, tan, min and max.
   - Versions 2 and 3 have newLISP's bit operators & | ^ ~ << >>.

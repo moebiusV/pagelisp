@@ -51,6 +51,7 @@
 	.set	SHADOW, REGION+0x5000		# the line as it is shown
 	.set	HIST, REGION+0x9000		# the lines typed, NUL ended
 	.set	HIST_END, REGION+0xb000		# no line starts past this
+	.set	HIST_KEEP, 0x1000		# of the newest, kept when full
 	.set	kTexts, REGION+28		# where the next file's text goes
 // Past the console's: 32 KiB for programs, then the texts of files being read.
 	.set	BUFFER, REGION+0x10000
@@ -169,8 +170,23 @@ LineBegin:
 	call	At
 	call	Newline
 1:	call	Prompt
+	// Full: the oldest lines go.  Those that start in the last HIST_KEEP
+	// bytes slide down.  Not at Enter: the line is still being read then.
 	mov	kNext,%esi
-	pop	%r11
+	cmp	$HIST_END,%esi
+	jb	3f
+	lea	-HIST_KEEP(%rsi),%ecx
+1:	cmpb	$0,-1(%rcx)			# to where a line starts
+	je	2f
+	inc	%ecx
+	jmp	1b
+2:	sub	%ecx,%esi			# the bytes kept
+	xchg	%esi,%ecx
+	mov	$HIST,%edi
+	rep	movsb
+	mov	%edi,kNext
+	mov	%edi,%esi
+3:	pop	%r11
 	pop	%r10
 	pop	%r9
 	pop	%r8
@@ -727,10 +743,7 @@ LineEnd:push	%rax
 	test	%edx,%edx
 	jz	1f
 	lea	2(%rsi,%rdx),%eax
-	cmp	$HIST_END,%eax
-	jb	2f
-	mov	$HIST,%eax			# full: start over
-2:	mov	%eax,kNext
+	mov	%eax,kNext
 1:
 	.ifdef	LINUX
 	call	Cooked

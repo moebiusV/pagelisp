@@ -101,6 +101,8 @@ delete to the end or start of the line
 .BR ^C ", and " ^D " on an empty line"
 leave (Linux)
 .PP
+The history is 8 KiB.
+When it is full the oldest lines go, and the newest 4 KiB or so stay.
 Recalled lines are one at a time, also those of an expression typed over
 several.
 Input that is not a terminal is edited too, so control bytes in it are taken

@@ -1,5 +1,10 @@
 2027-01-02  David Walther
 
+	* amd64/kernal.S (LineBegin): when the history is full, slide the newest
+	lines down.  (LineEnd): do not start over.  (HIST_KEEP): new.
+	* tests/edit.keys, tests/expect/edit.out, tests/expect/quick.out: test
+	it.
+
 	* amd64/pagelisp.S (PAGE3) (FMinF, FMaxF, FPowF, PowF, Exp2, Float1)
 	(FloatArg, FSqrt, FSin, FCos, FTan, FExp, FLog, Ln, FFloor, Floor)
 	(FCeil, FRound, FAbs): new.  (ArithF): (pow x) is x squared.
