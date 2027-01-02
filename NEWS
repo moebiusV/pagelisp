@@ -1,4 +1,5 @@
 1.0 (unreleased)
+  - Fixed: (delete 'x) broke zero?, empty? and with them Tab completion.
   - Tab in versions 2 and 3 calls the function in $tab-completion, if any;
     complete-symbol completes the names of symbols.  (symbols MAIN) lists the
     builtins too, and a $ name is global.

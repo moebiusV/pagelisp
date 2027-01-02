@@ -1,3 +1,10 @@
+2027-01-02  David Walther
+
+	* lib/pagelisp2.lsp (zero?, empty?): redefine in pagelisp, so that
+	their parameter is not the user's x.
+	* tests/nl/delete.lsp, tests/nl/delete.expect: test it.
+	* tests/expect/quick.out: add them and the Tab lines.
+
 2027-01-01  David Walther
 
 	* amd64/pagelisp.S (PAGE2): (EdTab, EdPut): new; kTab, $tab-completion.

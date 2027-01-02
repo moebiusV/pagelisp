@@ -96,3 +96,9 @@ true
 (T:aa T:b T:c T:e T:f)
 T:aa
 0
+(empty? "")
+true
+(empty? 'w)
+nil
+(zero? 0)
+true

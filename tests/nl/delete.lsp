@@ -47,3 +47,6 @@ F
 (delete 'T:g)
 (symbols T)
 T:aa
+(empty? "")
+(empty? 'w)
+(zero? 0)

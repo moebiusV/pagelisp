@@ -1242,6 +1242,12 @@ true
 (T:aa T:b T:c T:e T:f)
 T:aa
 0
+(empty? "")
+true
+(empty? 'w)
+nil
+(zero? 0)
+true
 1.5
 1.5
 -2.5
@@ -1493,6 +1499,16 @@ nil
 (println "=11 " (length "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"))
 =11 100
 100
+(setq $tab-completion complete-symbol)
+(lambda (pagelisp:word) (if (<> pagelisp:word "") (let (pagelisp:hits (filter (lambda (pagelisp:s) (pagelisp:prefix? pagelisp:word pagelisp:s)) (pagelisp:names)) pagelisp:tail "") (if (empty? pagelisp:hits) "" (begin (setq pagelisp:tail (pagelisp:after pagelisp:word (fold pagelisp:common (first pagelisp:hits) (rest pagelisp:hits)))) (cond ((empty? (rest pagelisp:hits)) (append pagelisp:tail " ")) ((<> pagelisp:tail "") pagelisp:tail) (true pagelisp:hits)))))))
+(setq zebra 5)
+5
+(println "=12 " (+ zebra  1))
+=12 6
+6
+(println "=13 " (append "a" "b"))
+=13 ab
+"ab"
 (list (poke $console "abc") (peek $console 3) (peek $console) (poke $console 65) (peek $console 3))
 (true "abc" 97 true "Abc")
 (peek $cursor 4)
