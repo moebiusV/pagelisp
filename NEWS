@@ -1,3 +1,5 @@
+1.0 (unreleased)
+  - Versions 2 and 3 have (*/ a b c), a*b/c with a 128-bit product.
   - Version 3 reads and prints floats with the x87, some 150 times faster and
     644 bytes smaller; past 18 significant digits a number read may be off by
     one unit in the last place.

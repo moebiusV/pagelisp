@@ -104,6 +104,7 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kPopRunning, kLiveNil + (kPopRunningInit - kNilInit)
 	.ifdef	PAGE2
 	.set	kInUse, kLiveNil + (kInUseInit - kNilInit)
+	.set	kOverflow, kLiveNil + (kOverflowInit - kNilInit)
 	.endif
 	.set	kNoCatch, kLiveNil + (kNoCatchInit - kNilInit)
 	.set	kDivZero, kLiveNil + (kDivZeroInit - kNilInit)
@@ -2811,6 +2812,44 @@ Arith:	call	Num
 2:	pop	%rdx
 	jmp	JBoxInt
 
+	.ifdef	PAGE2
+// (*/ a b c): a times b in 128 bits, then divided by c, toward zero.
+FMulDiv:call	Num
+	push	%rax
+	call	Num
+	push	%rax
+	call	Num
+	mov	%rax,%rdi
+	pop	%rax
+	pop	%rdx
+	test	%rdi,%rdi
+	jz	DivZero
+	imul	%rdx
+	mov	%rdx,%r8			# r8: the quotient's sign
+	xor	%rdi,%r8
+	test	%rdx,%rdx			# then divide magnitudes
+	jns	1f
+	neg	%rax
+	adc	$0,%rdx
+	neg	%rdx
+1:	test	%rdi,%rdi
+	jns	2f
+	neg	%rdi
+2:	cmp	%rdi,%rdx			# div would trap
+	jae	Overflow
+	div	%rdi
+	test	%r8,%r8
+	jns	3f
+	neg	%rax
+	jz	4f
+3:	xor	%rax,%r8			# does the sign fit?
+	js	Overflow
+4:	jmp	JBoxInt
+Overflow:
+	mov	$kOverflow,%eax
+	jmp	Raise
+	.endif
+
 // Num(si): rax = the next argument, which must be an integer.
 Num:	call	*vNext(%rbp)
 IntOf:	cmp	%ebp,%eax
@@ -3875,6 +3914,7 @@ kFunctionsInit:
 	builtin	FLoad, load
 	builtin	FReadFile, "read-file"
 	builtin	FWriteFile, "write-file"
+	builtin	FMulDiv, "*/"
 	.endif
 	.ifdef	PAGE3
 	builtin	FAddF, add
@@ -3918,6 +3958,9 @@ kPopRunningInit:
 	ref	RetNil
 kInUseInit:
 	.ascii	"ERR: in use"
+	ref	RetNil
+kOverflowInit:
+	.ascii	"ERR: overflow"
 	.endif
 	ref	RetNil
 kNoCatchInit:

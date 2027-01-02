@@ -332,6 +332,19 @@ not equal, spelled as in C4; it is newLISP's
 .BR != ,
 true when each argument differs from the next.
 .PP
+.BI (*/\  "a b c" )
+in versions 2 and 3 is
+.I a
+times
+.I b
+divided by
+.IR c ,
+toward zero, with the product held in 128 bits: scaled and decimal arithmetic
+that
+.B *
+would wrap.
+A quotient that does not fit in 64 bits is an error.
+.PP
 Integers are 64\-bit and wrap; division by zero and arithmetic on anything
 else throw an error.
 Strings are written as in newLISP (quoted with backslash escapes, or in

@@ -1,5 +1,11 @@
 2027-01-02  David Walther
 
+	* amd64/pagelisp.S (PAGE2) (FMulDiv, Overflow, kOverflow): new; */.
+	* Makefile.in (NL2_TESTS): add intops.
+	* tests/nl/intops.lsp, tests/nl/intops.expect: new.
+	* man/pagelisp.7, docs/design.md: describe */.
+	* NEWS: restore the heading.
+
 	* amd64/pagelisp.S (PAGE3) (Scale10): new.
 	(ParseF): keep the digits in rax, scale on the x87.
 	(PrintFloat): find the 16 digits with Scale10.
