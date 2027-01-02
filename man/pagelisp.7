@@ -311,6 +311,26 @@ truncate a float toward zero.
 add floats in version 3;
 .BR ++ " and " \-\-
 integers.
+.PP
+.B "sqrt abs floor ceil round pow exp log sin cos tan min max"
+are newLISP's.
+All give floats but
+.BR abs ,
+which keeps its argument's type.
+.BI (log\  "x base" )
+takes a base;
+.BI (round\  "x digits" )
+rounds to the left of the point if
+.I digits
+is positive (to hundreds for 2) and keeps that many decimals if it is
+negative.
+.BR pow ", " exp " and the trigonometry"
+are the x87's, whose answers may differ from newLISP's in the last digit;
+.BR "sin cos tan" " lose accuracy as the argument grows, and give it back unchanged from"
+2^63 upward.
+.BR min ", " max " and " pow
+with no argument give 0.0, which is an error in newLISP.
+.PP
 Reading keeps at least 18 significant digits, so the value read is within
 one unit of the last place of the double, and printing is C's
 .BR %.16g ,

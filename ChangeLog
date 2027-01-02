@@ -1,5 +1,12 @@
 2027-01-02  David Walther
 
+	* amd64/pagelisp.S (PAGE3) (FMinF, FMaxF, FPowF, PowF, Exp2, Float1)
+	(FloatArg, FSqrt, FSin, FCos, FTan, FExp, FLog, Ln, FFloor, Floor)
+	(FCeil, FRound, FAbs): new.  (ArithF): (pow x) is x squared.
+	* lib/vi.lsp (vi:low): rename from vi:min; min is now a builtin.
+	* tests/nl/float.lsp: test them.
+	* man/pagelisp.7, docs/design.md: describe them.
+
 	* amd64/pagelisp.S (PAGE2) (FBitAnd, FBitOr, FBitXor, FBitNot, FShl)
 	(FShr): new.  (Arith): one argument is shifted by one.
 	* tests/nl/intops.lsp, tests/nl/intops.expect: test them.

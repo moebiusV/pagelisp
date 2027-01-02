@@ -139,9 +139,12 @@ Version 3, three pages (12,288 bytes): everything in version 2, and
   within one unit of the last place of a double;
   `+ - * / %` truncate a float.  Arithmetic is SSE2, which the bare-metal
   start turns on.
-  `inc`, `dec`, `integer?` and `number?` are newLISP's.
+  `inc`, `dec`, `integer?` and `number?` are newLISP's;
+- newLISP's `sqrt`, `abs`, `floor`, `ceil`, `round`, `pow`, `exp`, `log`,
+  `sin`, `cos`, `tan`, `min` and `max` (built), 575 bytes.  Apart from
+  `sqrt`, on the x87.
 
-The version 3 core is 8,499 bytes (8,818 with the boot code; 8,708 as a Linux
+The version 3 core is 9,292 bytes (9,611 with the boot code; 9,501 as a Linux
 ELF file).
 
 The library's text follows the interpreter in the image, and the reader reads

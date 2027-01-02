@@ -1,4 +1,6 @@
 1.0 (unreleased)
+  - Version 3 has newLISP's sqrt, abs, floor, ceil, round, pow, exp, log, sin,
+    cos, tan, min and max.
   - Versions 2 and 3 have newLISP's bit operators & | ^ ~ << >>.
   - Versions 2 and 3 have (*/ a b c), a*b/c with a 128-bit product.
   - Version 3 reads and prints floats with the x87, some 150 times faster and

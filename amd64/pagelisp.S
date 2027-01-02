@@ -3227,6 +3227,182 @@ ModF:	fldl	8(%rsp)				# fprem is exact
 	add	$8,%rsp
 	ret
 
+// pow min max: as add, through ArithF.  x to the y is two to the y log2 x.
+FMinF:	call	ArithF
+	minsd	8(%rsp),%xmm0
+	ret
+FMaxF:	call	ArithF
+	maxsd	8(%rsp),%xmm0
+	ret
+FPowF:	call	ArithF
+PowF:	sub	$8,%rsp
+	movsd	%xmm0,(%rsp)
+	fldl	16(%rsp)			# st: y
+	fldz
+	fucomip	%st(1),%st
+	jne	1f
+	jp	1f
+	fstp	%st(0)				# x to the nought is 1
+	fld1
+	jmp	6f
+1:	xor	%edx,%edx			# dl: negate the result
+	cmpq	$0,(%rsp)
+	jns	3f
+	fld	%st(0)				# x < 0: only for a whole y
+	frndint
+	fucomip	%st(1),%st
+	jne	3f				# else fyl2x gives a nan
+	fld	%st(0)
+	fmuls	kHalf(%rip)
+	fld	%st(0)
+	frndint
+	fucomip	%st(1),%st
+	setne	%dl				# y is odd
+	fstp	%st(0)
+	btrq	$63,(%rsp)
+3:	fldl	(%rsp)				# st: x, y
+	fyl2x
+	call	Exp2
+	test	%dl,%dl
+	jz	6f
+	fchs
+6:	fstpl	(%rsp)
+	movsd	(%rsp),%xmm0
+	add	$8,%rsp
+	ret
+kHalf:	.float	0.5
+
+// Exp2: st0 = two to the st0.
+Exp2:	fld	%st(0)
+	frndint					# st: n, y
+	fxch
+	fsub	%st(1),%st			# st: y - n, n
+	fucomi	%st(0),%st			# an infinite y: y - n is a nan
+	jnp	1f
+	fstp	%st(0)
+	fldz
+1:	f2xm1
+	fld1
+	faddp
+	fscale
+	fstp	%st(1)
+	ret
+
+// sqrt exp log sin cos tan floor ceil round: each is the code after a call to
+// Float1: st0 = the argument, and what is left there is the result.  Nothing
+// stays on the x87 while an argument is worked out.
+Float1:	call	FloatArg
+	pop	%rdx
+	call	*%rdx
+	jmp	PopFloat
+FloatArg:					# st0 = the next argument
+	call	*vNext(%rbp)
+	call	ToDouble
+	push	%rax
+	fldl	(%rsp)
+	pop	%rax
+	ret
+
+// (sqrt x): SSE2's is correctly rounded; the x87's would round twice.
+FSqrt:	call	*vNext(%rbp)
+	call	ToDouble
+	movq	%rax,%xmm0
+	sqrtsd	%xmm0,%xmm0
+	movq	%xmm0,%rax
+	jmp	BoxFloat
+FSin:	call	Float1
+	fsin
+	ret
+FCos:	call	Float1
+	fcos
+	ret
+FTan:	call	Float1
+	fptan
+	fstp	%st(0)
+	ret
+FExp:	call	Float1
+	fldl2e
+	fmulp
+	jmp	Exp2
+// (log x [base])
+FLog:	call	Float1
+	call	Ln
+	test	%esi,%esi
+	jns	1f
+	sub	$8,%rsp
+	fstpl	(%rsp)
+	call	FloatArg
+	call	Ln
+	fldl	(%rsp)
+	fdivp	%st,%st(1)			# ln x / ln base
+	add	$8,%rsp
+1:	ret
+Ln:	fldln2					# rounded to a double, so that
+	fxch					# two of them divide as doubles
+	fyl2x
+	push	%rax
+	fstpl	(%rsp)
+	fldl	(%rsp)
+	pop	%rax
+	ret
+FFloor:	call	Float1
+Floor:	push	$0x077f				# the control word: down
+	jmp	1f
+FCeil:	call	Float1
+	push	$0x0b7f				# up
+1:	fldcw	(%rsp)
+	frndint
+	movw	$0x037f,(%rsp)
+	fldcw	(%rsp)
+	pop	%rax
+	ret
+// (round x [digits]): digits > 0 rounds left of the point, halves up; < 0
+// keeps that many decimals.
+FRound:	call	Float1
+	xor	%eax,%eax
+	test	%esi,%esi
+	jns	1f
+	sub	$8,%rsp
+	fstpl	(%rsp)
+	call	Num
+	fldl	(%rsp)
+	add	$8,%rsp
+1:	push	$20				# held to -16 .. 20
+	pop	%rdx
+	cmp	%rdx,%rax
+	cmovg	%rdx,%rax
+	push	$-16
+	pop	%rdx
+	cmp	%rdx,%rax
+	cmovl	%rdx,%rax
+	push	%rax
+	mov	%eax,%edx
+	neg	%edx
+	call	Scale10
+	cmpq	$0,(%rsp)
+	js	2f
+	fadds	kHalf(%rip)
+	call	Floor
+	jmp	3f
+2:	frndint					# halves to even
+3:	pop	%rdx
+	jmp	Scale10
+
+// (abs x): of the type x is.
+FAbs:	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	1f
+	test	$2,%al
+	jz	1f
+	call	ToDouble
+	btr	$63,%rax
+	jmp	BoxFloat
+1:	call	IntOf
+	test	%rax,%rax
+	jns	2f
+	neg	%rax
+2:	jmp	JBoxInt
+
 ArithF:	test	%esi,%esi			# none: 0
 	js	1f
 	xor	%eax,%eax
@@ -3243,7 +3419,13 @@ ArithF:	test	%esi,%esi			# none: 0
 	push	%rax
 	fstpl	(%rsp)
 	jmp	8f
-2:	cmpl	$DivF,8(%rsp)
+2:	cmpl	$PowF,8(%rsp)
+	jne	5f
+	movsd	(%rsp),%xmm0			# (pow x) is x squared
+	mulsd	%xmm0,%xmm0
+	movsd	%xmm0,(%rsp)
+	jmp	6f
+5:	cmpl	$DivF,8(%rsp)
 	jne	3f
 	fld1					# 1 / x
 	fstpl	(%rsp)
@@ -3966,6 +4148,19 @@ kFunctionsInit:
 	builtin	FFloat, float
 	builtin	FFloatP, "float?"
 	builtin	FIntegerP, "integer?"
+	builtin	FSqrt, sqrt
+	builtin	FAbs, abs
+	builtin	FFloor, floor
+	builtin	FCeil, ceil
+	builtin	FRound, round
+	builtin	FPowF, pow
+	builtin	FExp, exp
+	builtin	FLog, log
+	builtin	FSin, sin
+	builtin	FCos, cos
+	builtin	FTan, tan
+	builtin	FMinF, min
+	builtin	FMaxF, max
 	.endif
 	builtin	FRest, rest
 	builtin	FCons, cons
