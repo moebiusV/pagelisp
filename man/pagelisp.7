@@ -76,11 +76,21 @@ A line is edited before it is read,
 after the prompt
 .B "> "
 if the console is a terminal.
-One wider than the screen scrolls sideways, with a highlighted
+All that is printed goes into the screen, on whose bottom row the line is
+typed; Enter moves it up, and what leaves the top goes into the terminal's
+scrollback.
+One wider than the screen scrolls sideways, with a
 .B <
 or
 .B >
 where more of it lies, and is shown whole when it is entered.
+Tab stops are every 4 columns.
+The editor is Lisp: the function in
+.BR $read\-line ,
+called with true if the reader is inside a string, whose string is the line.
+Where that is
+.BR nil ,
+or gives no string, a line is taken with no editing but Backspace.
 The keys are those of readline:
 .TP
 .BR ^A ", " ^E ", Home, End"
@@ -119,7 +129,7 @@ When it is full the oldest lines go, and the newest 4 KiB or so stay.
 Recalled lines are one at a time, also those of an expression typed over
 several.
 Input that is not a terminal is edited too, so control bytes in it are taken
-as keys.
+as keys, and what is typed is echoed.
 A character two columns wide misplaces the cursor, the bare machine takes the
 screen to be 80 columns wide, and a terminal resized is noticed at the next
 line.
@@ -223,6 +233,8 @@ and the arrows,
 and
 .BR ":w :q :q! :wq" ;
 ESC leaves insert mode.
+It has the screen to itself and scrolls its own text; leaving it puts back
+the screen as it was, and the terminal's scrollback is as before.
 A line is cut at the screen's edge, a file may be at most 30000 bytes, and a
 character of more than one byte does not show properly.
 .SS Macros (version 2)

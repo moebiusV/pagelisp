@@ -80,6 +80,8 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kMain, kLiveTable + (lMain - kTableInit)
 	.set	kDict, kLiveTable + (lDict - kTableInit)
 	.set	kTab, kLiveTable + (lTab - kTableInit)
+	.set	kRead, kLiveTable + (lRead - kTableInit)
+	.set	kLazy, kLiveTable + (lLazy - kTableInit)
 // After the table: where the next symbol goes, MAIN's tree, and the symbols.
 // A symbol made at run time has, before its name: 1 byte, not 0 if red; the
 // links left and right; for a context the tree of its symbols; its value.
@@ -150,6 +152,7 @@ Lisp:	mov	$kLiveNil,%ebp
 	movl	$kMain,kMain-4
 	mov	%ebp,kDict-4
 	mov	%ebp,kTab-4
+	mov	%ebp,kRead-4
 	movl	$kRoot+4,kTop
 	xor	%r15d,%r15d			# Intern creates
 	.ifdef	PAGE3
@@ -1565,9 +1568,15 @@ PutChar:push	%rdi
 	.endif
 	cmp	$'\r',%al
 	jne	1f
+	.ifdef	PAGE2
+	call	ConPut				# into the screen too
+	mov	$'\n',%al
+1:	jmp	ConPut
+	.else
 	call	RawPut
 	mov	$'\n',%al
 1:	jmp	RawPut
+	.endif
 
 // ---------------------------------------------------------------- memory
 
@@ -1662,6 +1671,8 @@ Copy:	test	%eax,%eax
 //	24 expression		given to Eval
 //	32 element		the body element being run in its place
 //	40 cursor		the cell of that element, to find any after it
+//	44 discarded		1: nothing will read the value, so push need
+//				not copy its list (PAGE2)
 //	48 saves		(symbol old symbol old ...)
 // A frame made while arguments are evaluated has only the first five.
 
@@ -1672,8 +1683,15 @@ Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 	jne	RetNil0
 	test	%esi,%esi
 	jns	Step				# a symbol needs no frame
+	.ifdef	PAGE2
+	xor	%edi,%edi
+EvalFlag:
+	push	%rbp
+	push	%rdi
+	.else
 	push	%rbp
 	push	$0
+	.endif
 	push	$0
 	push	%rsi
 	push	%rbp
@@ -1708,6 +1726,34 @@ Eval:	cmpb	$0,oState(%rbp)			# Eval(si): eax, owned
 	popq	oFrames(%rbp)
 	add	$48,%rsp
 	ret
+
+	.ifdef	PAGE2
+// EvalDrop(si): Eval, the value to be thrown away.  DropAx(ax) is EvalAx.
+DropAx:	push	%rsi
+	xchg	%eax,%esi
+	call	EvalDrop
+	pop	%rsi
+	ret
+EvalDrop:
+	cmpb	$0,oState(%rbp)
+	jne	RetNil0
+	test	%esi,%esi
+	jns	Step
+	push	$1
+	pop	%rdi
+	shl	$32,%rdi
+	jmp	EvalFlag
+
+// A discarded push gives not a copy of its list but this mark, a symbol no
+// program can write, holding the list's name.  Settle(ax): where the value is
+// wanted after all, the list.
+Settle:	cmp	$kLazy,%eax
+	jne	1f
+	mov	kLazy-4,%eax
+	mov	-4(%rax),%eax
+	jmp	*vCopy(%rbp)
+1:	ret
+	.endif
 
 CopyBox:cmp	%ebp,%eax
 	jae	2f				# a symbol
@@ -1870,10 +1916,18 @@ Body:	mov	%ebp,%eax
 	test	%eax,%eax
 	jns	2f
 	mov	(%rsi),%eax			# si stays at the cell
+	.ifdef	PAGE2
+	call	DropAx
+	.else
 	call	*vEvalAx(%rbp)
+	.endif
 	mov	4(%rsi),%esi			# the next one is read after
 	test	%esi,%esi
+	.ifdef	PAGE2
+	jns	Settle				# it became the last
+	.else
 	jns	LX2				# it became the last
+	.endif
 	call	*vFree(%rbp)
 	jmp	1b
 2:	mov	oFrames(%rbp),%rdi
@@ -2266,11 +2320,25 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 1:	push	%rax				# c
 	push	%rsi				# body
 	xchg	%eax,%esi
+	.ifdef	PAGE2
+	test	%esi,%esi			# a variable is tested where
+	js	9f				# it lies: a long list is not
+	cmp	vEnd(%rbp),%esi			# copied for every pass
+	jl	9f
+	cmpb	$0,oState(%rbp)
+	jne	9f
+	mov	-4(%rsi),%eax
+	call	*vFalsy(%rbp)
+	jbe	2f
+	jmp	7f
+9:
+	.endif
 	call	*vEval(%rbp)
 	call	*vFalsy(%rbp)
 	jbe	2f
 	call	*vFree(%rbp)
 	.ifdef	PAGE2
+7:
 	mov	24(%rsp),%rax
 	incq	24(%rsp)
 	call	BoxInt
@@ -2283,10 +2351,18 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 	jns	4f
 	call	*vFree(%rbp)
 	mov	(%rsi),%eax			# si stays at the cell
+	.ifdef	PAGE2
+	call	DropAx				# read only when the loop ends
+	.else
 	call	*vEvalAx(%rbp)
+	.endif
 	mov	4(%rsi),%esi			# the next one is read after
 	jmp	3b
 4:	mov	%eax,16(%rsp)
+	.ifdef	PAGE2
+	mov	kLazy-4,%edi			# whose push, if it was one
+	mov	%edi,20(%rsp)
+	.endif
 	pop	%rsi
 	pop	%rax
 	jmp	1b
@@ -2295,6 +2371,12 @@ FWhile:	call	*vNext(%rbp)				# (while c body...)
 	pop	%rax
 	.ifdef	PAGE2
 	pop	%rdx
+	cmp	$kLazy,%eax			# push's mark: copy its list
+	jne	8f
+	shr	$32,%rax
+	mov	-4(%rax),%eax
+	jmp	*vCopy(%rbp)
+8:
 	.endif
 	ret
 
@@ -2421,6 +2503,15 @@ FPush:	call	*vNext(%rbp)				# x
 	call	*vCons(%rbp)
 	pop	%rdi
 	mov	%eax,(%rdi)
+	.ifdef	PAGE2
+	mov	oFrames(%rbp),%rdi
+	testb	$1,44(%rdi)
+	jz	9f
+	mov	%esi,kLazy-4			# discarded: note the name
+	mov	$kLazy,%eax
+	ret
+9:
+	.endif
 	mov	-4(%rsi),%eax
 	jmp	*vCopy(%rbp)				# the list
 1:	pop	%rax
@@ -3761,11 +3852,10 @@ Base:	.long	0
 kHandlersEnd:
 	.ifdef	PAGE2
 // --------------------------------------------------------------- line editor
-// The KERNAL gets the keys and draws; here the line is changed.
+// The editor is Lisp: the function in $read-line, whose string is the line.
+// While that is nil, or gives no string, the KERNAL takes a plain one.
 //
-// ReadLine: r14 = a line typed at the console, ended by its CR or LF and a
-// NUL.  rsi the line, edx its length, ebx the cursor, r12 the line of the
-// history shown.  The lines typed lie before it, NUL ended, from HIST.
+// ReadLine: r14 = a line typed at the console, ended by a CR and a NUL.
 	.set	LINE_MAX, 0x4000
 ReadLine:
 	push	%rax
@@ -3773,114 +3863,21 @@ ReadLine:
 	push	%rdx
 	push	%rsi
 	push	%rdi
-	push	%r12
-	call	LineBegin
+	call	LineBegin			# rsi: where the line goes
 	mov	%esi,%r14d
-	mov	%esi,%r12d
-EdClear:xor	%edx,%edx
-EdEnd:	mov	%edx,%ebx
-EdShow:	call	LineShow
-EdKey:	call	LineKey
-	cmp	$'\r',%al
-	je	EdEnter
-	cmp	$'\n',%al
-	je	EdEnter
-	cmp	$127,%al			# backspace
-	je	EdBack
-	cmp	$8,%al
-	je	EdBack
-	cmp	$'\t',%al
-	je	EdTab
-	cmp	$' ',%al
-	jae	EdInsert
-	cmp	$1,%al				# ^A
-	je	EdHome
-	cmp	$2,%al				# ^B
-	je	EdLeft
-	cmp	$4,%al				# ^D
-	je	EdDel
-	cmp	$5,%al				# ^E
-	je	EdEnd
-	cmp	$6,%al				# ^F
-	je	EdRight
-	cmp	$11,%al				# ^K
-	je	EdKill
-	cmp	$14,%al				# ^N
-	je	EdDown
-	cmp	$16,%al				# ^P
-	je	EdUp
-	cmp	$21,%al				# ^U
-	je	EdStart
-	jmp	EdKey
-
-EdInsert:
-	cmp	$LINE_MAX,%edx			# full: this byte ends it
-	jae	EdEnter
-	call	EdPut
-	jmp	EdShow
-
-// Tab: $tab-completion, unless it is nil, is called with the word before the
-// cursor.  A string it gives is typed in; a list is shown; nil is a tab.
-EdTab:	cmp	%ebp,kTab-4
-	je	EdInsert
-	cmpb	$0,oInString(%rbp)
-	jne	EdInsert
-	mov	%ebx,%edi			# where the word starts
-1:	test	%edi,%edi
-	jz	2f
-	mov	-1(%rsi,%rdi),%al
-	cmp	$' ',%al
-	jbe	2f
-	cmp	$'(',%al
+	cmp	%ebp,kRead-4
 	je	2f
-	cmp	$')',%al
-	je	2f
-	cmp	$'"',%al
-	je	2f
-	cmp	$'\'',%al
-	je	2f
-	dec	%edi
-	jmp	1b
-2:	push	%r12				# evaluating keeps only ebx
-	push	%rsi				# ebp and ecx
-	push	%rdx
-	movzbl	oState(%rbp),%eax
-	push	%rax
-	mov	%ebx,%eax
-	sub	%edi,%eax
-	add	%rdi,%rsi
-	lea	SCRATCH(%rcx),%edi		# clear of the cells
-	push	%rdi
-	push	%rcx
-	mov	%eax,%ecx
-	rep	movsb
-	pop	%rcx
-	pop	%rsi
-	call	MakeString
-	push	%rax				# the word
-	mov	24(%rsp),%rsi			# the whole line
-	mov	16(%rsp),%rdx
-	lea	SCRATCH(%rcx),%edi
-	push	%rdi
-	push	%rcx
-	mov	%edx,%ecx
-	rep	movsb
-	pop	%rcx
-	pop	%rsi
-	call	MakeString
-	push	%rax
-	mov	%ebx,%eax			# ($tab-completion word line
-	call	BoxInt				# cursor)
-	lea	oEmpty(%rbp),%edx
+	movzbl	oState(%rbp),%eax		# evaluating keeps only ebx
+	push	%rax				# ebp and ecx
+	push	%rsi
+	mov	%ebp,%eax
+	cmpb	$0,oInString(%rbp)		# ($read-line instring)
+	je	1f
+	lea	oTrue(%rbp),%eax
+1:	lea	oEmpty(%rbp),%edx
 	call	*vCons(%rbp)
 	xchg	%eax,%edx
-	pop	%rax
-	call	*vCons(%rbp)
-	xchg	%eax,%edx
-	pop	%rax
-	call	*vCons(%rbp)
-	xchg	%eax,%edx
-	mov	$kTab,%eax
+	mov	$kRead,%eax
 	call	*vCons(%rbp)
 	push	%rax
 	movb	$0,oState(%rbp)
@@ -3891,163 +3888,46 @@ EdTab:	cmp	%ebp,kTab-4
 	xchg	%eax,%esi
 	call	*vFree(%rbp)			# the call
 	cmpb	$THROWN,oState(%rbp)
-	jne	3f
+	jne	1f
 	mov	oThrown(%rbp),%eax
 	call	*vFree(%rbp)
-3:	pop	%rax				# the answer
+1:	pop	%rax				# the answer
+	pop	%rsi
 	pop	%rdx
 	mov	%dl,oState(%rbp)		# an error in it is dropped
-	pop	%rdx
-	pop	%rsi
-	pop	%r12
 	cmp	%ebp,%eax
-	jne	4f
-	mov	$'\t',%al
-	jmp	EdInsert
-4:	push	%rax
-	test	%eax,%eax
-	js	7f
+	jae	2f
 	test	$1,%al
-	jz	9f
-	cmp	%ebp,%eax
-	jae	9f
-	push	%rsi
-	push	%rdx
-	call	Unpack2
-	mov	%esi,%eax			# from there
-	pop	%rdx
-	pop	%rsi
-	push	%r12
-	mov	%eax,%r12d
-	push	%rdi				# to there
-5:	cmp	(%rsp),%r12d
-	jae	6f
-	cmp	$LINE_MAX,%edx
-	jae	6f
-	mov	(%r12),%al
-	call	EdPut
-	inc	%r12d
-	jmp	5b
-6:	pop	%rdi
-	pop	%r12
-	jmp	9f
-7:	push	%rsi				# the candidates, on lines of
-	push	%rdx				# their own
+	jz	2f
 	push	%rax
-	mov	$'\r',%al
-	call	*vPutChar(%rbp)
-	pop	%rsi
-	call	PrintObject
-	mov	$'\r',%al
-	call	*vPutChar(%rbp)
-	call	LineFresh
-	pop	%rdx
-	pop	%rsi
-9:	pop	%rax
-	push	%rdx				# Free uses it
+	push	%rsi
+	call	Unpack2				# rsi to rdi: its bytes
+	mov	%edi,%edx
+	sub	%esi,%edx
+	pop	%rdi
+	push	%rcx
+	mov	%edx,%ecx
+	cmp	$LINE_MAX,%ecx
+	jbe	1f
+	mov	$LINE_MAX,%ecx
+	mov	%ecx,%edx
+1:	rep	movsb
+	pop	%rcx
+	pop	%rax
+	push	%rdx
 	call	*vFree(%rbp)
 	pop	%rdx
-	jmp	EdShow
-
-// Put al at the cursor.
-EdPut:	mov	%ebx,%edi
-1:	xchg	%al,(%rsi,%rdi)			# each one a place up
-	inc	%edi
-	cmp	%edx,%edi
-	jbe	1b
-	inc	%edx
-	inc	%ebx
-	ret
-
-EdHome:	xor	%ebx,%ebx
-	jmp	EdShow
-EdLeft:	call	EdPrev
-	jmp	EdShow
-EdRight:cmp	%edx,%ebx
-	jae	EdKey
-1:	inc	%ebx
-	cmp	%edx,%ebx
-	jae	EdShow
-	call	EdCont
-	je	1b
-	jmp	EdShow
-
-EdBack:	test	%ebx,%ebx
-	jz	EdKey
-	call	EdPrev
-EdDel:	cmp	%edx,%ebx			# the character at the cursor
-	jae	EdKey
-1:	call	EdCut
-	cmp	%edx,%ebx
-	jae	EdShow
-	call	EdCont
-	je	1b
-	jmp	EdShow
-EdStart:test	%ebx,%ebx
-	jz	EdShow
-	dec	%ebx
-	call	EdCut
-	jmp	EdStart
-EdKill:	mov	%ebx,%edx
-	jmp	EdShow
-
-EdUp:	cmp	$HIST,%r12d
-	jbe	EdKey
-	dec	%r12d				# onto the NUL before
-1:	cmp	$HIST,%r12d
-	jbe	EdRecall
-	cmpb	$0,-1(%r12)
-	je	EdRecall
-	dec	%r12d
-	jmp	1b
-EdDown:	cmp	%esi,%r12d
-	jae	EdKey
-1:	inc	%r12d
-	cmpb	$0,-1(%r12)
-	jne	1b
-EdRecall:
-	xor	%edx,%edx
-	cmp	%esi,%r12d			# past the newest: empty
-	je	EdEnd
-1:	mov	(%r12,%rdx),%al
-	cmp	$'\t',%al
-	je	2f
-	cmp	$' ',%al			# its CR, LF or NUL
-	jb	EdEnd
-2:	mov	%al,(%rsi,%rdx)
-	inc	%edx
-	jmp	1b
-
-EdEnter:call	LineEnd
-	pop	%r12
+	mov	%r14d,%esi
+	jmp	3f
+2:	mov	%r14d,%esi
+	call	LinePlain			# edx: its length
+3:	mov	$'\r',%al
+	call	LineEnd
 	pop	%rdi
 	pop	%rsi
 	pop	%rdx
 	pop	%rbx
 	pop	%rax
-	ret
-
-// Move the cursor back one character.
-EdPrev:	test	%ebx,%ebx
-	jz	2f
-1:	dec	%ebx
-	jz	2f
-	call	EdCont
-	je	1b
-2:	ret
-// ZF if the byte at the cursor continues a character.
-EdCont:	mov	(%rsi,%rbx),%al
-	and	$0xc0,%al
-	cmp	$0x80,%al
-	ret
-// Remove the byte at the cursor.
-EdCut:	mov	%ebx,%edi
-1:	mov	1(%rsi,%rdi),%al
-	mov	%al,(%rsi,%rdi)
-	inc	%edi
-	cmp	%edx,%edi
-	jb	1b
-	dec	%edx
 	ret
 	.endif
 
@@ -4254,6 +4134,12 @@ lDict:	.ascii	"$dict"
 	.byte	0
 	.long	0				# what Tab calls
 lTab:	.ascii	"$tab-completion"
+	.byte	0
+	.long	0				# what reads a line
+lRead:	.ascii	"$read-line"
+	.byte	0
+	.long	0				# the list of a discarded push
+lLazy:	.ascii	" push"
 	.endif
 kTableEnd:
 	.byte	0				# ends the last name

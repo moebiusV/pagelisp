@@ -1,4 +1,9 @@
 1.0 (unreleased)
+  - The screen is what is printed: lines scroll into the terminal's
+    scrollback, and the prompt stays at the bottom.  vi puts the screen back
+    when it leaves.
+  - The line editor is Lisp, in $read-line.  Tab stops are every 4 columns.
+  - Faster: push, and while on a list variable, no longer copy the list.
   - Versions 2 and 3 have (exit) and (reboot).  ^D on an empty line now halts
     the bare machine, as it leaves on Linux.
   - Version 3 has newLISP's parse (also named split), which without a

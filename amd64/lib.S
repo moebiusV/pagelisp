@@ -10,6 +10,7 @@
 	.incbin	"lib/pagelisp.lsp"
 	.ifdef	PAGE2
 	.incbin	"lib/pagelisp2.lsp"
+	.incbin	"lib/edit.lsp"
 	.endif
 	.ifdef	PAGE3
 	.incbin	"lib/pagelisp3.lsp"

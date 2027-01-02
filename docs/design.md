@@ -280,11 +280,12 @@ lambda list the leading symbol is not counted, so index 0 is the parameters.
 
 ## The screen is the buffer
 
-Decided (2027-01-02), not yet built; details tbd.  All that is printed goes
-into the screen's memory, where `peek` and `poke` reach any line that shows.
-A line that scrolls off the top goes into the terminal's scrollback, and
-nothing edits it after that.  Enter moves the line typed up, and an empty
-line starts at the bottom.  The line editor, in Lisp, works on that memory.
+All that is printed goes into the screen's memory, where `peek` and `poke`
+reach any line that shows.  A line that scrolls off the top goes into the
+terminal's scrollback, and nothing edits it after that.  Enter moves the line
+typed up, and an empty line starts at the bottom.  The line editor, in Lisp
+(`lib/edit.lsp`), works on that memory.  A program that takes the screen, as
+`vi` does, scrolls its own text and puts the screen back when it leaves.
 A cell is four bytes: the character's code point in three, and in the fourth
 a colour byte of CGA's kind, 4 bits of foreground and 4 of background, from
 CGA's 16 colours (Turbo Pascal's too), in CGA's order.  Colour byte 0 is the
@@ -293,9 +294,6 @@ It must be possible to draw DOS EDIT's screen in exactly its colours, so
 the colours are sent as 24-bit values; Turbo Pascal's scheme comes second.  `peek`
 and `poke` of text turn cells into UTF-8 and back.  Combining marks and
 two-column characters: details tbd.
-
-Today's screen is apart from what is printed: a program pokes it, and the
-first `read-key` clears the terminal.
 
 ## KERNAL, cached vector font, and RGBA text screen
 

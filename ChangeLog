@@ -1,5 +1,16 @@
 2027-01-02  David Walther
 
+	* lib/edit.lsp: new; the line editor.
+	* amd64/pagelisp.S (ReadLine): call $read-line; remove the Ed routines.
+	(FPush): where the value is discarded, mark it instead of copying.
+	(EvalDrop, DropAx, Settle): new.  (Body, FWhile): use them.
+	(FWhile): test a variable without copying it.
+	* amd64/kernal.S (ConPut): new; all output goes into the screen.
+	(Fresh, LinePlain): new.  (LineKey, LineShow, LineFresh): remove.
+	* lib/vi.lsp: save the screen and put it back.
+	* amd64/lib.S, Makefile.in: add edit.lsp.
+	* tests/nl/push.lsp: new.
+
 	* lib/pagelisp3.lsp (parse): with no separator give newLISP's tokens.
 	Read the string in place.
 	* tests/nl/parse.lsp, tests/nl/parse.expect: tokens.

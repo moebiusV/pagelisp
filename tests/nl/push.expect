@@ -1,0 +1,50 @@
+(set (quote r) (list))
+()
+(push 1 r)
+(1)
+(begin (push 2 r))
+(2 1)
+(begin (push 3 r) (length r))
+3
+(set (quote i) 0)
+0
+(while (< i 3) (push i r) (++ i))
+3
+r
+(2 1 0 3 2 1)
+(set (quote i) 0)
+0
+(while (< i 3) (++ i) (push i r))
+(3 2 1 2 1 0 3 2 1)
+(set (quote i) 0)
+0
+(while (< i 0) (push i r))
+nil
+(set (quote i) 0)
+0
+(while (< i 2) (++ i) (if true (push i r)))
+(2 1 3 2 1 2 1 0 3 2 1)
+(define (f x) (push x r))
+(lambda (x) (push x r))
+(f 7)
+(7 2 1 3 2 1 2 1 0 3 2 1)
+(begin (f 8) r)
+(8 7 2 1 3 2 1 2 1 0 3 2 1)
+(list (f 9))
+((9 8 7 2 1 3 2 1 2 1 0 3 2 1))
+(set (quote i) 0)
+0
+(while (< i 2) (++ i) (f i))
+(2 1 9 8 7 2 1 3 2 1 2 1 0 3 2 1)
+(catch (push 4 r))
+(4 2 1 9 8 7 2 1 3 2 1 2 1 0 3 2 1)
+(cond (true (push 5 r) (first r)))
+5
+(length (begin (push 6 r)))
+19
+(map f (list 1 2))
+((1 6 5 4 2 1 9 8 7 2 1 3 2 1 2 1 0 3 2 1) (2 1 6 5 4 2 1 9 8 7 2 1 3 2 1 2 1 0 3 2 1))
+(begin (apply push (list 1 r)) r)
+(2 1 6 5 4 2 1 9 8 7 2 1 3 2 1 2 1 0 3 2 1)
+r
+(2 1 6 5 4 2 1 9 8 7 2 1 3 2 1 2 1 0 3 2 1)

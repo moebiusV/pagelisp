@@ -6,13 +6,11 @@
 // LINUX defined for Linux.  Every routine keeps all registers but those it
 // returns in.  RawGet and RawPut come from boot.S or linux.S.
 //
-// A line wider than the screen scrolls sideways, with < and > where more of
-// it lies, and is written whole when it ends.
-//
+//	ConPut:     al to the console, and into the screen at CURSOR
 //	LineBegin:  rsi = where the next line goes
-//	LineKey:    al = the next key; arrows and friends as control bytes
-//	LineShow:   show the line of edx bytes at rsi, the cursor before byte ebx
-//	LineEnd:    the line is done: end it with al and a NUL, keep it
+//	LinePlain:  a line typed with no editing, to rsi; edx its length
+//	LineEnd:    the line of edx bytes at rsi is done: end it with al and a
+//		    NUL, and show it
 //	ScreenKey:  show the screen, and al = the next key
 //
 //	PokeText:   rsi = ecx bytes for rdi; on the screen, UTF-8 into cells
@@ -31,20 +29,18 @@
 
 	.code64
 	.text
-	.globl	LineBegin, LineKey, LineShow, LineEnd, ScreenKey, HIST
-	.globl	LineFresh, PokeText, PeekText, Bye, Reboot
+	.globl	LineBegin, LinePlain, LineEnd, ScreenKey
+	.globl	PokeText, PeekText, Bye, Reboot, ConPut
 	.globl	FileRead, FileDone, FileWrite
 
 // The console's memory, 64 KiB at one address on every platform, above the
 // image and below 2 GiB so that 32 bits reach it: on the bare machine the RAM
 // just above the stack.  Programs peek and poke the screen's part of it.
 	.set	REGION, 0x7fe80000
-	.set	kNext, REGION			# where the next line goes
-	.set	kLength, REGION+4		# of the line shown
-	.set	kCursor, REGION+8		# in bytes
+	.set	LINE, REGION+0x9000		# the line being typed
 	.set	kWidth, REGION+12		# of the screen, in columns
 	.set	kTty, REGION+16			# 1: a terminal, made raw
-	.set	kScroll, REGION+20		# columns off the left edge
+	.set	kEditing, REGION+20		# 1: a line is being typed
 	.set	kSaved, REGION+32		# its settings
 	.set	kRaw, REGION+96			# and raw ones
 	.set	kOn, REGION+24			# 1: the screen is showing
@@ -52,24 +48,26 @@
 	.set	ROWS, CURSOR+2			# and the screen's size
 	.set	COLS, CURSOR+3
 	.set	COLOUR, CURSOR+4		# the default colour byte
-	.set	SCREEN, REGION+0x1000		# a program's
-	// The bare machine has 127K here and a screen of 25 by 80, so SEEN and
-	// SHADOW lie in what that leaves of SCREEN.
+	.set	SCREEN, REGION+0x1000		# all that shows
+	// The bare machine has 127K here and a screen of 25 by 80, so SEEN lies
+	// in what that leaves of SCREEN.
 	.ifdef	LINUX
 	.set	SCREEN_CELLS, 50*160
 	.set	SEEN, REGION+0x1c000		# what of it has been drawn
-	.set	SHADOW, REGION+0x24000		# the line as it is shown
-	.set	REGION_BYTES, 0x28000
+	.set	REGION_BYTES, 0x24000
 	.else
 	.set	SCREEN_CELLS, 25*80
 	.set	SEEN, REGION+0x3000
-	.set	SHADOW, REGION+0x5000
 	.endif
 	.set	SCREEN_END, SCREEN+4*SCREEN_CELLS
 	.set	DOS_EDIT, 0x17			# light grey on blue
-	.set	HIST, REGION+0x9000		# the lines typed, NUL ended
-	.set	HIST_END, REGION+0xb000		# no line starts past this
-	.set	HIST_KEEP, 0x1000		# of the newest, kept when full
+	.set	kLive, CURSOR+8			# 1: a terminal shows the screen
+	.set	kMute, CURSOR+9			# 1: into the screen only
+	.set	kEsc, CURSOR+10			# in an escape sequence
+	.set	kPend, CURSOR+11		# bytes of a character to come
+	.set	kCode, CURSOR+12		# and what has come of it
+	.set	kAt, CURSOR+16			# where the terminal's cursor is
+	.set	kSize, CURSOR+18		# of the screen as it was set up
 	.set	kTexts, REGION+28		# where the next file's text goes
 // Past the console's: 32 KiB for programs, then the texts of files being read.
 	.set	BUFFER, REGION+0x10000
@@ -139,6 +137,7 @@ Cooked:	cmpb	$1,kTty
 // Bye(al = the status): leave.  Reboot is the same here, with status 0.
 Reboot:	xor	%eax,%eax
 Bye:	call	Cooked
+	call	Restore
 	movzbl	%al,%edi
 	mov	$60,%eax
 	syscall
@@ -192,48 +191,48 @@ LineBegin:
 	xor	%r9d,%r9d
 	syscall
 	.endif
-	movl	$HIST,kNext
 	movl	$TEXTS,kTexts
 	movb	$0,kOn
-	movw	$0,CURSOR
 	movb	$DOS_EDIT,COLOUR
-	xor	%eax,%eax
-	mov	$SCREEN,%edi
-	mov	$SCREEN_CELLS,%ecx
-	rep	stosl
+	movw	$0,kSize
+	movl	$0,kLive			# and kMute, kEsc, kPend
 1:	movl	$80,kWidth
-	movl	$0,kLength
-	movl	$0,kCursor
-	movl	$0,kScroll
+	movb	$1,kEditing
 	.ifdef	LINUX
 	call	Raw
 	.endif
 	call	Size
-	cmpb	$0,kOn				# a program drew: go below it
+	mov	ROWS,%ax			# rows and columns
+	cmp	kSize,%ax
 	je	1f
+	mov	%ax,kSize
+	call	Fresh
+1:	cmpb	$0,kOn				# a program drew: go below it
+	je	1f
+	call	Draw
 	movb	$0,kOn
 	movzbl	ROWS,%eax
+	dec	%eax
+	mov	%al,CURSOR
+	movb	$0,CURSOR+1
+	inc	%eax
 	mov	$1,%edx
 	call	At
-	call	Newline
-1:	call	Prompt
-	// Full: the oldest lines go.  Those that start in the last HIST_KEEP
-	// bytes slide down.  Not at Enter: the line is still being read then.
-	mov	kNext,%esi
-	cmp	$HIST_END,%esi
-	jb	3f
-	lea	-HIST_KEEP(%rsi),%ecx
-1:	cmpb	$0,-1(%rcx)			# to where a line starts
-	je	2f
-	inc	%ecx
-	jmp	1b
-2:	sub	%ecx,%esi			# the bytes kept
-	xchg	%esi,%ecx
-	mov	$HIST,%edi
-	rep	movsb
-	mov	%edi,kNext
-	mov	%edi,%esi
-3:	pop	%r11
+	mov	CURSOR,%ax
+	mov	%ax,kAt
+	mov	$'\r',%al
+	call	ConPut
+	mov	$'\n',%al
+	call	ConPut
+1:	call	Sync
+	cmpl	$0x7fffffff,kWidth		# a prompt, if there is a screen
+	je	1f
+	mov	$'>',%al
+	call	ConPut
+	mov	$' ',%al
+	call	ConPut
+1:	mov	$LINE,%esi
+	pop	%r11
 	pop	%r10
 	pop	%r9
 	pop	%r8
@@ -382,25 +381,41 @@ Escape:	call	Waiting
 	jmp	Key
 Arrows:	.byte	'A',16, 'B',14, 'C',6, 'D',2, 'H',1, 'F',5, 0
 
-// Something was printed under the line: show it again below.
-LineFresh:
-	movl	$0,kLength
-	movl	$0,kScroll
-	jmp	Prompt
-
-// A key for the line editor: ^D on an empty line leaves, and on Linux ^C.
-LineKey:
-	call	Key
-	jc	1f
+// A line with no editing but backspace: ^D on an empty one leaves.
+LinePlain:
+	push	%rax
+	xor	%edx,%edx
+1:	call	Key
+	jc	1b				# an arrow or the like
+	cmp	$'\r',%al
+	je	4f
+	cmp	$'\n',%al
+	je	4f
 	.ifdef	LINUX
 	cmp	$3,%al
 	je	Quit
 	.endif
 	cmp	$4,%al
-	jne	1f
-	cmpl	$0,kLength
-	je	Quit
-1:	ret
+	jne	2f
+	test	%edx,%edx
+	jz	Quit
+	jmp	1b
+2:	cmp	$127,%al
+	je	3f
+	cmp	$8,%al
+	je	3f
+	cmp	$0x1000,%edx
+	jae	1b
+	mov	%al,(%rsi,%rdx)
+	inc	%edx
+	call	RawPut
+	jmp	1b
+3:	test	%edx,%edx
+	jz	1b
+	dec	%edx
+	jmp	1b
+4:	pop	%rax
+	ret
 
 // A key for a program, which has the screen it has poked shown first.
 ScreenKey:
@@ -412,13 +427,19 @@ ScreenKey:
 	.ifdef	LINUX
 	call	Raw
 	.endif
-	call	Draw
+	cmpb	$0,kEditing			# a program's key: the screen
+	jne	1f				# is its own
+	movb	$1,kOn
+1:	call	Draw
 	call	Key
 	.ifdef	LINUX
 	jc	1f
 	cmp	$3,%al				# ^C
 	je	Quit
-1:	call	Cooked
+1:	cmpb	$1,kEditing			# a line being typed stays raw
+	je	2f
+	call	Cooked
+2:
 	.endif
 	pop	%r8
 	pop	%rdi
@@ -464,6 +485,13 @@ At:	push	%rsi
 	mov	$'H',%al
 	jmp	RawPut
 
+// Sync: Draw, if anything can be showing it.
+Sync:	cmpb	$0,kLive
+	jne	Draw
+	cmpb	$0,kOn
+	jne	Draw
+	ret
+
 // Bring the terminal up to date with SCREEN, and put its cursor at CURSOR.
 // SEEN holds each cell as it was drawn: a blank for a control, and the default
 // colour filled in, so that a changed default repaints.
@@ -472,20 +500,7 @@ Draw:	push	%rbx
 	push	%rbp
 	push	%r9
 	movzbl	COLOUR,%ebp
-	cmpb	$0,kOn
-	jne	1f
-	movb	$1,kOn
-	mov	%ebp,%eax
-	call	Colour
-	mov	$Erase,%esi			# in the default's background
-	call	Puts
-	mov	%ebp,%eax
-	shl	$24,%eax
-	or	$' ',%eax
-	mov	$SEEN,%edi
-	mov	$SCREEN_CELLS,%ecx
-	rep	stosl
-1:	movzbl	ROWS,%eax
+	movzbl	ROWS,%eax
 	movzbl	COLS,%edi
 	imul	%edi,%eax			# cells
 	mov	%eax,%esi
@@ -540,18 +555,294 @@ Draw:	push	%rbx
 10:	call	PutRune
 5:	inc	%ecx
 	jmp	2b
-6:	mov	$Plain,%esi
-	call	Puts
+6:	cmp	$-1,%r9d			# nothing drawn, and the
+	jne	11f				# cursor where it was: silence
+	mov	CURSOR,%ax
+	cmp	kAt,%ax
+	je	12f
+11:	mov	%ebp,%eax			# what is printed next is in
+	call	Colour				# the default
+	mov	CURSOR,%ax
+	mov	%ax,kAt
 	movzbl	CURSOR,%eax
 	movzbl	CURSOR+1,%edx
 	inc	%eax
 	inc	%edx
 	call	At
+12:
 	pop	%r9
 	pop	%rbp
 	pop	%rbx
 	ret
 Erase:	.asciz	"\033[2J"
+
+// The screen, blank, with the cursor on its bottom row and what the terminal
+// showed in its scrollback.  Where there is no terminal, the top row.
+Fresh:	push	%rbx
+	xor	%eax,%eax
+	mov	$SCREEN,%edi
+	mov	$SCREEN_CELLS,%ecx
+	rep	stosl
+	movzbl	COLOUR,%eax
+	shl	$24,%eax
+	or	$' ',%eax
+	mov	$SEEN,%edi
+	mov	$SCREEN_CELLS,%ecx
+	rep	stosl
+	movw	$0,CURSOR
+	.ifdef	LINUX
+	mov	kTty,%al
+	mov	%al,kLive
+	test	%al,%al
+	jz	9f
+	.else
+	movb	$1,kLive
+	.endif
+	movzbl	COLOUR,%eax
+	call	Colour
+	mov	$NoTabs,%esi
+	call	Puts
+	mov	$5,%ebx				# a stop every 4 columns
+1:	movzbl	COLS,%eax
+	cmp	%eax,%ebx
+	ja	2f
+	mov	$1,%eax
+	mov	%ebx,%edx
+	call	At
+	mov	$SetTab,%esi
+	call	Puts
+	add	$4,%ebx
+	jmp	1b
+2:	mov	$CSI,%esi			# scroll no further down than
+	call	Puts				# the screen goes
+	mov	$'1',%al
+	call	RawPut
+	mov	$';',%al
+	call	RawPut
+	movzbl	ROWS,%eax
+	call	PutNum
+	mov	$'r',%al
+	call	RawPut
+	movzbl	ROWS,%eax
+	mov	$1,%edx
+	call	At
+	movzbl	ROWS,%ebx
+3:	call	Newline
+	dec	%ebx
+	jnz	3b
+	mov	$Erase,%esi
+	call	Puts
+	movzbl	ROWS,%eax
+	mov	$1,%edx
+	call	At
+	movzbl	ROWS,%eax
+	dec	%eax
+	mov	%al,CURSOR
+9:	mov	CURSOR,%ax
+	mov	%ax,kAt
+	pop	%rbx
+	ret
+NoTabs:	.asciz	"\033[3g"
+SetTab:	.asciz	"\033H"
+
+	.ifdef	LINUX
+// Leaving: the terminal's own colours, and all of it scrolls again.
+Restore:
+	cmpb	$1,kLive
+	jne	1f
+	push	%rax
+	push	%rsi
+	mov	$Reset,%esi
+	call	Puts
+	pop	%rsi
+	pop	%rax
+1:	ret
+Reset:	.asciz	"\033[m\033[r\033[999;1H\r\n"
+	.endif
+
+// ConPut(al): send it, and put it in the screen as the terminal will show it.
+ConPut:	cmpb	$0,Begun(%rip)			# no screen yet
+	je	RawPut
+	push	%rax
+	push	%rbx
+	push	%rcx
+	push	%rdx
+	push	%rsi
+	push	%rdi
+	movzbl	%al,%ebx
+	cmpb	$0,kEsc				# an escape sequence takes no
+	jne	Escaped				# room
+	cmp	$27,%bl
+	jne	1f
+	movb	$1,kEsc
+	jmp	Send
+1:	cmpb	$0,kPend
+	je	2f
+	mov	%ebx,%eax
+	and	$0xc0,%al
+	cmp	$0x80,%al
+	jne	2f
+	mov	kCode,%eax			# one more byte of a character
+	shl	$6,%eax
+	and	$0x3f,%ebx
+	or	%ebx,%eax
+	mov	%eax,kCode
+	or	$0x80,%bl
+	mov	%ebx,%eax
+	call	Out
+	decb	kPend
+	jnz	Done
+	mov	kCode,%ebx
+	call	Place
+	jmp	Done
+2:	movb	$0,kPend
+	cmp	$'\r',%bl
+	jne	3f
+	movb	$0,CURSOR+1
+	jmp	Send
+3:	cmp	$'\n',%bl
+	jne	4f
+	call	Down
+	jmp	Send
+4:	cmp	$8,%bl
+	jne	5f
+	cmpb	$0,CURSOR+1
+	je	Send
+	decb	CURSOR+1
+	jmp	Send
+5:	cmp	$'\t',%bl
+	jne	6f
+	mov	CURSOR+1,%al
+	or	$3,%al
+	inc	%al
+	cmp	COLS,%al
+	jb	7f
+	mov	COLS,%al
+	dec	%al
+7:	mov	%al,CURSOR+1
+	jmp	Send
+6:	cmp	$32,%bl
+	jb	Send
+	cmp	$127,%bl
+	je	Send
+	jb	8f
+	cmp	$0xc0,%bl
+	jb	Send				# a stray byte
+	call	Room
+	mov	%ebx,%eax
+	call	Out
+	movb	$1,kPend
+	and	$0x1f,%eax
+	cmp	$0xe0,%bl
+	jb	9f
+	movb	$2,kPend
+	mov	%ebx,%eax
+	and	$0x0f,%eax
+	cmp	$0xf0,%bl
+	jb	9f
+	movb	$3,kPend
+	mov	%ebx,%eax
+	and	$0x07,%eax
+9:	mov	%eax,kCode
+	jmp	Done
+8:	call	Room
+	mov	%ebx,%eax
+	call	Out
+	call	Place
+	jmp	Done
+Escaped:
+	cmpb	$1,kEsc				# ESC [ runs to a letter
+	jne	1f
+	movb	$0,kEsc
+	cmp	$'[',%bl
+	jne	Send
+	movb	$2,kEsc
+	jmp	Send
+1:	cmp	$'@',%bl
+	jb	Send
+	movb	$0,kEsc
+Send:	mov	%ebx,%eax
+	call	Out
+Done:	mov	CURSOR,%ax
+	mov	%ax,kAt
+	pop	%rdi
+	pop	%rsi
+	pop	%rdx
+	pop	%rcx
+	pop	%rbx
+	pop	%rax
+	ret
+// Out(al): to the terminal, unless muted.
+Out:	cmpb	$0,kMute
+	je	RawPut
+	ret
+// Room for a character at CURSOR: the terminal there, and past the last
+// column onto the next row.
+Room:	mov	CURSOR,%ax
+	cmp	kAt,%ax				# a program moved it
+	je	1f
+	mov	%ax,kAt
+	cmpb	$1,kLive
+	jne	1f
+	movzbl	CURSOR,%eax
+	movzbl	CURSOR+1,%edx
+	inc	%eax
+	inc	%edx
+	call	At
+1:	mov	CURSOR+1,%al
+	cmp	COLS,%al
+	jb	2f
+	movb	$0,CURSOR+1
+	call	Down
+	cmpb	$1,kLive
+	jne	2f
+	mov	$27,%al				# ESC E: a new line
+	call	Out
+	mov	$'E',%al
+	call	Out
+2:	ret
+// Place(ebx = a code point): into the cell at CURSOR, which is drawn.
+Place:	movzbl	CURSOR,%eax
+	movzbl	COLS,%ecx
+	imul	%ecx,%eax
+	movzbl	CURSOR+1,%ecx
+	add	%ecx,%eax
+	mov	%ebx,SCREEN(,%rax,4)
+	movzbl	COLOUR,%ecx
+	shl	$24,%ecx
+	or	%ebx,%ecx
+	mov	%ecx,SEEN(,%rax,4)
+	incb	CURSOR+1
+	ret
+// The next row, the screen scrolling up if there is none.
+Down:	movzbl	CURSOR,%eax
+	inc	%eax
+	cmp	ROWS,%al
+	jae	1f
+	mov	%al,CURSOR
+	ret
+1:	call	Sync				# what was poked is seen
+	movzbl	COLS,%edx			# cells in a row
+	movzbl	ROWS,%eax
+	dec	%eax
+	imul	%edx,%eax			# cells that move
+	mov	$SCREEN,%edi
+	xor	%ecx,%ecx			# blank
+	call	2f
+	mov	$SEEN,%edi
+	movzbl	COLOUR,%ecx
+	shl	$24,%ecx
+	or	$' ',%ecx
+2:	push	%rax
+	push	%rcx
+	lea	(%rdi,%rdx,4),%esi
+	mov	%eax,%ecx
+	rep	movsl
+	pop	%rax				# the blank
+	mov	%edx,%ecx
+	rep	stosl
+	pop	%rax
+	ret
 
 // Send the code point in ebx as UTF-8.  Uses eax.
 PutRune:mov	%ebx,%eax
@@ -760,22 +1051,6 @@ Encode:	mov	%ebx,%eax
 3:	stosb
 	ret
 
-// eax = columns of the ecx bytes at rsi: all but UTF-8 continuations.
-Columns:push	%rcx
-	push	%rsi
-	xor	%eax,%eax
-	jrcxz	3f
-1:	testb	$0x80,(%rsi)
-	jz	2f
-	testb	$0x40,(%rsi)
-	jz	4f
-2:	inc	%eax
-4:	inc	%rsi
-	loop	1b
-3:	pop	%rsi
-	pop	%rcx
-	ret
-
 Newline:mov	$'\r',%al
 	call	RawPut
 	mov	$'\n',%al
@@ -806,218 +1081,48 @@ Mark:	.asciz	"> "
 
 ClearLine:
 	.asciz	"\r\033[K"
-Reverse:.asciz	"\033[7m"
-Plain:	.asciz	"\033[m"
 
-// ESC [ eax cl, unless eax is 0.
-Move:	test	%eax,%eax
-	jz	1f
-	push	%rsi
-	mov	$CSI,%esi
-	call	Puts
-	pop	%rsi
-	call	PutNum
-	mov	%cl,%al
-	call	RawPut
-1:	ret
-
-// The screen shows one row: the columns from kScroll, one fewer than it is
-// wide, so that the terminal never wraps.
-LineShow:
-	push	%rax
-	push	%rcx
-	push	%rdx
-	push	%rsi
-	push	%rdi
-	push	%r8
-	push	%r9
-	push	%r10
-	push	%r11
-	mov	%edx,%r9d			# the length
-	mov	kWidth,%r10d
-	sub	$3,%r10d			# the line's, past the prompt
-	mov	%r9d,%ecx
-	call	Columns
-	mov	%eax,%edi			# of the line
-	mov	%ebx,%ecx
-	call	Columns				# eax: before the cursor
-	// Where to start (edx): where we were, if the cursor shows there.
-	xor	%edx,%edx
-	cmp	%r10d,%edi
-	jbe	3f
-	mov	kScroll,%r11d
-	mov	%eax,%edx
-	sub	%r11d,%edx			# the cursor's column
-	jl	2f
-	jg	1f
-	test	%r11d,%r11d			# under the <
-	jnz	2f
-1:	mov	%r10d,%ecx			# the last it may be in
-	lea	(%r11,%r10),%r8d
-	cmp	%r8d,%edi
-	jbe	1f
-	sub	$2,%ecx				# left of the >
-1:	cmp	%ecx,%edx
-	mov	%r11d,%edx
-	jle	3f
-2:	mov	%r10d,%ecx			# else half a screen back
-	shr	$1,%ecx
-	mov	%eax,%edx
-	sub	%ecx,%edx
-	jns	3f
-	xor	%edx,%edx
-3:	sub	%edx,%eax
-	mov	%eax,%r8d			# the cursor's screen column
-	cmp	kScroll,%edx
-	jne	Redraw
-	// Typing at the end: only the new byte, if the rest is as it was.
-	mov	kLength,%ecx			# the screen's
-	mov	%r9d,%eax
-	sub	%ecx,%eax
-	cmp	$1,%eax
-	ja	Redraw
-	cmp	%ebx,kCursor
-	je	1f
-	test	%eax,%eax
-	jz	Redraw
-1:	push	%rsi
-	push	%rdi
-	mov	$SHADOW,%edi
-	test	%ecx,%ecx			# sets ZF if nothing to compare
-	repe	cmpsb
-	pop	%rdi
-	pop	%rsi
-	jne	Redraw
-	test	%eax,%eax
-	jz	Shown				# nothing changed
-	cmp	%r9d,%ebx
-	jne	Redraw
-	mov	kLength,%ecx
-	cmp	%ecx,kCursor
-	jne	Redraw
-	mov	-1(%rsi,%r9),%al
-	mov	%al,SHADOW(%rcx)
-	cmp	$'\t',%al
-	jne	1f
-	cmpl	$0x7fffffff,kWidth
-	je	1f
-	mov	$' ',%al
-1:	call	RawPut
-	jmp	Shown
-Redraw:	mov	%edx,kScroll
-	push	%rsi
-	mov	$ClearLine,%esi
-	call	Puts
-	pop	%rsi
-	call	Prompt
-	// edi and edx: the columns of the line where < and > go, if they do.
-	mov	%edx,%ecx
-	add	%r10d,%ecx			# the first column past
-	cmp	%ecx,%edi
-	mov	$-1,%edi
-	jbe	1f
-	lea	-1(%rcx),%edi
-1:	xchg	%edi,%edx
-	test	%edi,%edi
-	jnz	1f
-	dec	%edi
-1:	xor	%ecx,%ecx			# the byte
-	push	%r8
-	mov	$-1,%r8d			# and its character's column
-	xor	%r11d,%r11d			# 1: it shows
-2:	cmp	%r9d,%ecx
-	jae	6f
-	mov	(%rsi,%rcx),%al
-	mov	%al,SHADOW(%rcx)
-	inc	%ecx
-	mov	%al,%ah
-	and	$0xc0,%ah
-	cmp	$0x80,%ah
-	je	3f
-	inc	%r8d
-	xor	%r11d,%r11d
-	mov	$'<',%ah
-	cmp	%edi,%r8d
-	je	5f
-	mov	$'>',%ah
-	cmp	%edx,%r8d
-	je	5f
-	mov	%r8d,%r11d
-	sub	kScroll,%r11d
-	cmp	%r10d,%r11d
-	setb	%r11b
-3:	test	%r11b,%r11b
-	jz	2b
-	cmp	$'\t',%al			# one column, as counted
-	jne	4f
-	mov	$' ',%al
-4:	call	RawPut
-	jmp	2b
-5:	push	%rsi
-	mov	$Reverse,%esi
-	call	Puts
-	mov	%ah,%al
-	call	RawPut
-	mov	$Plain,%esi
-	call	Puts
-	pop	%rsi
-	jmp	2b
-6:	mov	$'\r',%al
-	call	RawPut
-	pop	%rax
-	cmpl	$0x7fffffff,kWidth
-	je	1f
-	add	$2,%eax				# the prompt
-1:	mov	$'C',%cl
-	call	Move
-Shown:	mov	%r9d,kLength
-	mov	%ebx,kCursor
-	pop	%r11
-	pop	%r10
-	pop	%r9
-	pop	%r8
-	pop	%rdi
-	pop	%rsi
-	pop	%rdx
-	pop	%rcx
-	pop	%rax
-	ret
-
-// The line ends: al after it, then a NUL.  An empty one is not kept.
+// The line ends: al after it, then a NUL.  It is written again, whole, in
+// place of whatever showed it being typed.
 LineEnd:push	%rax
-	push	%rbx
-	mov	%edx,%ebx			# the cursor to its end
-	call	LineShow
+	push	%rcx
 	mov	%al,(%rsi,%rdx)
 	movb	$0,1(%rsi,%rdx)
-	push	%rcx				# if it did not all show,
-	mov	%edx,%ecx			# write it out whole
-	call	Columns
-	add	$2,%eax				# and the prompt
-	cmp	kWidth,%eax
-	jb	2f
+	cmpl	$0x7fffffff,kWidth		# no terminal: it was echoed
+	jne	5f
+	movb	$1,kMute
+	jmp	2f
+5:	mov	$ClearLine,%ecx
 	push	%rsi
-	mov	$ClearLine,%esi
+	mov	%ecx,%esi
 	call	Puts
 	pop	%rsi
-	call	Prompt
-	xor	%ecx,%ecx
-1:	mov	(%rsi,%rcx),%al
-	call	RawPut
+2:	movb	$0,CURSOR+1
+	mov	CURSOR,%ax
+	mov	%ax,kAt
+	cmpl	$0x7fffffff,kWidth
+	je	3f
+	mov	$'>',%al
+	call	ConPut
+	mov	$' ',%al
+	call	ConPut
+3:	xor	%ecx,%ecx
+1:	cmp	%edx,%ecx
+	jae	4f
+	mov	(%rsi,%rcx),%al
+	call	ConPut
 	inc	%ecx
-	cmp	%edx,%ecx
-	jb	1b
-2:	pop	%rcx
-	call	Newline
-	test	%edx,%edx
-	jz	1f
-	lea	2(%rsi,%rdx),%eax
-	mov	%eax,kNext
-1:
+	jmp	1b
+4:	movb	$0,kMute
+	mov	$'\r',%al
+	call	ConPut
+	mov	$'\n',%al
+	call	ConPut
+	movb	$0,kEditing
 	.ifdef	LINUX
 	call	Cooked
 	.endif
-	pop	%rbx
+	pop	%rcx
 	pop	%rax
 	ret
 

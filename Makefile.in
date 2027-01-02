@@ -22,7 +22,7 @@ PROGRAMS = amd64/sectorlisp amd64/pagelisp amd64/pagelisp2 amd64/pagelisp3
 NEWLISP = newlisp
 NL_TESTS = basic lambda memory sector crawl catch tail number string empty bound
 # Tests only version 2 can pass.
-NL2_TESTS = macro lib pick anaphor setq context delete intops
+NL2_TESTS = macro lib pick anaphor setq context delete intops push
 # And version 3.
 NL3_TESTS = float parse
 TESTS = test1 test2 eval10 eval15 meta
@@ -131,7 +131,7 @@ endef
 amd64/lib.o: amd64/lib.S lib/pagelisp.lsp
 	$(AS) -o $@ amd64/lib.S
 
-amd64/lib2.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp
+amd64/lib2.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp lib/edit.lsp
 	$(AS) --defsym PAGE2=1 -o $@ amd64/lib.S
 
 # The KERNAL: the console side of line editing, not counted toward a page.
@@ -165,7 +165,7 @@ amd64/pagelisp2.bin: amd64/boot.o amd64/kernal.o amd64/pagelisp2.o amd64/lib2.o
 	$(call check-bare,amd64/pagelisp2.o,8192)
 	$(call check-handlers,amd64/pagelisp2.o)
 
-amd64/lib3.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp
+amd64/lib3.o: amd64/lib.S lib/edit.lsp lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp
 	$(AS) --defsym PAGE2=1 --defsym PAGE3=1 -o $@ amd64/lib.S
 
 # Version 3, three pages: version 2 and floating point.
@@ -409,7 +409,7 @@ endif
 install: all
 	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(mandir)/man7
 	cp x86/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin
-	cp lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp lib/vi.lsp $(DESTDIR)$(pkgdatadir)/lib
+	cp lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp lib/vi.lsp lib/edit.lsp $(DESTDIR)$(pkgdatadir)/lib
 	cp man/pagelisp.7 $(DESTDIR)$(mandir)/man7/pagelisp.7
 ifneq (@PAGELISP_IMAGE@@AMD64_IMAGE@,)
 	mkdir -p $(DESTDIR)$(pkgdatadir)/amd64
@@ -433,6 +433,7 @@ uninstall:
 	rm -f $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin $(DESTDIR)$(mandir)/man7/pagelisp.7
 	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp $(DESTDIR)$(pkgdatadir)/lib/pagelisp2.lsp
 	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp3.lsp $(DESTDIR)$(pkgdatadir)/lib/vi.lsp
+	rm -f $(DESTDIR)$(pkgdatadir)/lib/edit.lsp
 	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp.bin $(DESTDIR)$(pkgdatadir)/amd64/sectorlisp.bin
 	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp2.bin $(DESTDIR)$(pkgdatadir)/amd64/pagelisp3.bin
 	rm -f $(DESTDIR)$(bindir)/pagelisp $(DESTDIR)$(bindir)/pagelisp2 $(DESTDIR)$(bindir)/pagelisp3
