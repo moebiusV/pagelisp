@@ -1,1 +1,1 @@
-(list (poke $screen "abc") (peek $screen 3) (peek $screen) (poke $screen 65) (peek $screen 3))(peek $cursor 4)(list (read-key) (read-key) (read-key) (read-key))x[Ay
+(list (poke $text "abc") (peek $text 3) (peek $text) (poke $text 65) (peek $text 3))(peek $cursor 4)(list (read-key) (read-key) (read-key) (read-key))x[Ay

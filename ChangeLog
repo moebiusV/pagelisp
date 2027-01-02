@@ -1,5 +1,8 @@
 2027-01-01  David Walther
 
+	* lib/pagelisp2.lsp: $screen is now $text; $pixels, nil so far.
+	* man/pagelisp.7, docs/design.md, tests: update.
+
 	* amd64/pagelisp.S (PAGE2): (FPeek, FPoke, FReadKey): new.
 	* amd64/kernal.S (ScreenKey, Draw, Size, Waiting): new.  (Key): ESC
 	alone is a key.  One console address on both platforms.
