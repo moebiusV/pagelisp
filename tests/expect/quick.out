@@ -1493,6 +1493,12 @@ nil
 (println "=11 " (length "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"))
 =11 100
 100
+(list (poke $screen "abc") (peek $screen 3) (peek $screen) (poke $screen 65) (peek $screen 3))
+(true "abc" 97 true "Abc")
+(peek $cursor 4)
+"\000\000\025P"
+(list (read-key) (read-key) (read-key) (read-key))
+Abc(120 16 27 121)
 (println "=END")
 =END
 "=END"

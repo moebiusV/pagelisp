@@ -187,7 +187,7 @@ ifeq (@PAGELISP_IMAGE@,)
 	@echo "SKIP quickcheck: no qemu-system-x86_64 or x86-64 assembler"
 else
 	@cat $(QUICK_TESTS:%=tests/nl/%.lsp) | tr '\n' '\r' > tests/quick.keys
-	@cat tests/edit.keys >> tests/quick.keys
+	@cat tests/edit.keys tests/console.keys >> tests/quick.keys
 	@printf '(println "=END")\r' >> tests/quick.keys
 	@if tests/drive -w '$(BOOTED)' -a "$$(printf '=END\r')" tests/quick.keys \
 	    $(AMD64_RUN)amd64/pagelisp3.bin 2> tests/quick.log \
@@ -197,7 +197,7 @@ else
 	else echo "FAIL quickcheck (tests/quick.out, tests/quick.log)"; exit 1; fi
 endif
 
-check: check-x86 check-amd64 check-amd64-bare check-pagelisp check-pagelisp-bare check-pagelisp2 check-pagelisp2-bare check-pagelisp3 check-pagelisp3-bare check-usb
+check: quickcheck check-x86 check-amd64 check-amd64-bare check-pagelisp check-pagelisp-bare check-pagelisp2 check-pagelisp2-bare check-pagelisp3 check-pagelisp3-bare check-usb
 
 # pagelisp's transcript of tests/nl/NAME.lsp must be what newlisp prints for
 # the same lines, or tests/nl/NAME.expect where the two are meant to differ.

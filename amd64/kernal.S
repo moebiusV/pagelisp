@@ -13,18 +13,19 @@
 //	LineKey:    al = the next key; arrows and friends as control bytes
 //	LineShow:   show the line of edx bytes at rsi, the cursor before byte ebx
 //	LineEnd:    the line is done: end it with al and a NUL, keep it
+//	ScreenKey:  show the screen, and al = the next key
+//
+// A program's screen is rows * columns bytes at SCREEN; a byte past 127 shows
+// as that less 128, highlighted.  It is drawn when a key is waited for.
 
 	.code64
 	.text
-	.globl	LineBegin, LineKey, LineShow, LineEnd, HIST
+	.globl	LineBegin, LineKey, LineShow, LineEnd, ScreenKey, HIST
 
-// The console's memory, 64 KiB above the image, its address below 2 GiB so
-// that 32 bits reach it: on the bare machine the RAM just above the stack.
-	.ifdef	LINUX
-	.set	REGION, 0x7ff80000
-	.else
+// The console's memory, 64 KiB at one address on every platform, above the
+// image and below 2 GiB so that 32 bits reach it: on the bare machine the RAM
+// just above the stack.  Programs peek and poke the screen's part of it.
 	.set	REGION, 0x7fe80000
-	.endif
 	.set	kNext, REGION			# where the next line goes
 	.set	kLength, REGION+4		# of the line shown
 	.set	kCursor, REGION+8		# in bytes
@@ -33,11 +34,19 @@
 	.set	kScroll, REGION+20		# columns off the left edge
 	.set	kSaved, REGION+32		# its settings
 	.set	kRaw, REGION+96			# and raw ones
-	.set	SHADOW, REGION+0x1000		# what is on the screen
-	.set	HIST, REGION+0x5000		# the lines typed, NUL ended
-	.set	HIST_END, REGION+0x7000		# no line starts past this
+	.set	kOn, REGION+24			# 1: the screen is showing
+	.set	CURSOR, REGION+0x100		# bytes: row, column,
+	.set	ROWS, CURSOR+2			# and the screen's size
+	.set	COLS, CURSOR+3
+	.set	SCREEN, REGION+0x1000		# a program's
+	.set	SEEN, REGION+0x3000		# what of it has been drawn
+	.set	SCREEN_MAX, 0x2000
+	.set	SHADOW, REGION+0x5000		# the line as it is shown
+	.set	HIST, REGION+0x9000		# the lines typed, NUL ended
+	.set	HIST_END, REGION+0xb000		# no line starts past this
 
 Begun:	.byte	0
+Held:	.byte	0, 0				# a key read too far, if 1
 
 	.ifdef	LINUX
 // ioctl(0, esi, rdx): eax, negative if it failed.
@@ -125,6 +134,12 @@ LineBegin:
 	syscall
 	.endif
 	movl	$HIST,kNext
+	movb	$0,kOn
+	movw	$0,CURSOR
+	xor	%eax,%eax
+	mov	$SCREEN,%edi
+	mov	$SCREEN_MAX,%ecx
+	rep	stosb
 1:	movl	$80,kWidth
 	movl	$0,kLength
 	movl	$0,kCursor
@@ -132,7 +147,15 @@ LineBegin:
 	.ifdef	LINUX
 	call	Raw
 	.endif
-	call	Prompt
+	call	Size
+	cmpb	$0,kOn				# a program drew: go below it
+	je	1f
+	movb	$0,kOn
+	movzbl	ROWS,%eax
+	mov	$1,%edx
+	call	At
+	call	Newline
+1:	call	Prompt
 	mov	kNext,%esi
 	pop	%r11
 	pop	%r10
@@ -144,28 +167,102 @@ LineBegin:
 	pop	%rax
 	ret
 
-// A key: ESC [ and ESC O sequences become the control bytes of the editor.
-LineKey:
-	call	RawGet
+// The screen's size, for programs: 25 by 80 unless a terminal says.
+Size:	movw	$25+80*256,ROWS
+	.ifdef	LINUX
+	cmpb	$1,kTty
+	jne	2f
+	mov	$0x5413,%esi			# TIOCGWINSZ
+	mov	$kRaw,%edx
+	call	Ioctl
+	test	%eax,%eax
+	js	2f
+	movzwl	kRaw,%eax			# rows, to 50
+	cmp	$50,%eax
+	jbe	1f
+	mov	$50,%al
+1:	test	%al,%al
+	jz	2f
+	mov	%al,ROWS
+	movzwl	kRaw+2,%eax			# columns, to 160
+	cmp	$160,%eax
+	jbe	1f
+	mov	$160,%eax
+1:	cmp	$8,%al
+	jb	2f
+	mov	%al,COLS
+2:
+	.endif
+	ret
+
+// al = the next byte typed.
+Get:	cmpb	$0,Held+1
+	je	RawGet
+	movb	$0,Held+1
+	mov	Held,%al
+	ret
+
+// ZF clear if a byte comes in about a twentieth of a second: an escape
+// sequence's next one does, a person's after ESC does not.
+Waiting:cmpb	$0,Held+1
+	jne	2f
+	push	%rax
+	push	%rcx
+	push	%rdx
+	.ifdef	LINUX
+	push	%rsi
+	push	%rdi
+	push	%r11
+	mov	$7,%eax				# poll
+	mov	$Poll,%edi
+	mov	$1,%esi
+	mov	$50,%edx
+	syscall
+	test	%eax,%eax
+	pop	%r11
+	pop	%rdi
+	pop	%rsi
+	.else
+	mov	$0x3fd,%dx
+	mov	$100000,%ecx
+1:	in	%dx,%al
+	test	$1,%al
+	jnz	3f
+	pause
+	loop	1b
+3:
+	.endif
+	pop	%rdx
+	pop	%rcx
+	pop	%rax
+2:	ret
+	.ifdef	LINUX
+Poll:	.long	0
+	.word	1, 0				# POLLIN
+	.endif
+
+// al = the next key: ESC [ and ESC O sequences become the control bytes of
+// the editor, and then carry is set.
+Key:	call	Get
 	cmp	$27,%al
 	je	Escape
-	.ifdef	LINUX
-	cmp	$3,%al				# ^C
-	je	Bye
-	cmp	$4,%al				# ^D on an empty line
-	jne	1f
-	cmpl	$0,kLength
-	je	Bye
-	.endif
-1:	ret
-Escape:	call	RawGet
+1:	clc
+	ret
+Escape:	call	Waiting
+	jz	9f				# ESC alone
+	call	Get
 	cmp	$'[',%al
 	je	1f
 	cmp	$'O',%al
-	jne	LineKey				# not one we know
+	je	1f
+	mov	%al,Held			# ESC, then this
+	movb	$1,Held+1
+9:	mov	$27,%al
+	clc
+	ret
 1:	push	%rdx
 	xor	%edx,%edx			# the number before the end
-2:	call	RawGet
+2:	call	Get
 	cmp	$'0',%al
 	jb	3f
 	cmp	$'9',%al
@@ -188,11 +285,9 @@ Escape:	call	RawGet
 	je	6f
 	cmp	$8,%dl
 	je	6f
-	cmp	$3,%dl				# delete
-	jne	7f
-	mov	$4,%al
-	cmpl	$0,kLength
-	jne	6f
+	mov	$4,%al				# 3~ delete
+	cmp	$3,%dl
+	je	6f
 	jmp	7f
 4:	push	%rsi
 	mov	$Arrows,%esi
@@ -204,11 +299,162 @@ Escape:	call	RawGet
 	mov	-1(%rsi),%al
 	pop	%rsi
 6:	pop	%rdx
+	stc
 	ret
 8:	pop	%rsi
-7:	pop	%rdx
-	jmp	LineKey
+7:	pop	%rdx				# not one we know
+	jmp	Key
 Arrows:	.byte	'A',16, 'B',14, 'C',6, 'D',2, 'H',1, 'F',5, 0
+
+// A key for the line editor: ^C, and ^D on an empty line, leave.
+LineKey:
+	call	Key
+	.ifdef	LINUX
+	jc	1f
+	cmp	$3,%al
+	je	Bye
+	cmp	$4,%al
+	jne	1f
+	cmpl	$0,kLength
+	je	Bye
+	.endif
+1:	ret
+
+// A key for a program, which has the screen it has poked shown first.
+ScreenKey:
+	push	%rcx
+	push	%rdx
+	push	%rsi
+	push	%rdi
+	push	%r8
+	.ifdef	LINUX
+	call	Raw
+	.endif
+	call	Draw
+	call	Key
+	.ifdef	LINUX
+	jc	1f
+	cmp	$3,%al				# ^C
+	je	Bye
+1:	call	Cooked
+	.endif
+	pop	%r8
+	pop	%rdi
+	pop	%rsi
+	pop	%rdx
+	pop	%rcx
+	ret
+
+// Send eax in decimal.  Uses rdx and r8.
+PutNum:	push	%rax
+	push	%rbx
+	mov	$10,%ebx
+	xor	%r8d,%r8d
+1:	xor	%edx,%edx
+	div	%ebx
+	push	%rdx
+	inc	%r8d
+	test	%eax,%eax
+	jnz	1b
+2:	pop	%rax
+	add	$'0',%al
+	call	RawPut
+	dec	%r8d
+	jnz	2b
+	pop	%rbx
+	pop	%rax
+	ret
+
+CSI:	.asciz	"\033["
+
+// Put the terminal's cursor at row eax, column edx, both from 1.
+At:	push	%rsi
+	mov	$CSI,%esi
+	call	Puts
+	pop	%rsi
+	push	%rdx
+	call	PutNum
+	mov	$';',%al
+	call	RawPut
+	mov	(%rsp),%eax
+	call	PutNum
+	pop	%rdx
+	mov	$'H',%al
+	jmp	RawPut
+
+// Bring the terminal up to date with SCREEN, and put its cursor at CURSOR.
+Draw:	cmpb	$0,kOn
+	jne	1f
+	movb	$1,kOn
+	mov	$Erase,%esi
+	call	Puts
+	mov	$SEEN,%edi
+	mov	$SCREEN_MAX,%ecx
+	mov	$' ',%al
+	rep	stosb
+1:	movzbl	ROWS,%eax
+	movzbl	COLS,%edi
+	imul	%edi,%eax			# cells
+	mov	%eax,%esi
+	xor	%ecx,%ecx			# the cell
+	mov	$-1,%edi			# where the terminal's cursor is
+2:	cmp	%esi,%ecx
+	jae	6f
+	mov	SCREEN(%rcx),%al
+	mov	%al,%ah
+	and	$0x7f,%ah			# controls show as blanks
+	cmp	$32,%ah
+	jb	3f
+	cmp	$127,%ah
+	jne	4f
+3:	and	$0x80,%al
+	or	$' ',%al
+4:	cmp	SEEN(%rcx),%al
+	je	5f
+	mov	%al,SEEN(%rcx)
+	cmp	%ecx,%edi
+	je	7f
+	push	%rax
+	mov	%ecx,%eax
+	xor	%edx,%edx
+	movzbl	COLS,%edi
+	div	%edi
+	inc	%eax
+	inc	%edx
+	call	At
+	pop	%rax
+7:	lea	1(%rcx),%edi
+	push	%rax				# past a row's end the
+	mov	%edi,%eax			# terminal waits: move it
+	xor	%edx,%edx
+	push	%rcx
+	movzbl	COLS,%ecx
+	div	%ecx
+	pop	%rcx
+	test	%edx,%edx
+	jnz	8f
+	mov	$-1,%edi
+8:	pop	%rax
+	test	%al,%al
+	jns	9f
+	push	%rsi
+	mov	$Reverse,%esi
+	call	Puts
+	and	$0x7f,%al
+	call	RawPut
+	mov	$Plain,%esi
+	call	Puts
+	pop	%rsi
+	jmp	5f
+9:	call	RawPut
+5:	inc	%ecx
+	jmp	2b
+6:	movzbl	CURSOR,%eax
+	movzbl	CURSOR+1,%edx
+	inc	%eax
+	inc	%edx
+	jmp	At
+Erase:	.asciz	"\033[2J"
 
 // eax = columns of the ecx bytes at rsi: all but UTF-8 continuations.
 Columns:push	%rcx
@@ -261,31 +507,15 @@ Plain:	.asciz	"\033[m"
 
 // ESC [ eax cl, unless eax is 0.
 Move:	test	%eax,%eax
-	jz	3f
-	push	%rax
-	mov	$27,%al
-	call	RawPut
-	mov	$'[',%al
-	call	RawPut
-	pop	%rax
-	push	%rbx
-	mov	$10,%ebx
-	xor	%r8d,%r8d
-1:	xor	%edx,%edx
-	div	%ebx
-	push	%rdx
-	inc	%r8d
-	test	%eax,%eax
-	jnz	1b
-2:	pop	%rax
-	add	$'0',%al
-	call	RawPut
-	dec	%r8d
-	jnz	2b
+	jz	1f
+	push	%rsi
+	mov	$CSI,%esi
+	call	Puts
+	pop	%rsi
+	call	PutNum
 	mov	%cl,%al
 	call	RawPut
-	pop	%rbx
-3:	ret
+1:	ret
 
 // The screen shows one row: the columns from kScroll, one fewer than it is
 // wide, so that the terminal never wraps.

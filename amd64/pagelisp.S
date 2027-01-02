@@ -228,6 +228,62 @@ Delim:	cmp	$'!',%dl			# CF=1 iff <= ' '
 1:	ret
 
 	.ifdef	PAGE2
+// ------------------------------------------------------------ memory and keys
+
+// (peek address [bytes]): the byte there, or a string of that many.
+FPeek:	call	Num
+	push	%rax
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	je	1f
+	call	IntOf
+	cmp	$STRING_MAX,%rax
+	ja	2f
+	pop	%rsi
+	lea	SCRATCH(%rcx),%edi		# clear of the cells it makes
+	push	%rdi
+	push	%rcx
+	mov	%eax,%ecx
+	rep	movsb
+	pop	%rcx
+	pop	%rsi
+	jmp	MakeString
+1:	pop	%rax
+	movzbl	(%rax),%eax
+	jmp	BoxInt
+2:	pop	%rax
+	jmp	TooLong
+
+// (poke address byte-or-string): put it there.
+FPoke:	call	Num
+	push	%rax
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	1f
+	test	$1,%al
+	jz	1f
+	call	*vChars(%rbp)
+	mov	%edi,%eax
+	sub	%esi,%eax
+	pop	%rdi
+	push	%rcx
+	mov	%eax,%ecx
+	rep	movsb
+	pop	%rcx
+	jmp	RetT0
+1:	call	IntOf
+	pop	%rdi
+	cmpb	$0,oState(%rbp)			# not a number: nothing
+	jne	LX6
+	mov	%al,(%rdi)
+	jmp	RetT0
+
+// (read-key): the next key, once the screen shows what was poked.
+FReadKey:
+	call	ScreenKey
+	movzbl	%al,%eax
+	jmp	BoxInt
+
 // --------------------------------------------------------------- line editor
 // The KERNAL gets the keys and draws; here the line is changed.
 //
@@ -3717,6 +3773,9 @@ kFunctionsInit:
 	builtin	FSym, sym
 	builtin	FSymbols, "$symbols"
 	builtin	FDelete, delete
+	builtin	FPeek, peek
+	builtin	FPoke, poke
+	builtin	FReadKey, "read-key"
 	.endif
 	.ifdef	PAGE3
 	builtin	FAddF, add

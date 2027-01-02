@@ -108,6 +108,39 @@ as keys.
 A character two columns wide misplaces the cursor, the bare machine takes the
 screen to be 80 columns wide, a terminal resized is noticed at the next line, and completion with Tab is to come (details
 tbd).
+.SS Memory, keys and the screen (versions 2 and 3)
+.BI (peek\  address )
+is the byte there, and
+.BI (peek\  "address n" )
+a string of
+.I n
+bytes.
+.BI (poke\  "address x" )
+puts a byte, or the bytes of a string, there.
+Nothing checks the address.
+.B (read\-key)
+waits for a key and gives its byte;
+arrow keys, Home, End and Delete come as 16, 14, 2, 6 (up, down, left,
+right), 1, 5 and 4, and ESC alone as 27.
+.PP
+The screen is an array of bytes at
+.BR $screen ,
+one a cell, row after row; a byte of 128 or more shows as that less 128,
+highlighted, and a control byte as a blank.
+At
+.B $cursor
+are four bytes: the cursor's row and column, which a program sets, and the
+screen's rows and columns (at most 50 by 160; 25 by 80 if there is no
+terminal to ask).
+What has been poked is drawn when
+.B (read\-key)
+waits.
+Cells of more than one byte and colours: details tbd.
+.PP
+.B peek
+is not newLISP's, and newLISP's
+.B read\-key
+does not change arrow keys.
 .SS Macros (version 2)
 .B define\-macro lambda\-macro args
 .PP

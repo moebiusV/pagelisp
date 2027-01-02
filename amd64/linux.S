@@ -29,7 +29,7 @@ phdr:	.long	1				# e_flags / p_type: load
 	.quad	ehdr + 1			# p_vaddr
 	.quad	0				# p_paddr
 	.quad	kEnd - ehdr - 1			# p_filesz
-	.quad	kEnd - ehdr + 0x100000		# p_memsz: room for symbols
+	.quad	kEnd - ehdr + 0x70000		# p_memsz: room for symbols
 	.quad	0				# p_align
 
 _start:	push	$9				# mmap

@@ -1,5 +1,14 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2): (FPeek, FPoke, FReadKey): new.
+	* amd64/kernal.S (ScreenKey, Draw, Size, Waiting): new.  (Key): ESC
+	alone is a key.  One console address on both platforms.
+	* amd64/linux.S: 448 KiB for symbols.
+	* lib/pagelisp2.lsp: $screen, $cursor.
+	* Makefile.in (check): run quickcheck.
+	* tests/console.keys: new.
+	* man/pagelisp.7, docs/design.md, NEWS, README.md: update.
+
 	* amd64/kernal.S: prompt "> " on a screen.
 	* tests/drive.c (-a): send the input at once, wait for END only.
 	(print_line): drop the prompt.

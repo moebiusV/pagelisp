@@ -1,4 +1,7 @@
 (global (quote zero?) (quote empty?) (quote map) (quote filter) (quote clean) (quote fold) (quote pick) (quote dup) (quote extend) (quote ++) (quote --) (quote inc) (quote dec) (quote term) (quote symbols) (quote $dict) (quote mod))
+(global (quote $screen) (quote $cursor))
+(set (quote $screen) 2145914880)
+(set (quote $cursor) 2145911040)
 (context (quote pagelisp))
 (define (map f l) (let ((m (args)) (r (quote ())) (o (quote ()))) (while l (cond (m (let ((h (list (pop l))) (n (quote ())) (x nil)) (while m (set (quote x) (pop m)) (and x (begin (push (first x) h -1) (push (rest x) n -1)))) (set (quote m) n) (push (apply f h) r))) (true (push (f (pop l)) r)))) (while r (push (pop r) o)) o))
 (define (filter p l) (let ((r (quote ())) (o (quote ())) (x nil)) (while l (set (quote x) (pop l)) (cond ((p x) (push x r)))) (while r (push (pop r) o)) o))
