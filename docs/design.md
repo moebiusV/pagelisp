@@ -8,7 +8,8 @@ One page is **4,096 bytes** of code and constants.  The project is a
 historical what-if recreation — **what if the Commodore 64 had used Lisp
 instead of BASIC as its built-in language?** — aiming for a pleasant-to-use,
 boot-to-REPL Lisp in one page (version 1) or two pages (8,192 bytes,
-version 2, matching C64 BASIC V2's 8 KB ROM).
+version 2, matching C64 BASIC V2's 8 KB ROM).  Version 3, three pages, adds
+floating point.
 
 Page 1 holds everything the program needs to run, whatever file it is
 written in: the boot code (`boot.S`) on bare metal, or the ELF header and
@@ -72,11 +73,6 @@ Version 2, two pages: everything in version 1, and
   with `new`, the `:` operator and listing `MAIN`'s symbols: details tbd;
 - the red-black symbol trees (built), one for each context, and newLISP's
   `delete`;
-- floating point (built): newLISP's `add`, `sub`, `mul`, `div`, `mod`,
-  `float` and `float?`, on IEEE doubles.  Numbers are read and printed (as
-  `%.16g`) correctly rounded, by integer arithmetic on numbers of 4,096 bits;
-  `+ - * / %` truncate a float.  Arithmetic is SSE2, which the bare-metal
-  start turns on;
 - `define-macro`;
 - `setq`, as newLISP's (built): a builtin, so that `(args)`, `$it` and
   `$idx` in a value are the caller's.  (It was to be written with
@@ -95,15 +91,15 @@ Version 2, two pages: everything in version 1, and
 - `pick`, which is newLISP's `select` renamed (built);
 - `dup`, `extend`, `++`, `--`, `inc`, `dec` and `mod`, as newLISP's (built).
   `extend` and the increments take a symbol; other places (`(++ (first l))`):
-  details tbd.  `inc` and `dec` are newLISP's, on floats; `++` and `--` on
-  integers;
+  details tbd.  `inc` and `dec` are `++` and `--`, on integers (on floats
+  in version 3);
 - more string and math functions (which ones: details tbd).
 
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 7,872 bytes
-(8,191 with the boot code; 8,080 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 5,955 bytes
+(6,274 with the boot code; 6,163 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -112,6 +108,18 @@ also reads `lib/pagelisp2.lsp`, which holds the list, string and number
 functions above.  A later page may build some in.  In version 2 the
 library's own names are in the context `pagelisp`, so that a function passed
 to it cannot be confused by them, though scope is dynamic.
+
+Version 3, three pages (12,288 bytes): everything in version 2, and
+
+- floating point (built): newLISP's `add`, `sub`, `mul`, `div`, `mod`,
+  `float` and `float?`, on IEEE doubles.  Numbers are read and printed (as
+  `%.16g`) correctly rounded, by integer arithmetic on numbers of 4,096 bits;
+  `+ - * / %` truncate a float.  Arithmetic is SSE2, which the bare-metal
+  start turns on.
+  `inc`, `dec`, `integer?` and `number?` are newLISP's.
+
+The version 3 core is 7,872 bytes (8,191 with the boot code; 8,080 as a Linux
+ELF file).
 
 The library's text follows the interpreter in the image, and the reader reads
 it from memory before it reads the console, much as newLISP runs the source
@@ -284,6 +292,8 @@ each glyph into a flat RAM coverage cache `(glyph_count × cell_w × cell_h)`
 (1-bit mask, or 8-bit alpha coverage from 2×2/4×4 supersampling for smooth
 edges at any DPI).  Runtime text output is an 80×25 (or resolution-sized)
 cell grid that can be peeked and poked with **`fg`, `bg`, and `alpha`**
+(the cursor, too, is to be a variable of the console that can be peeked and
+poked: details tbd)
 colours:
 
 - **Opaque `bg` (`bg.a == 255`):** blend `fg` over `bg` by `(cov * fg.a) >> 8`

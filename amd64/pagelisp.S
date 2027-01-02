@@ -152,6 +152,7 @@ Lisp:	mov	$kLiveNil,%ebp
 	mov	%ebp,kDict-4
 	movl	$kRoot+4,kTop
 	xor	%r15d,%r15d			# Intern creates
+	.ifdef	PAGE3
 	fninit					# floating point
 	mov	%cs,%eax			# on the bare machine, SSE
 	test	$3,%al				# is ours to turn on
@@ -160,6 +161,7 @@ Lisp:	mov	$kLiveNil,%ebp
 	or	$0x200,%eax			# OSFXSR
 	mov	%rax,%cr4
 1:
+	.endif
 	.endif
 	pop	%rcx
 	.ifdef	CHECK
@@ -1010,7 +1012,7 @@ GetObject:					# GetObject(al): eax
 1:	mov	%ecx,%esi			# the token: a number?
 	call	ParseNum
 	jnc	BoxInt
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	push	%rdi				# a float, "+1", or a name
 	mov	%ecx,%esi
 	call	ParseF
@@ -1025,7 +1027,11 @@ GetObject:					# GetObject(al): eax
 2:	fstp	%st(0)
 	jmp	Resolve
 	.else
+	.ifdef	PAGE2
+	jmp	Resolve
+	.else
 	jmp	Intern
+	.endif
 	.endif
 
 // {raw text}, in which braces nest.
@@ -1227,7 +1233,7 @@ PrintBox:
 	xchg	%esi,%eax
 	test	$1,%al
 	jnz	PrintQuoted
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	test	$2,%al
 	jnz	PrintFloat
 	.endif
@@ -1380,7 +1386,7 @@ Free:	test	%eax,%eax			# Free(ax); clobbers ax dx di
 FreeBox:cmp	%ebp,%eax
 	jae	3f				# a symbol
 	bts	$31,%eax
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	and	$~2,%al				# a float's tag
 	.endif
 	btr	$0,%eax
@@ -1495,7 +1501,7 @@ CopyBox:cmp	%ebp,%eax
 	jae	2f				# a symbol
 	test	$1,%al
 	jnz	1f
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	test	$2,%al
 	jz	3f
 	call	ToDouble
@@ -2483,7 +2489,7 @@ Compare:cmp	%edx,%eax
 	jae	5f
 	cmp	%ebp,%edx
 	jae	5f
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	mov	%eax,%edi
 	or	%edx,%edi
 	and	$3,%edi
@@ -2602,7 +2608,7 @@ IntOf:	cmp	%ebp,%eax
 	jae	1f
 	test	$1,%al
 	jnz	1f
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	test	$2,%al
 	jz	2f
 	call	ToDouble			# truncate a float
@@ -2625,7 +2631,7 @@ Raise:	cmpb	$0,oState(%rbp)
 LX6:	mov	%ebp,%eax
 	ret
 
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 // ---------------------------------------------------------- floating point
 // A float is a boxed double, its value the cell's address with the sign bit
 // off and bit 1 on.  The work is done on the x87, whose 64-bit mantissa gives
@@ -3218,7 +3224,7 @@ FInt:	call	*vNext(%rbp)
 	jae	LX6
 	test	$1,%al
 	jnz	1f
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	call	IntOf
 	jmp	BoxInt
 	.else
@@ -3226,7 +3232,7 @@ FInt:	call	*vNext(%rbp)
 	.endif
 1:	call	*vChars(%rbp)
 	movb	$0,(%rdi)
-	.ifdef	PAGE2
+	.ifdef	PAGE3
 	push	%rsi
 	call	ParseNum
 	pop	%rsi
@@ -3538,6 +3544,8 @@ kFunctionsInit:
 	builtin	FSym, sym
 	builtin	FSymbols, "$symbols"
 	builtin	FDelete, delete
+	.endif
+	.ifdef	PAGE3
 	builtin	FAddF, add
 	builtin	FSubF, sub
 	builtin	FMulF, mul

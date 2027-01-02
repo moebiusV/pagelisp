@@ -15,12 +15,16 @@ CFLAGS = -O2 -Wall -Wextra
 VERSION = 1.0
 PAGELISP2_IMAGE = $(if @PAGELISP_IMAGE@,amd64/pagelisp2.bin)
 NATIVE_PAGELISP2 = $(if @NATIVE_PAGELISP@,amd64/pagelisp2-check)
-IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@ @PAGELISP_IMAGE@ $(PAGELISP2_IMAGE)
-PROGRAMS = amd64/sectorlisp amd64/pagelisp amd64/pagelisp2
+PAGELISP3_IMAGE = $(if @PAGELISP_IMAGE@,amd64/pagelisp3.bin)
+NATIVE_PAGELISP3 = $(if @NATIVE_PAGELISP@,amd64/pagelisp3-check)
+IMAGES = x86/sectorlisp.bin @AMD64_IMAGE@ @PAGELISP_IMAGE@ $(PAGELISP2_IMAGE) $(PAGELISP3_IMAGE)
+PROGRAMS = amd64/sectorlisp amd64/pagelisp amd64/pagelisp2 amd64/pagelisp3
 NEWLISP = newlisp
 NL_TESTS = basic lambda memory sector crawl catch tail number string empty bound
 # Tests only version 2 can pass.
-NL2_TESTS = macro lib pick anaphor setq context float delete
+NL2_TESTS = macro lib pick anaphor setq context delete
+# And version 3.
+NL3_TESTS = float
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
@@ -41,7 +45,7 @@ DISK_RUN = @QEMU_AMD64@ -icount shift=auto,sleep=off -nographic -nic none \
 	-snapshot -drive format=raw,file=
 BOOTED_DISK = Booting from Hard Disk..
 
-all: $(IMAGES) @NATIVE@ $(if @NATIVE@,amd64/pagelisp amd64/pagelisp2)
+all: $(IMAGES) @NATIVE@ $(if @NATIVE@,amd64/pagelisp amd64/pagelisp2 amd64/pagelisp3)
 
 x86/sectorlisp.bin: x86/sectorlisp.S
 	$(AS) -o x86/sectorlisp.o x86/sectorlisp.S
@@ -138,10 +142,34 @@ amd64/pagelisp2.bin: amd64/boot.o amd64/pagelisp2.o amd64/lib2.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp2.o,8192)
 
+amd64/lib3.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp
+	$(AS) --defsym PAGE2=1 --defsym PAGE3=1 -o $@ amd64/lib.S
+
+# Version 3, three pages: version 2 and floating point.
+amd64/pagelisp3.o: amd64/pagelisp.S
+	$(AS) --defsym PAGE2=1 --defsym PAGE3=1 -o $@ amd64/pagelisp.S
+
+amd64/pagelisp3-check.o: amd64/pagelisp.S
+	$(AS) --defsym PAGE2=1 --defsym PAGE3=1 --defsym CHECK=1 -o $@ amd64/pagelisp.S
+
+amd64/pagelisp3: amd64/linux.o amd64/pagelisp3.o amd64/lib3.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp3.o amd64/lib3.o
+	$(call check-elf,12288,amd64/lib3.o)
+	chmod +x $@
+
+amd64/pagelisp3-check: amd64/linux.o amd64/pagelisp3-check.o amd64/lib3.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp3-check.o amd64/lib3.o
+	chmod +x $@
+
+amd64/pagelisp3.bin: amd64/boot.o amd64/pagelisp3.o amd64/lib3.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp3.o amd64/lib3.o
+	$(call check-loaded,$@)
+	$(call check-bare,amd64/pagelisp3.o,12288)
+
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
 
-check: check-x86 check-amd64 check-amd64-bare check-pagelisp check-pagelisp-bare check-pagelisp2 check-pagelisp2-bare check-usb
+check: check-x86 check-amd64 check-amd64-bare check-pagelisp check-pagelisp-bare check-pagelisp2 check-pagelisp2-bare check-pagelisp3 check-pagelisp3-bare check-usb
 
 # pagelisp's transcript of tests/nl/NAME.lsp must be what newlisp prints for
 # the same lines, or tests/nl/NAME.expect where the two are meant to differ.
@@ -201,6 +229,28 @@ else
 	    | cmp -s - tests/expect/library.out; \
 	then echo "PASS pagelisp2-bare library"; \
 	else echo "FAIL pagelisp2-bare library"; exit 1; fi
+endif
+
+check-pagelisp3: tests/drive $(NATIVE_PAGELISP3)
+ifeq (@NATIVE_PAGELISP@,)
+	@echo "SKIP pagelisp3: not an x86-64 Linux host"
+else
+	$(call run-nl,pagelisp3,,amd64/pagelisp3-check,$(NL_TESTS) differ $(NL2_TESTS) $(NL3_TESTS))
+	@if tests/drive tests/library.lsp amd64/pagelisp3-check | sed '/^$$/d' \
+	    | cmp -s - tests/expect/library.out; \
+	then echo "PASS pagelisp3 library"; \
+	else echo "FAIL pagelisp3 library"; exit 1; fi
+endif
+
+check-pagelisp3-bare: tests/drive $(PAGELISP3_IMAGE)
+ifeq (@PAGELISP_IMAGE@,)
+	@echo "SKIP pagelisp3 bare: no qemu-system-x86_64 or x86-64 assembler"
+else
+	$(call run-nl,pagelisp3-bare,-w '$(BOOTED)',$(AMD64_RUN)amd64/pagelisp3.bin,$(NL_TESTS) differ $(NL2_TESTS) $(NL3_TESTS))
+	@if tests/drive -w '$(BOOTED)' tests/library.lsp $(AMD64_RUN)amd64/pagelisp3.bin | sed '/^$$/d' \
+	    | cmp -s - tests/expect/library.out; \
+	then echo "PASS pagelisp3-bare library"; \
+	else echo "FAIL pagelisp3-bare library"; exit 1; fi
 endif
 
 # The image on a stick of 1 MB, which has no geometry, and of 64 MB.
@@ -283,30 +333,34 @@ ifneq (@AMD64_CORE@,)
 	@rm -f amd64/core.bin
 endif
 ifneq (@AMD64_CORE@,)
-	@$(MAKE) -s amd64/pagelisp.o amd64/pagelisp2.o
+	@$(MAKE) -s amd64/pagelisp.o amd64/pagelisp2.o amd64/pagelisp3.o
 	@$(call size-bare,pagelisp,amd64/pagelisp.o,4096)
 	@$(call size-bare,pagelisp2,amd64/pagelisp2.o,8192)
+	@$(call size-bare,pagelisp3,amd64/pagelisp3.o,12288)
 endif
 ifneq (@NATIVE@,)
 	@$(MAKE) -s amd64/sectorlisp
 	@printf '%-24s %s\n' 'amd64 Linux ELF file' $$(wc -c < amd64/sectorlisp)
-	@$(MAKE) -s amd64/pagelisp amd64/pagelisp2
+	@$(MAKE) -s amd64/pagelisp amd64/pagelisp2 amd64/pagelisp3
 	@$(call size-elf,pagelisp,4096,$(call text-bytes,amd64/lib.o))
 	@$(call size-elf,pagelisp2,8192,$(call text-bytes,amd64/lib2.o))
+	@$(call size-elf,pagelisp3,12288,$(call text-bytes,amd64/lib3.o))
 	@printf '%-24s %s (not counted)\n' 'embedded library' $(call text-bytes,amd64/lib.o)
 	@printf '%-24s %s (not counted)\n' 'version 2 library' $(call text-bytes,amd64/lib2.o)
+	@printf '%-24s %s (not counted)\n' 'version 3 library' $(call text-bytes,amd64/lib3.o)
 endif
 
 install: all
 	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(mandir)/man7
 	cp x86/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin
-	cp lib/pagelisp.lsp lib/pagelisp2.lsp $(DESTDIR)$(pkgdatadir)/lib
+	cp lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp $(DESTDIR)$(pkgdatadir)/lib
 	cp man/pagelisp.7 $(DESTDIR)$(mandir)/man7/pagelisp.7
 ifneq (@PAGELISP_IMAGE@@AMD64_IMAGE@,)
 	mkdir -p $(DESTDIR)$(pkgdatadir)/amd64
 ifneq (@PAGELISP_IMAGE@,)
 	cp amd64/pagelisp.bin $(DESTDIR)$(pkgdatadir)/amd64/pagelisp.bin
 	cp amd64/pagelisp2.bin $(DESTDIR)$(pkgdatadir)/amd64/pagelisp2.bin
+	cp amd64/pagelisp3.bin $(DESTDIR)$(pkgdatadir)/amd64/pagelisp3.bin
 endif
 ifneq (@AMD64_IMAGE@,)
 	cp amd64/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/amd64/sectorlisp.bin
@@ -316,14 +370,16 @@ ifneq (@NATIVE@,)
 	mkdir -p $(DESTDIR)$(bindir)
 	cp amd64/pagelisp $(DESTDIR)$(bindir)/pagelisp
 	cp amd64/pagelisp2 $(DESTDIR)$(bindir)/pagelisp2
+	cp amd64/pagelisp3 $(DESTDIR)$(bindir)/pagelisp3
 endif
 
 uninstall:
 	rm -f $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin $(DESTDIR)$(mandir)/man7/pagelisp.7
 	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp $(DESTDIR)$(pkgdatadir)/lib/pagelisp2.lsp
+	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp3.lsp
 	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp.bin $(DESTDIR)$(pkgdatadir)/amd64/sectorlisp.bin
-	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp2.bin
-	rm -f $(DESTDIR)$(bindir)/pagelisp $(DESTDIR)$(bindir)/pagelisp2
+	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp2.bin $(DESTDIR)$(pkgdatadir)/amd64/pagelisp3.bin
+	rm -f $(DESTDIR)$(bindir)/pagelisp $(DESTDIR)$(bindir)/pagelisp2 $(DESTDIR)$(bindir)/pagelisp3
 	-rmdir $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/amd64 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(pkgdatadir)
 
 clean:
@@ -334,6 +390,10 @@ clean:
 	rm -f amd64/pagelisp-check amd64/pagelisp.bin
 	rm -f amd64/pagelisp2.o amd64/pagelisp2-check.o amd64/pagelisp2
 	rm -f amd64/pagelisp2-check amd64/pagelisp2.bin amd64/lib.o amd64/lib2.o
+	rm -f amd64/pagelisp3.o amd64/pagelisp3-check.o amd64/pagelisp3
+	rm -f amd64/pagelisp3-check amd64/pagelisp3.bin amd64/lib3.o
+	rm -f $(NL3_TESTS:%=tests/%.out) $(NL3_TESTS:%=tests/%.want)
+	rm -f $(NL3_TESTS:%=tests/%.log)
 	rm -f tests/library2.in tests/library2-bare.in
 	rm -f $(NL2_TESTS:%=tests/%.out) $(NL2_TESTS:%=tests/%.want)
 	rm -f $(NL2_TESTS:%=tests/%.log)

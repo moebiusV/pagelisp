@@ -1,0 +1,6 @@
+(global (quote number?))
+(context (quote pagelisp))
+(define (number? x) (or (integer? x) (float? x)))
+(define-macro (inc) (set (args 0) (add (or (eval (args 0)) 0) (cond ((args 1) (eval (args 1))) (true 1)))))
+(define-macro (dec) (set (args 0) (sub (or (eval (args 0)) 0) (cond ((args 1) (eval (args 1))) (true 1)))))
+(context (quote MAIN))

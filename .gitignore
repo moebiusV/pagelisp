@@ -12,5 +12,7 @@ tmp/
 /amd64/pagelisp-check
 /amd64/pagelisp2
 /amd64/pagelisp2-check
+/amd64/pagelisp3
+/amd64/pagelisp3-check
 /*.tar.gz
 research/

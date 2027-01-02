@@ -1,4 +1,7 @@
 1.0 (unreleased)
+  - Floating point moves to version 3, three pages: amd64/pagelisp3.
+    Version 2's core is 5955 bytes (6274 on bare metal, 6163 as a Linux
+    ELF); version 3's is 7872 (8191 and 8080).
   - Version 2 keeps symbols in red-black trees, one for each context, so
     symbols lists them in order.  It has newLISP's delete, which throws
     "ERR: in use" where newLISP crashes.  Its core is 7872 bytes (8191 on

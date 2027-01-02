@@ -1,5 +1,12 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE3): floating point moves here from PAGE2.
+	* lib/pagelisp3.lsp: new; number?, and inc and dec on floats.
+	* lib/pagelisp2.lsp: inc and dec are ++ and --; add mod.
+	* amd64/lib.S, Makefile.in: build, test and install version 3.
+	(NL3_TESTS): float.
+	* .gitignore, README.md, docs/design.md, man/pagelisp.7, NEWS: update.
+
 	* amd64/pagelisp.S (PAGE2): symbols in red-black trees.  (Intern):
 	search them.  (TreeOf, Tree, NameCmp, Balance, Flip, MoveRedLeft,
 	MoveRedRight, DelMin, Del, Red, Rotate, Remove, Refs, Value, Scan,

@@ -15,6 +15,7 @@ used Lisp instead of BASIC as its built-in language?  It aims to be a
 pleasant-to-use, boot-to-REPL Lisp whose code and constants fit in
 one 4096-byte page of memory (version 1) or two (8192 bytes, version 2,
 matching C64 BASIC V2's 8 KB ROM).
+Version 3, three pages, is version 2 with floating point.
 The boot code, or the ELF header and shim, is part of that count.
 Fonts and USB/HID drivers are excluded from it, since a real
 C64's two-page BASIC ROM accessed its character ROM, screen memory, and
@@ -166,7 +167,7 @@ newLISP crashes there.
 is a builtin, as in newLISP: pairs of an unevaluated name and a value, with
 .B $it
 the old value while the new one is evaluated.
-.SS Floating point (version 2)
+.SS Floating point (version 3)
 A number written with a point or an exponent
 .RB ( 1.5 ,
 .BR .5 ,
@@ -183,7 +184,7 @@ and
 .B int
 truncate a float toward zero.
 .BR inc " and " dec
-add floats;
+add floats in version 3;
 .BR ++ " and " \-\-
 integers.
 Reading is correctly rounded, and printing is C's
@@ -218,7 +219,12 @@ Functions written in Lisp:
 .B zero? empty?
 .PP
 Version 2 adds
-.BR "map filter clean fold pick dup extend ++ \-\- inc dec number?" .
+.BR "map filter clean fold pick dup extend ++ \-\- inc dec mod" .
+Version 3 adds
+.BR number? ,
+and its
+.BR inc " and " dec
+take floats.
 They are as in newLISP, except:
 .B pick
 is newLISP's

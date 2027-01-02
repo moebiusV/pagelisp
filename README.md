@@ -61,10 +61,10 @@ What that had to buy in page 1:
 newLISP; [lib/pagelisp.lsp](lib/pagelisp.lsp) holds helpers written in Lisp
 (`zero?`, `empty?`), and [lib/pagelisp2.lsp](lib/pagelisp2.lsp) adds to version 2
 `map`, `filter`, `clean`, `fold`, `pick`, `dup`, `extend`, `++`, `--`, `inc`,
-`dec` and `number?`.  Both libraries are inside the image,
+`dec` and `mod`.  Both libraries are inside the image,
 outside the byte count.  Version 2 also has newLISP's `$it`, `$idx`,
-`setq`, contexts (`context`, `global`, `sym`, `term`, hash tables) and
-floating point (`add`, `sub`, `mul`, `div`, `mod`, `float`), read and printed
+`setq` and contexts (`context`, `global`, `sym`, `term`, hash tables).
+Version 3 adds [lib/pagelisp3.lsp](lib/pagelisp3.lsp) and floating point (`add`, `sub`, `mul`, `div`, `mod`, `float`), read and printed
 with correct rounding.
 
 ## The timeline
@@ -316,7 +316,8 @@ ELF header and shim) **included**.
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **4,090 bytes**: boot 319 + core 3,771 (6 bytes free); Linux ELF 3,979 (117 free) |
-| **Two pages** (v2) | 8,192 bytes | **8,191 bytes**: boot 319 + core 7,872 (1 free); Linux ELF 8,080 (112 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts, red-black symbol trees, `delete` and floating point built; rest planned |
+| **Two pages** (v2) | 8,192 bytes | **6,274 bytes**: boot 319 + core 5,955 (1,918 free); Linux ELF 6,163 (2,029 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts, red-black symbol trees and `delete` built; rest planned |
+| **Three pages** (v3) | 12,288 bytes | **8,191 bytes**: boot 319 + core 7,872 (4,097 free); Linux ELF 8,080 (4,208 free) — version 2 and floating point |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the
