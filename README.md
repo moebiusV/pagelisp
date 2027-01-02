@@ -61,9 +61,11 @@ What that had to buy in page 1:
 newLISP; [lib/pagelisp.lsp](lib/pagelisp.lsp) holds helpers written in Lisp
 (`zero?`, `empty?`), and [lib/pagelisp2.lsp](lib/pagelisp2.lsp) adds to version 2
 `map`, `filter`, `clean`, `fold`, `pick`, `dup`, `extend`, `++`, `--`, `inc`,
-`dec` and `mod`.  Both libraries are inside the image,
+`dec` and `number?`.  Both libraries are inside the image,
 outside the byte count.  Version 2 also has newLISP's `$it`, `$idx`,
-`setq` and contexts (`context`, `global`, `sym`, `term`, hash tables).
+`setq`, contexts (`context`, `global`, `sym`, `term`, hash tables) and
+floating point (`add`, `sub`, `mul`, `div`, `mod`, `float`), read and printed
+with correct rounding.
 
 ## The timeline
 
@@ -314,7 +316,7 @@ ELF header and shim) **included**.
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **4,090 bytes**: boot 319 + core 3,771 (6 bytes free); Linux ELF 3,979 (117 free) |
-| **Two pages** (v2) | 8,192 bytes | **5,251 bytes**: boot 319 + core 4,932 (2,941 free); Linux ELF 5,140 (3,052 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it` and `$idx` built; rest planned |
+| **Two pages** (v2) | 8,192 bytes | **7,180 bytes**: boot 319 + core 6,861 (1,012 free); Linux ELF 7,069 (1,123 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts and floating point built; rest planned |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the
@@ -367,10 +369,10 @@ are not yet built.  Tested in QEMU, not yet on real hardware.
 
 ## Where it is going
 
-pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (red-black symbol tree, floating point,
+pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (red-black symbol tree,
 line editing), build the KERNAL layer (USB/HID drivers, fixed jump table,
 scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke
-console outside the page budget), and port to x86, PDP-11, Commodore 128,
+console outside the page budget) with big integers (details tbd), and port to x86, PDP-11, Commodore 128,
 riscv64, armv7, and aarch64.
 
 ## Documents

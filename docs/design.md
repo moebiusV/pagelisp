@@ -72,7 +72,11 @@ Version 2, two pages: everything in version 1, and
   with `new`, the `:` operator and listing `MAIN`'s symbols: details tbd;
 - the red-black symbol tree; if its code is small enough it replaces the
   linear list of names;
-- floating point;
+- floating point (built): newLISP's `add`, `sub`, `mul`, `div`, `mod`,
+  `float` and `float?`, on IEEE doubles.  Numbers are read and printed (as
+  `%.16g`) correctly rounded, by integer arithmetic on numbers of 4,096 bits;
+  `+ - * / %` truncate a float.  Arithmetic is SSE2, which the bare-metal
+  start turns on;
 - `define-macro`;
 - `setq`, as newLISP's (built): a builtin, so that `(args)`, `$it` and
   `$idx` in a value are the caller's.  (It was to be written with
@@ -91,15 +95,15 @@ Version 2, two pages: everything in version 1, and
 - `pick`, which is newLISP's `select` renamed (built);
 - `dup`, `extend`, `++`, `--`, `inc`, `dec` and `mod`, as newLISP's (built).
   `extend` and the increments take a symbol; other places (`(++ (first l))`):
-  details tbd.  `inc`, `dec` and `mod` work on integers until floating point
-  arrives;
+  details tbd.  `inc` and `dec` are newLISP's, on floats; `++` and `--` on
+  integers;
 - more string and math functions (which ones: details tbd).
 
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 4,932 bytes
-(5,251 with the boot code; 5,140 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 6,861 bytes
+(7,180 with the boot code; 7,069 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -288,6 +292,9 @@ colours:
 - **Translucent `bg` (`bg.a < 255`):** composite into a **RAM shadow
   framebuffer** and copy dirty cell rectangles out to MMIO VRAM, avoiding slow
   read-modify-write stalls over PCIe.
+
+Big integers, as newLISP's, belong here too: details tbd.  The conversion
+routines of floating point are a start on them, no more.
 
 ## Where drivers go
 

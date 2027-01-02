@@ -150,6 +150,37 @@ does not list
 is a builtin, as in newLISP: pairs of an unevaluated name and a value, with
 .B $it
 the old value while the new one is evaluated.
+.SS Floating point (version 2)
+A number written with a point or an exponent
+.RB ( 1.5 ,
+.BR .5 ,
+.BR 1e3 )
+is an IEEE double.
+.B add sub mul div mod
+work on floats,
+.BI (float\  "x default" )
+converts a number or a string, and
+.BR "float? integer? number?"
+tell the kinds apart.
+.B + \- * / %
+and
+.B int
+truncate a float toward zero.
+.BR inc " and " dec
+add floats;
+.BR ++ " and " \-\-
+integers.
+Reading is correctly rounded, and printing is C's
+.BR %.16g ,
+as in newLISP, so what is printed does not always read back as the same value.
+Division by zero gives
+.BR inf ,
+.B \-inf
+or
+.BR \-nan .
+Unlike newLISP, a leading 0 does not make a number octal, and
+.BR sym " and " length
+do not take numbers.
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP
@@ -171,7 +202,7 @@ Functions written in Lisp:
 .B zero? empty?
 .PP
 Version 2 adds
-.BR "map filter clean fold pick dup extend ++ \-\- inc dec mod" .
+.BR "map filter clean fold pick dup extend ++ \-\- inc dec number?" .
 They are as in newLISP, except:
 .B pick
 is newLISP's
@@ -185,12 +216,7 @@ is a left fold, calling
 and with a true fourth argument a right fold, calling
 .BI (f\  "x acc" ) \fR;
 .B extend
-and the increments take a symbol, not another place;
-.BR inc ,
-.B dec
-and
-.B mod
-work on integers.
+and the increments take a symbol, not another place.
 .PP
 The library is part of the image and is read at startup, silently.
 Version 2 keeps the library's own names in the context

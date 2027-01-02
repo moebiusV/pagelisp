@@ -1,4 +1,8 @@
 1.0 (unreleased)
+  - Version 2 has floating point: add, sub, mul, div, mod, float, float?,
+    integer? and number?, as newLISP's, reading and printing with correct
+    rounding.  inc and dec take floats.  Its core is 6861 bytes (7180 on bare
+    metal, 7069 as a Linux ELF).
   - Version 2 has newLISP's contexts, with default functors and hash tables,
     and sym, term and symbols.  Its core is 4932 bytes (5251 on bare metal,
     5140 as a Linux ELF).

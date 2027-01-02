@@ -1,5 +1,16 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2): floating point.  (BoxFloat, ToDouble,
+	Truncate, BigTen, BigPower, BigShift, BigCmp, BigBits, BigDivide,
+	BigClear, Powers, Shifts, ParseF, PrintFloat, Digits16, ArithF,
+	FFloat, FFloatP, FIntegerP): new.  (Lisp): turn on SSE on bare metal.
+	(IntOf, CopyBox, FreeBox, Compare, FInt): handle floats.
+	* lib/pagelisp2.lsp (inc, dec): on floats.  (mod): remove; now
+	builtin.  (number?): new.
+	* tests/nl/float.lsp: new.
+	* Makefile.in (NL2_TESTS): float.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* amd64/pagelisp.S (PAGE2): contexts.  (Resolve, InContext, IsGlobal,
 	PrintPrefix, FContext, FContextP, FGlobal, FSym, FSymbols, Dict): new.
 	(Intern): may only look.

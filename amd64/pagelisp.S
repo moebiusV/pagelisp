@@ -49,6 +49,10 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 // while it reads the bytes from SCRATCH: longer, and the cells would reach
 // bytes not yet read.
 	.set	STRING_MAX, SCRATCH/2
+// Exact conversion between decimal and binary works on numbers of LIMBS words.
+	.set	LIMBS, 64
+	.set	BIG, LIMBS*8
+	.set	DIGITS, 800			# kept of a number read
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
@@ -135,6 +139,14 @@ Lisp:	mov	$kLiveNil,%ebp
 	movl	$kMain,kMain-4
 	mov	%ebp,kDict-4
 	xor	%r15d,%r15d			# Intern creates
+	fninit					# floating point
+	mov	%cs,%eax			# on the bare machine, SSE
+	test	$3,%al				# is ours to turn on
+	jnz	1f
+	mov	%cr4,%rax
+	or	$0x200,%eax			# OSFXSR
+	mov	%rax,%cr4
+1:
 	.endif
 	pop	%rcx
 	.ifdef	CHECK
@@ -582,6 +594,18 @@ GetObject:					# GetObject(al): eax
 	call	ParseNum
 	jnc	BoxInt
 	.ifdef	PAGE2
+	push	%rdi				# a float, "+1", or a name
+	mov	%ecx,%esi
+	call	ParseF
+	pop	%rdi
+	jc	Resolve
+	cmpb	$0,(%rsi)			# all of it?
+	jne	2f
+	test	%r11b,%r11b			# with a point or exponent?
+	jnz	PopFloat
+	call	Truncate
+	jmp	BoxInt
+2:	fstp	%st(0)
 	jmp	Resolve
 	.else
 	jmp	Intern
@@ -786,6 +810,10 @@ PrintBox:
 	xchg	%esi,%eax
 	test	$1,%al
 	jnz	PrintQuoted
+	.ifdef	PAGE2
+	test	$2,%al
+	jnz	PrintFloat
+	.endif
 	call	IntOf
 	test	%rax,%rax
 	jns	1f
@@ -794,6 +822,7 @@ PrintBox:
 	call	*vPutChar(%rbp)
 	pop	%rax
 	neg	%rax
+PrintUInt:
 1:	push	$10
 	pop	%rdi
 2:	xor	%edx,%edx
@@ -934,6 +963,9 @@ Free:	test	%eax,%eax			# Free(ax); clobbers ax dx di
 FreeBox:cmp	%ebp,%eax
 	jae	3f				# a symbol
 	bts	$31,%eax
+	.ifdef	PAGE2
+	and	$~2,%al				# a float's tag
+	.endif
 	btr	$0,%eax
 	jc	2f
 	andl	$0,(%rax)			# one cell
@@ -1046,6 +1078,13 @@ CopyBox:cmp	%ebp,%eax
 	jae	2f				# a symbol
 	test	$1,%al
 	jnz	1f
+	.ifdef	PAGE2
+	test	$2,%al
+	jz	3f
+	call	ToDouble
+	jmp	BoxFloat
+3:
+	.endif
 	call	IntOf
 	jmp	BoxInt
 1:	push	%rsi
@@ -2027,6 +2066,29 @@ Compare:cmp	%edx,%eax
 	jae	5f
 	cmp	%ebp,%edx
 	jae	5f
+	.ifdef	PAGE2
+	mov	%eax,%edi
+	or	%edx,%edi
+	and	$3,%edi
+	cmp	$2,%edi				# a float and a number
+	jne	9f
+	call	ToDouble
+	push	%rax
+	mov	%edx,%eax
+	call	ToDouble
+	push	%rax
+	fldl	(%rsp)				# the second
+	fldl	8(%rsp)				# the first, on top
+	fucomip	%st(1),%st
+	fstp	%st(0)
+	pop	%rax
+	pop	%rax
+	jp	5f				# not a number: unordered
+	seta	%al
+	setb	%dl
+	jmp	8f
+9:
+	.endif
 	mov	%eax,%edi
 	xor	%edx,%edi
 	shr	%edi				# carry: they differ in kind
@@ -2123,6 +2185,16 @@ IntOf:	cmp	%ebp,%eax
 	jae	1f
 	test	$1,%al
 	jnz	1f
+	.ifdef	PAGE2
+	test	$2,%al
+	jz	2f
+	call	ToDouble			# truncate a float
+	push	%rax
+	fldl	(%rsp)
+	pop	%rax
+	jmp	Truncate
+2:
+	.endif
 	bts	$31,%eax
 	mov	(%rax),%rax
 	ret
@@ -2135,6 +2207,576 @@ Raise:	cmpb	$0,oState(%rbp)
 	movb	$ERROR,oState(%rbp)
 LX6:	mov	%ebp,%eax
 	ret
+
+	.ifdef	PAGE2
+// ---------------------------------------------------------- floating point
+// A float is a boxed double, its value the cell's address with the sign bit
+// off and bit 1 on.  The work is done on the x87, whose 64-bit mantissa gives
+// the 16 digits that are printed.
+
+// BoxFloat(rax = the bits): eax.
+PopFloat:					# BoxFloat(st0)
+	push	%rax
+	fstpl	(%rsp)
+	pop	%rax
+BoxFloat:
+	call	BoxInt
+	or	$2,%al
+	ret
+
+// ToDouble(eax = a number): rax = its bits as a double.  Else an error.
+ToDouble:
+	cmp	%ebp,%eax
+	jae	2f
+	test	$1,%al
+	jnz	2f
+	test	$2,%al
+	jnz	1f
+	call	IntOf
+	push	%rax
+	fildll	(%rsp)
+	fstpl	(%rsp)
+	pop	%rax
+	ret
+1:	and	$~2,%al
+	bts	$31,%eax
+	mov	(%rax),%rax
+	ret
+2:	mov	$kNotNumber,%eax
+	jmp	Raise
+
+// Truncate(st0): rax = it toward zero, held to the range of integers; pops.
+Truncate:
+	sub	$16,%rsp
+	fnstcw	8(%rsp)
+	mov	8(%rsp),%ax
+	or	$0x0c00,%ax			# round toward zero
+	mov	%ax,10(%rsp)
+	fldcw	10(%rsp)
+	fldz
+	fucomip	%st(1),%st			# CF if 0 < st0
+	fistpll	(%rsp)
+	fldcw	8(%rsp)
+	pop	%rax
+	lea	8(%rsp),%rsp			# flags kept
+	jnc	1f
+	test	%rax,%rax			# too big: the greatest
+	jns	1f
+	dec	%rax
+1:	ret
+
+// Numbers of LIMBS words at di, least first.  These clobber ax dx r8 r9 only.
+BigTen:	xor	%r9d,%r9d			# BigTen(r8 = a digit): n*10 + r8
+1:	mov	(%rdi,%r9,8),%rax
+	mov	$10,%edx
+	mul	%rdx
+	add	%r8,%rax
+	adc	$0,%rdx
+	mov	%rax,(%rdi,%r9,8)
+	mov	%rdx,%r8
+	inc	%r9d
+	cmp	$LIMBS,%r9d
+	jb	1b
+	ret
+
+// BigPower(edx = n): times ten to the n.
+BigPower:
+	test	%edx,%edx
+	jle	2f
+1:	push	%rdx
+	xor	%r8d,%r8d
+	call	BigTen
+	pop	%rdx
+	dec	%edx
+	jnz	1b
+2:	ret
+
+// BigShift(edx = n): left n bits.
+BigShift:
+	test	%edx,%edx
+	jle	3f
+1:	mov	$LIMBS,%r9d
+	xor	%r8d,%r8d			# clears CF
+2:	rclq	$1,(%rdi,%r8,8)
+	inc	%r8d
+	dec	%r9d
+	jnz	2b
+	dec	%edx
+	jnz	1b
+3:	ret
+
+// BigCmp: flags as for the unsigned compare of (di) with (si).
+BigCmp:	mov	$LIMBS,%r9d
+1:	mov	-8(%rdi,%r9,8),%rax
+	cmp	-8(%rsi,%r9,8),%rax
+	jne	2f
+	dec	%r9d
+	jnz	1b
+2:	ret
+
+// BigBits: eax = the bits in it.
+BigBits:mov	$LIMBS,%r9d
+1:	mov	-8(%rdi,%r9,8),%rax
+	test	%rax,%rax
+	jnz	2f
+	dec	%r9d
+	jnz	1b
+	xor	%eax,%eax
+	ret
+2:	bsr	%rax,%rax
+	dec	%r9d
+	shl	$6,%r9d
+	add	%r9d,%eax
+	inc	%eax
+	ret
+
+// BigDivide(di = n, si = d shifted up edx bits): rax = n over d, rounded,
+// halves to even; all ones if it does not fit.  Clobbers both, and r10 r11.
+BigDivide:
+	xor	%r10d,%r10d
+1:	mov	$LIMBS-1,%r9d
+	clc
+2:	rcrq	$1,(%rsi,%r9,8)
+	dec	%r9d
+	jns	2b
+	add	%r10,%r10
+	call	BigCmp
+	jb	4f
+	xor	%r9d,%r9d			# clears CF
+	mov	$LIMBS,%r8d
+3:	mov	(%rsi,%r9,8),%rax
+	sbb	%rax,(%rdi,%r9,8)
+	inc	%r9d
+	dec	%r8d
+	jnz	3b
+	inc	%r10
+4:	dec	%edx
+	jnz	1b
+	push	%rdx
+	mov	$1,%edx
+	call	BigShift			# twice what is left
+	pop	%rdx
+	call	BigCmp
+	ja	5f
+	jne	6f
+	test	$1,%r10b
+	jz	6f
+5:	inc	%r10
+6:	mov	%r10,%rax
+	ret
+
+// BigClear(di): zero num at di and den after it, then den = 1.
+BigClear:
+	push	%rcx
+	push	%rdi
+	mov	$2*BIG/8,%ecx
+	xor	%eax,%eax
+	rep	stosq
+	movq	$1,-BIG(%rdi)
+	pop	%rdi
+	pop	%rcx
+	ret
+
+// With num at di and den at si: Powers(edx = n) multiplies num by ten to the
+// n, or den if n < 0; Shifts(edx = n) does the same with two.
+Powers:	push	%rdx
+	call	BigPower
+	pop	%rdx
+	xchg	%rsi,%rdi
+	neg	%edx
+	call	BigPower
+	jmp	1f
+Shifts:	push	%rdx
+	call	BigShift
+	pop	%rdx
+	xchg	%rsi,%rdi
+	neg	%edx
+	call	BigShift
+1:	xchg	%rsi,%rdi
+	ret
+
+// ParseF(si = a string): st0 = the number it starts with, correctly rounded,
+// si past it, r11b set if that had a point or an exponent.  CF, and no st0,
+// if none.  r10 = the power of ten, r12 = digits kept, r13 = any dropped.
+ParseF:	push	%rsi				# for the sign
+	push	$0				# digits seen
+	sub	$2*BIG,%rsp
+	mov	%rsp,%rdi
+	call	BigClear
+	xor	%r10d,%r10d
+	xor	%r11d,%r11d			# after a point
+	xor	%r12d,%r12d
+	xor	%r13d,%r13d
+	cmpb	$'+',(%rsi)
+	je	1f
+	cmpb	$'-',(%rsi)
+	jne	2f
+1:	inc	%rsi
+2:	movzbl	(%rsi),%r8d
+	sub	$'0',%r8d
+	cmp	$9,%r8d
+	ja	5f
+	inc	%rsi
+	incl	2*BIG(%rsp)
+	test	%r12d,%r12d
+	jnz	3f
+	test	%r8d,%r8d
+	jz	4f				# a leading zero
+3:	cmp	$DIGITS,%r12d
+	jae	7f
+	inc	%r12d
+	call	BigTen
+4:	sub	%r11d,%r10d
+	jmp	2b
+7:	or	%r8d,%r13d
+	inc	%r10d
+	jmp	4b
+5:	cmpb	$'.',(%rsi)
+	jne	6f
+	test	%r11d,%r11d
+	jnz	6f
+	inc	%r11d
+	jmp	1b
+6:	cmpl	$0,2*BIG(%rsp)
+	je	9f
+	mov	(%rsi),%al
+	or	$0x20,%al
+	cmp	$'e',%al
+	jne	8f
+	lea	1(%rsi),%rdi
+	xor	%edx,%edx			# the exponent
+	mov	(%rdi),%r9b			# its sign
+	cmp	$'+',%r9b
+	je	1f
+	cmp	$'-',%r9b
+	jne	2f
+1:	inc	%rdi
+2:	movzbl	(%rdi),%eax
+	sub	$'0',%eax
+	cmp	$9,%eax
+	ja	4f				# "1e": the e is not ours
+3:	cmp	$100000,%edx
+	jae	1f
+	imul	$10,%edx,%edx
+	add	%eax,%edx
+1:	inc	%rdi
+	movzbl	(%rdi),%eax
+	sub	$'0',%eax
+	cmp	$9,%eax
+	jbe	3b
+	cmp	$'-',%r9b
+	jne	1f
+	neg	%edx
+1:	add	%edx,%r10d
+	mov	%rdi,%rsi
+	mov	$1,%r11d
+4:	mov	%rsp,%rdi
+// num and the power of ten to the bits of a double
+8:	push	%rsi
+	push	%r11
+	lea	16(%rsp),%rdi
+	test	%r13d,%r13d
+	jz	1f
+	mov	$1,%r8d				# one digit for all dropped
+	call	BigTen
+	inc	%r12d
+	dec	%r10d
+1:	xor	%eax,%eax
+	test	%r12d,%r12d
+	jz	6f				# zero
+	lea	(%r10,%r12),%edx		# below ten to the this
+	cmp	$-323,%edx
+	jl	6f
+	mov	$0x7ff0000000000000,%rax
+	cmp	$309,%edx
+	jg	6f
+	lea	BIG(%rdi),%rsi
+	mov	%r10d,%edx
+	call	Powers
+	xchg	%rsi,%rdi
+	call	BigBits
+	mov	%eax,%r10d
+	xchg	%rsi,%rdi
+	call	BigBits
+	sub	%r10d,%eax
+	sub	$53,%eax
+	mov	$-1074,%edx
+	cmp	%edx,%eax
+	cmovl	%edx,%eax
+	mov	%eax,%r11d			# the binary exponent
+	neg	%eax
+	mov	%eax,%edx
+	call	Shifts
+	xchg	%rsi,%rdi
+	mov	$53,%edx
+	call	BigShift
+	xchg	%rsi,%rdi
+	call	BigCmp
+	jb	2f
+	xchg	%rsi,%rdi			# one bit too many
+	mov	$1,%edx
+	call	BigShift
+	xchg	%rsi,%rdi
+	inc	%r11d
+2:	mov	$53,%edx
+	call	BigDivide
+	add	$1074,%r11d
+	shl	$52,%r11
+	add	%r11,%rax			# the leading 1 counts
+	mov	$0x7ff0000000000000,%rdx
+	cmp	%rdx,%rax
+	cmova	%rdx,%rax
+6:	pop	%r11
+	pop	%rsi
+	mov	2*BIG+8(%rsp),%rdx		# the start
+	cmpb	$'-',(%rdx)
+	jne	1f
+	bts	$63,%rax
+1:	push	%rax
+	fldl	(%rsp)
+	pop	%rax
+	clc
+	jmp	1f
+9:	stc
+1:	lea	2*BIG+16(%rsp),%rsp		# flags kept
+	ret
+
+// PrintFloat(ax = the value): as C's "%.16g".
+PrintFloat:
+	call	ToDouble
+	test	%rax,%rax
+	jns	1f
+	push	%rax
+	mov	$'-',%al
+	call	*vPutChar(%rbp)
+	pop	%rax
+1:	btr	$63,%rax
+	mov	$0x7ff0000000000000,%rdx
+	cmp	%rdx,%rax
+	jb	3f
+	mov	$0x666e69,%edx			# "inf"
+	je	2f
+	mov	$0x6e616e,%edx			# "nan"
+2:	mov	%dl,%al
+	push	%rdx
+	call	*vPutChar(%rbp)
+	pop	%rdx
+	shr	$8,%edx
+	jnz	2b
+	ret
+3:	test	%rax,%rax
+	jnz	4f
+	mov	$'0',%al
+	jmp	*vPutChar(%rbp)
+// x = m * 10^(e - 15), with m of 16 digits.  x, m, e, digits, num, den.
+4:	sub	$48+2*BIG,%rsp
+	mov	%rax,(%rsp)
+	fldlg2
+	fldl	(%rsp)
+	fyl2x
+	fistpl	16(%rsp)
+5:	call	Digits16
+	mov	$10000000000000000,%rdx
+	cmp	%rdx,%rax
+	jb	6f
+	incl	16(%rsp)
+	jmp	5b
+6:	mov	$1000000000000000,%rdx
+	cmp	%rdx,%rax
+	jae	7f
+	decl	16(%rsp)
+	jmp	5b
+7:	mov	$10,%edi			# the 16 digits, at 24
+	mov	$16,%r9d
+1:	xor	%edx,%edx
+	div	%rdi
+	add	$'0',%dl
+	mov	%dl,23(%rsp,%r9)
+	dec	%r9d
+	jnz	1b
+	mov	$16,%r8d			# without trailing zeros
+1:	dec	%r8d
+	cmpb	$'0',24(%rsp,%r8)
+	je	1b
+	inc	%r8d
+	movslq	16(%rsp),%r10			# e
+	xor	%r9d,%r9d			# place of the first digit
+	cmp	$-4,%r10
+	jl	1f
+	cmp	$16,%r10
+	jge	1f
+	mov	%r10d,%r9d
+1:	xor	%edi,%edi			# place printed, from
+	test	%r9d,%r9d			# max(r9, 0) down to
+	cmovns	%r9d,%edi			# min(r9 - n + 1, 0)
+	mov	%r9d,%edx
+	sub	%r8d,%edx
+	inc	%edx
+	mov	$0,%eax
+	cmovns	%eax,%edx
+2:	cmp	$-1,%edi
+	jne	3f
+	mov	$'.',%al
+	call	*vPutChar(%rbp)
+3:	mov	%r9d,%esi
+	sub	%edi,%esi			# which digit that is
+	mov	$'0',%al
+	cmp	%r8d,%esi
+	jae	4f				# none
+	mov	24(%rsp,%rsi),%al
+4:	call	*vPutChar(%rbp)
+	dec	%edi
+	cmp	%edx,%edi
+	jge	2b
+	cmp	%r10d,%r9d
+	je	9f
+	mov	$'e',%al			# d.ddde+XX
+	call	*vPutChar(%rbp)
+	mov	$'+',%al
+	test	%r10,%r10
+	jns	3f
+	neg	%r10
+	mov	$'-',%al
+3:	call	*vPutChar(%rbp)
+	cmp	$10,%r10
+	jae	4f
+	mov	$'0',%al
+	call	*vPutChar(%rbp)
+4:	mov	%r10,%rax
+	call	PrintUInt
+9:	add	$48+2*BIG,%rsp
+	ret
+
+// Digits16: rax = x times ten to the 15 - e, rounded, x and e as above.
+Digits16:
+	lea	8+48(%rsp),%rdi
+	call	BigClear
+	lea	BIG(%rdi),%rsi
+	mov	8(%rsp),%rax			# x: a mantissa
+	mov	%rax,%r10
+	shr	$52,%r10
+	mov	$0x000fffffffffffff,%rdx
+	and	%rdx,%rax
+	test	%r10d,%r10d
+	jz	1f
+	bts	$52,%rax
+	dec	%r10d
+1:	sub	$1074,%r10d			# and a power of two
+	mov	%rax,(%rdi)
+	mov	$15,%edx
+	sub	8+16(%rsp),%edx			# the power of ten
+	call	Powers
+	mov	%r10d,%edx
+	call	Shifts
+	xchg	%rsi,%rdi
+	mov	$54,%edx
+	call	BigShift
+	xchg	%rsi,%rdi
+	mov	$54,%edx
+	jmp	BigDivide
+
+// add sub mul div mod: as Arith, on doubles.  Each is the code after a call to
+// ArithF: st0 = the result so far op the double at 8(%rsp).
+FAddF:	call	ArithF
+	addsd	8(%rsp),%xmm0
+	ret
+FSubF:	call	ArithF
+SubF:	subsd	8(%rsp),%xmm0
+	ret
+FMulF:	call	ArithF
+	mulsd	8(%rsp),%xmm0
+	ret
+FDivF:	call	ArithF
+DivF:	divsd	8(%rsp),%xmm0
+	ret
+FModF:	call	ArithF
+ModF:	fldl	8(%rsp)				# fprem is exact
+	sub	$8,%rsp
+	movsd	%xmm0,(%rsp)
+	fldl	(%rsp)
+1:	fprem
+	fnstsw	%ax
+	test	$4,%ah
+	jnz	1b
+	fstp	%st(1)
+	fstpl	(%rsp)
+	movsd	(%rsp),%xmm0
+	add	$8,%rsp
+	ret
+
+ArithF:	test	%esi,%esi			# none: 0
+	js	1f
+	xor	%eax,%eax
+	jmp	7f
+1:	call	*vNext(%rbp)
+	call	ToDouble
+	push	%rax				# the result so far
+	test	%esi,%esi
+	js	4f
+	mov	(%rsp),%rax			# one argument x alone:
+	cmpl	$ModF,8(%rsp)
+	jne	2f
+	fld1					# (mod x 1)
+	push	%rax
+	fstpl	(%rsp)
+	jmp	8f
+2:	cmpl	$DivF,8(%rsp)
+	jne	3f
+	fld1					# 1 / x
+	fstpl	(%rsp)
+	jmp	1f
+3:	cmpl	$SubF,8(%rsp)
+	jne	6f
+	btcq	$63,(%rsp)			# -x
+	jmp	6f
+1:	push	%rax
+	jmp	8f
+4:	test	%esi,%esi
+	jns	6f
+	call	*vNext(%rbp)
+	call	ToDouble
+	push	%rax
+8:	movsd	8(%rsp),%xmm0
+	call	*16(%rsp)
+	add	$8,%rsp
+	movsd	%xmm0,(%rsp)
+	jmp	4b
+6:	pop	%rax
+7:	pop	%rdx				# the operation
+	jmp	BoxFloat
+
+// (float x default): a number, or the one a string starts with.
+FFloat:	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	2f
+	test	$1,%al
+	jnz	1f
+	call	ToDouble
+	jmp	BoxFloat
+1:	push	%rsi
+	call	*vChars(%rbp)
+	movb	$0,(%rdi)
+	call	ParseF
+	pop	%rsi
+	jnc	PopFloat
+2:	call	*vNext(%rbp)			# the default
+	jmp	*vCopy(%rbp)
+
+// (float? x), (integer? x), (number? x)
+FFloatP:mov	$2,%dl
+	jmp	1f
+FIntegerP:
+	mov	$0,%dl
+1:	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	3f
+	and	$3,%al
+	cmp	%dl,%al
+	je	RetT0
+	jmp	3f
+3:	mov	%ebp,%eax
+	ret
+	.endif
 
 // --------------------------------------------------------- more functions
 FLength:call	*vNext(%rbp)
@@ -2157,12 +2799,32 @@ FInt:	call	*vNext(%rbp)
 	jae	LX6
 	test	$1,%al
 	jnz	1f
+	.ifdef	PAGE2
+	call	IntOf
+	jmp	BoxInt
+	.else
 	jmp	*vCopy(%rbp)
+	.endif
 1:	call	*vChars(%rbp)
 	movb	$0,(%rdi)
+	.ifdef	PAGE2
+	push	%rsi
+	call	ParseNum
+	pop	%rsi
+	jnc	JBoxInt
+	call	ParseF
+	jc	LX6
+	cmpb	$0,(%rsi)
+	jne	2f
+	call	Truncate
+	jmp	BoxInt
+2:	fstp	%st(0)
+	jmp	LX6
+	.else
 	call	ParseNum
 	jnc	JBoxInt
 	jmp	LX6
+	.endif
 
 FAppend:test	%esi,%esi
 	jns	LX6
@@ -2388,6 +3050,14 @@ kFunctionsInit:
 	builtin	FGlobal, global
 	builtin	FSym, sym
 	builtin	FSymbols, "$symbols"
+	builtin	FAddF, add
+	builtin	FSubF, sub
+	builtin	FMulF, mul
+	builtin	FDivF, div
+	builtin	FModF, mod
+	builtin	FFloat, float
+	builtin	FFloatP, "float?"
+	builtin	FIntegerP, "integer?"
 	.endif
 	builtin	FRest, rest
 	builtin	FCons, cons
