@@ -2749,6 +2749,18 @@ FRest:	call	*vNext(%rbp)
 JMakeString:
 	jmp	MakeString
 
+	.ifdef	PAGE3
+// Entries for what lies past the 8K that the symbol table reaches.
+FExplode:
+	jmp	DoExplode
+FDoString:
+	push	$1
+	jmp	DoList
+FDoList:
+	push	$0
+	jmp	DoList
+	.endif
+
 // CharEnd(si, di): dx = the end of the first character.
 CharEnd:mov	%esi,%edx
 	cmp	%edi,%edx
@@ -3931,6 +3943,255 @@ ReadLine:
 	ret
 	.endif
 
+	.ifdef	PAGE3
+// (explode string-or-list [n]): its pieces of n characters or elements, 1 if
+// not said.
+DoExplode:
+	call	*vTake(%rbp)
+	push	%rax				# the value, ours now
+	push	$1
+	pop	%rax
+	test	%esi,%esi
+	jns	1f
+	call	Num
+1:	test	%eax,%eax
+	jg	2f
+	push	$1
+	pop	%rax
+2:	xchg	%eax,%edx			# dx = n
+	pop	%rax
+	test	%eax,%eax
+	js	ExplodeList
+	cmp	%ebp,%eax
+	jae	3f				# a symbol: () or nil
+	test	$1,%al
+	jnz	ExplodeString
+	jmp	RetNil0				# a number
+3:	lea	oEmpty(%rbp),%eax
+	ret
+
+// ExplodeString(ax = a string, dx = n): a list of its pieces; with n = 0, of
+// its characters' code points.  The bytes go above all the cells this makes,
+// and the pieces are taken from the end.
+ExplodeString:
+	push	%rax				# the string
+	push	%rdx
+	call	*vChars(%rbp)			# si to di
+	pop	%rdx
+	sub	%esi,%edi			# the length
+	mov	%edi,%eax
+	shl	$5,%eax
+	add	%esi,%eax			# 32 bytes a byte further up
+	push	%rcx
+	mov	%edi,%ecx
+	mov	%eax,%edi
+	mov	%eax,%r8d			# where they start
+	rep	movsb
+	pop	%rcx
+	push	%rdi				# [end]
+	mov	%r8d,%esi
+	xor	%eax,%eax			# characters
+1:	cmp	%edi,%esi
+	je	2f
+	cmpb	$0xc0,(%rsi)			# signed: 80..BF are below
+	jl	3f
+	inc	%eax
+3:	inc	%esi
+	jmp	1b
+2:	pop	%rdi
+	lea	oEmpty(%rbp),%esi		# the list
+	push	%rsi				# [list]
+	push	%rdx				# [n]
+	push	%r8				# [start]
+	push	%rdi				# [end]
+	test	%edx,%edx
+	jnz	4f
+	inc	%edx
+4:	mov	%edx,%edi
+	xor	%edx,%edx
+	div	%edi				# the last piece's length
+	test	%edx,%edx
+	jnz	6f
+5:	mov	16(%rsp),%edx			# a full one
+	test	%edx,%edx
+	jnz	6f
+	inc	%edx
+6:	mov	(%rsp),%edi			# end
+	mov	%edi,%esi
+7:	cmp	8(%rsp),%esi
+	jbe	12f
+8:	dec	%esi				# back one character
+	cmp	8(%rsp),%esi
+	je	9f
+	cmpb	$0xc0,(%rsi)
+	jl	8b
+9:	dec	%edx
+	jnz	7b
+10:	mov	%esi,(%rsp)			# the next piece ends here
+	cmpl	$0,16(%rsp)
+	je	13f
+	call	MakeString
+11:	mov	24(%rsp),%edx
+	call	*vCons(%rbp)
+	mov	%eax,24(%rsp)
+	jmp	5b
+12:	cmp	(%rsp),%esi			# anything left?
+	jne	10b
+	add	$24,%rsp
+	pop	%r9				# the list
+	pop	%rax
+	call	*vFree(%rbp)
+	mov	%r9d,%eax
+	ret
+13:	movzbl	(%rsi),%eax			# UTF-8 to a number
+	inc	%esi
+	cmp	$0xc0,%al
+	jb	15f
+	and	$0x1f,%eax
+	cmpb	$0xe0,-1(%rsi)
+	jb	14f
+	and	$0x0f,%eax
+14:	cmp	%edi,%esi
+	jae	15f
+	movzbl	(%rsi),%edx
+	inc	%esi
+	and	$0x3f,%edx
+	shl	$6,%eax
+	or	%edx,%eax
+	jmp	14b
+15:	call	BoxInt
+	jmp	11b
+
+// ExplodeList(ax = a list, owned, dx = n)
+ExplodeList:
+	push	%rax				# the list, emptied as it goes
+	push	%rdx				# n
+	xchg	%eax,%esi
+	lea	oEmpty(%rbp),%eax
+	push	%rax				# the pieces, last first
+1:	test	%esi,%esi
+	jns	4f
+	lea	oEmpty(%rbp),%edx		# a piece, last first
+	mov	8(%rsp),%r9d
+2:	push	%rdx
+	call	*vTake(%rbp)
+	pop	%rdx
+	call	*vCons(%rbp)
+	xchg	%eax,%edx
+	dec	%r9d
+	jz	3f
+	test	%esi,%esi
+	js	2b
+3:	xchg	%eax,%edx
+	call	Reverse
+	pop	%rdx
+	call	*vCons(%rbp)
+	push	%rax
+	jmp	1b
+4:	pop	%rax
+	call	Reverse
+	xchg	%eax,%r9d
+	pop	%rdx
+	pop	%rax
+	call	*vFree(%rbp)
+	mov	%r9d,%eax
+	ret
+
+// Reverse(ax = a list): the same cells, the other way round.
+Reverse:
+	lea	oEmpty(%rbp),%edx
+1:	test	%eax,%eax
+	jns	2f
+	mov	4(%rax),%edi
+	mov	%edx,4(%rax)
+	mov	%eax,%edx
+	mov	%edi,%eax
+	jmp	1b
+2:	mov	%edx,%eax
+	ret
+
+// (dolist (x list [break]) body...) and (dostring (c string [break]) body...),
+// as newLISP's: x is each element, c each code point; $idx counts; where break
+// is true the loop ends with its value.
+DoList:	call	*vNext(%rbp)			# (x list [break])
+	push	$0				# $idx
+	push	%rbp				# the result so far
+	push	%rsi				# body
+	xchg	%eax,%esi
+	call	*vNext(%rbp)
+	push	%rax				# x
+	call	*vNext(%rbp)			# the list's expression
+	push	%rsi				# break
+	call	*vEvalAx(%rbp)
+	cmpl	$0,40(%rsp)			# dostring: its code points
+	je	2f
+	cmp	%ebp,%eax
+	jae	2f
+	test	$1,%al
+	jz	2f
+	xor	%edx,%edx
+	call	ExplodeString
+2:	push	%rax				# the list, emptied as it goes
+	push	%rax				# where we are in it
+// 0 here, 8 list, 16 break, 24 x, 32 body, 40 result, 48 $idx, 56 which
+	mov	24(%rsp),%eax
+	cmp	vEnd(%rbp),%eax			# signed: not a user's symbol
+	jl	7f
+3:	cmpb	$0,oState(%rbp)
+	jne	7f
+	mov	(%rsp),%esi
+	test	%esi,%esi
+	jns	7f
+	call	*vTake(%rbp)
+	mov	%esi,(%rsp)
+	mov	24(%rsp),%edi
+	call	BindOne
+	mov	48(%rsp),%rax
+	incq	48(%rsp)
+	call	BoxInt
+	mov	$kIdx,%edi
+	call	BindOne
+	mov	16(%rsp),%esi
+	test	%esi,%esi
+	jns	4f
+	mov	(%rsi),%eax
+	call	*vEvalAx(%rbp)
+	call	*vFalsy(%rbp)
+	jbe	4f
+	push	%rax				# true: it is the result
+	mov	48(%rsp),%eax
+	call	*vFree(%rbp)
+	pop	%rax
+	mov	%eax,40(%rsp)
+	jmp	7f
+4:	mov	40(%rsp),%eax
+	mov	32(%rsp),%esi
+5:	test	%esi,%esi
+	jns	6f
+	call	*vFree(%rbp)
+	mov	(%rsi),%eax
+	call	DropAx
+	mov	4(%rsi),%esi
+	jmp	5b
+6:	mov	%eax,40(%rsp)
+	mov	kLazy-4,%edi
+	mov	%edi,44(%rsp)
+	jmp	3b
+7:	pop	%rax
+	pop	%rax
+	call	*vFree(%rbp)			# the emptied list
+	add	$24,%rsp
+	pop	%rax				# the result
+	add	$16,%rsp
+	cmp	$kLazy,%eax
+	jne	8f
+	shr	$32,%rax
+	mov	-4(%rax),%eax
+	jmp	*vCopy(%rbp)
+8:	ret
+
+	.endif
+
 // An entry is the handler's distance from Lisp, high byte first, and the name.
 // That byte is below 0x20, as no name's byte is, so it ends the name before
 // it.  A symbol read later is its 4-byte value, the name and a NUL.
@@ -4004,6 +4265,10 @@ kLambdaMacroInit:
 	builtin	FDefineMacro, define-macro
 	builtin	FSetq, setq
 	builtin	FContext, context
+	.ifdef	PAGE3
+	builtin	FDoList, dolist
+	builtin	FDoString, dostring
+	.endif
 	.endif
 	ref	FFirst
 kFunctionsInit:
@@ -4055,6 +4320,7 @@ kFunctionsInit:
 	builtin	FTan, tan
 	builtin	FMinF, min
 	builtin	FMaxF, max
+	builtin	FExplode, explode
 	.endif
 	builtin	FRest, rest
 	builtin	FCons, cons

@@ -1,4 +1,5 @@
 1.0 (unreleased)
+  - Version 3 has newLISP's explode, dolist and dostring.
   - The screen is what is printed: lines scroll into the terminal's
     scrollback, and the prompt stays at the bottom.  vi puts the screen back
     when it leaves.

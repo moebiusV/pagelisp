@@ -1,5 +1,10 @@
 2027-01-02  David Walther
 
+	* amd64/pagelisp.S (PAGE3) (FExplode, ExplodeString, ExplodeList)
+	(Reverse, FDoList, FDoString): new.
+	* tests/nl/dolist.lsp, tests/nl/dolist.expect: new.
+	* Makefile.in (NL3_TESTS): add dolist.
+
 	* lib/edit.lsp: new; the line editor.
 	* amd64/pagelisp.S (ReadLine): call $read-line; remove the Ed routines.
 	(FPush): where the value is discarded, mark it instead of copying.

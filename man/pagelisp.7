@@ -411,6 +411,24 @@ between them, and after the last too if
 is true.
 .B extend
 is in version 2's library.
+.SS Loops over lists and strings (version 3)
+.BI (dolist\  "(x list " [ break ]) " body" )
+runs the body with
+.I x
+as each element, and
+.B $idx
+counting from 0.
+Where
+.I break
+is true, tested before the body, the loop ends and that is its value; else
+the value is the body's last.
+.BI (dostring\  "(c string " [ break ]) " body" )
+does the same for each character's code point.
+.BI (explode\  x\  [ n ])
+is the list of the pieces of
+.I n
+characters of a string, or elements of a list, 1 if not said.
+These are newLISP's.
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP

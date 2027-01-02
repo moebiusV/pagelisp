@@ -1,0 +1,72 @@
+(dolist (x (list 1 2 3)) (* x 10))
+30
+(dolist (x (list)) 1)
+nil
+(dolist (x (list 1 2 3 4) (> x 2)) x)
+true
+(set (quote x) 99)
+99
+(set (quote r) (list))
+()
+(dolist (x (list 1 2)) (push (list x $idx) r))
+((2 1) (1 0))
+x
+99
+r
+((2 1) (1 0))
+(dolist (a (list 1 2)) (dolist (b (list "u" "v")) (push (list a b $idx) r)) (push $idx r))
+(1 (2 "v" 1) (2 "u" 0) 0 (1 "v" 1) (1 "u" 0) (2 1) (1 0))
+r
+(1 (2 "v" 1) (2 "u" 0) 0 (1 "v" 1) (1 "u" 0) (2 1) (1 0))
+(define (f l) (dolist (y l) (* y y)))
+(lambda (l) (dolist (y l) (* y y)))
+(f (list 2 3))
+9
+(explode "héllo")
+("h" "é" "l" "l" "o")
+(explode "abcdef" 4)
+("abcd" "ef")
+(explode "a€b😀c" 2)
+("a€" "b😀" "c")
+(explode (list 1 2 3) 2)
+((1 2) (3))
+(explode (list 1 (list 2) "s"))
+((1) ((2)) ("s"))
+(explode "")
+()
+(explode (list))
+()
+(length (explode (dup "ab" 3000)))
+6000
+(dostring (c "hé€😀") c)
+128512
+(set (quote r) (list))
+()
+(dostring (c "héllo" (= c 108)) (push c r))
+true
+r
+(233 104)
+(dolist (w (explode "abc")) (push w r))
+("c" "b" "a" 233 104)
+r
+("c" "b" "a" 233 104)
+(catch (dolist (z (list 1 2 3)) (if (= z 2) (throw (* z 7)))))
+14
+(set (quote s) "wxyz")
+"wxyz"
+(set (quote l) (list 1 2 3))
+(1 2 3)
+(explode s 2)
+("wx" "yz")
+(explode l)
+((1) (2) (3))
+(list s l)
+("wxyz" (1 2 3))
+(set (quote n) 3)
+3
+(explode s n)
+("wxy" "z")
+(apply explode (list "ab"))
+("a" "b")
+(map explode (list "ab" "cd"))
+(("a" "b") ("c" "d"))
