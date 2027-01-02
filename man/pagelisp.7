@@ -345,6 +345,15 @@ that
 would wrap.
 A quotient that does not fit in 64 bits is an error.
 .PP
+They also have newLISP's bit operators,
+.BR "& | ^ ~ << >>" .
+.B >>
+keeps the sign, a shift count is taken modulo 64, and
+.B <<
+or
+.B >>
+of one argument shifts it by one.
+.PP
 Integers are 64\-bit and wrap; division by zero and arithmetic on anything
 else throw an error.
 Strings are written as in newLISP (quoted with backslash escapes, or in

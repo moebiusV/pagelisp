@@ -67,6 +67,7 @@ The table is the core alone.  With the 319 bytes of boot code version 1 is
 Version 2, two pages: everything in version 1, and
 
 - `(*/ a b c)` (built): `a*b/c` with a 128-bit product;
+- newLISP's `&`, `|`, `^`, `~`, `<<` and `>>` (built);
 - line editing, readline style (built): the page holds the changes to the
   line and the history, the KERNAL (`amd64/kernal.S`, outside the page
   budget) the keys and the drawing.  The line, what the screen shows of it

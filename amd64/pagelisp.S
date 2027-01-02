@@ -2795,12 +2795,47 @@ Divide:	test	%rdi,%rdi
 	idiv	%rdi
 	ret
 
+	.ifdef	PAGE2
+// & | ^ << >>, as newLISP's.  The shifts come last: one argument is shifted by
+// one, and Arith knows them by where they are.
+FBitAnd:call	Arith
+	and	%rdi,%rax
+	ret
+FBitOr:	call	Arith
+	or	%rdi,%rax
+	ret
+FBitXor:call	Arith
+	xor	%rdi,%rax
+	ret
+FShl:	call	Arith
+ShlOp:	xchg	%edi,%ecx			# the count in cl; ecx is kept
+	shl	%cl,%rax
+	xchg	%edi,%ecx
+	ret
+FShr:	call	Arith
+	xchg	%edi,%ecx
+	sar	%cl,%rax
+	xchg	%edi,%ecx
+	ret
+FBitNot:call	Num				# (~ x)
+	not	%rax
+	jmp	JBoxInt
+	.endif
+
 Arith:	call	Num
 	test	%esi,%esi
 	js	1f
 	cmpl	$SubOp,(%rsp)			# (- x) negates
-	jne	1f
+	jne	3f
 	neg	%rax
+3:
+	.ifdef	PAGE2
+	cmpl	$ShlOp,(%rsp)			# (<< x) shifts by one
+	jb	1f
+	push	$1
+	pop	%rdi
+	call	*(%rsp)
+	.endif
 1:	test	%esi,%esi
 	jns	2f
 	push	%rax
@@ -3915,6 +3950,12 @@ kFunctionsInit:
 	builtin	FReadFile, "read-file"
 	builtin	FWriteFile, "write-file"
 	builtin	FMulDiv, "*/"
+	builtin	FBitAnd, "&"
+	builtin	FBitOr, "|"
+	builtin	FBitXor, "^"
+	builtin	FBitNot, "~"
+	builtin	FShl, "<<"
+	builtin	FShr, ">>"
 	.endif
 	.ifdef	PAGE3
 	builtin	FAddF, add

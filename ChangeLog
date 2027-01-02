@@ -1,5 +1,10 @@
 2027-01-02  David Walther
 
+	* amd64/pagelisp.S (PAGE2) (FBitAnd, FBitOr, FBitXor, FBitNot, FShl)
+	(FShr): new.  (Arith): one argument is shifted by one.
+	* tests/nl/intops.lsp, tests/nl/intops.expect: test them.
+	* man/pagelisp.7, docs/design.md: describe them.
+
 	* amd64/pagelisp.S (PAGE2) (FMulDiv, Overflow, kOverflow): new; */.
 	* Makefile.in (NL2_TESTS): add intops.
 	* tests/nl/intops.lsp, tests/nl/intops.expect: new.
