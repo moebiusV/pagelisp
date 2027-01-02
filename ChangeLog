@@ -1,5 +1,8 @@
 2027-01-02  David Walther
 
+	* Makefile.in (check-kernal): new; kernal.o and kernal-linux.o stay
+	under 8192 bytes.  (size): show the KERNAL.
+
 	* lib/pagelisp2.lsp (zero?, empty?): redefine in pagelisp, so that
 	their parameter is not the user's x.
 	* tests/nl/delete.lsp, tests/nl/delete.expect: test it.

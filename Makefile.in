@@ -83,6 +83,11 @@ check-elf = @n=$$(($$(wc -c < $@) - $(call text-bytes,$(2)) $(if $(3),- $(call t
 	if [ $$n -gt $(1) ]; then \
 		echo "$@: $$n bytes, more than $(1)" >&2; exit 1; fi
 
+# The KERNAL, with the files built into it, stays under 8K, as the C64's did.
+check-kernal = @n=$(call text-bytes,$@); \
+	if [ $$n -ge 8192 ]; then \
+		echo "$@: $$n bytes, not under 8192" >&2; exit 1; fi
+
 # A target whose recipe fails is not left behind.
 .DELETE_ON_ERROR:
 
@@ -132,9 +137,11 @@ amd64/lib2.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp
 # The KERNAL: the console side of line editing, not counted toward a page.
 amd64/kernal.o: amd64/kernal.S lib/vi.lsp
 	$(AS) -o $@ amd64/kernal.S
+	$(check-kernal)
 
 amd64/kernal-linux.o: amd64/kernal.S lib/vi.lsp
 	$(AS) --defsym LINUX=1 -o $@ amd64/kernal.S
+	$(check-kernal)
 
 # Version 2, two pages: the same source with PAGE2 defined.
 amd64/pagelisp2.o: amd64/pagelisp.S
@@ -383,6 +390,9 @@ ifneq (@AMD64_CORE@,)
 	@$(call size-bare,pagelisp,amd64/pagelisp.o,4096)
 	@$(call size-bare,pagelisp2,amd64/pagelisp2.o,8192)
 	@$(call size-bare,pagelisp3,amd64/pagelisp3.o,12288)
+	@$(MAKE) -s amd64/kernal.o
+	@n=$(call text-bytes,amd64/kernal.o); \
+	printf '%-24s %s (%s free)\n' 'kernal' $$n $$((8191 - n))
 endif
 ifneq (@NATIVE@,)
 	@$(MAKE) -s amd64/sectorlisp
