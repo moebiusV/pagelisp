@@ -24,7 +24,7 @@ NL_TESTS = basic lambda memory sector crawl catch tail number string empty bound
 # Tests only version 2 can pass.
 NL2_TESTS = macro lib pick anaphor setq context delete intops
 # And version 3.
-NL3_TESTS = float
+NL3_TESTS = float parse
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \

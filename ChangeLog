@@ -1,5 +1,9 @@
 2027-01-02  David Walther
 
+	* lib/pagelisp3.lsp (join, parse, split): new.
+	* tests/nl/parse.lsp, tests/nl/parse.expect: new.
+	* Makefile.in (NL3_TESTS): add parse.
+
 	* amd64/kernal.S (Bye, Reboot): on the bare machine say so.
 	* amd64/pagelisp.S (PAGE2): halt, another name for exit.
 	* man/pagelisp.7: describe them.

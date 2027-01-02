@@ -373,6 +373,26 @@ or
 Unlike newLISP, a leading 0 does not make a number octal, and
 .BR sym " and " length
 do not take numbers.
+.SS Splitting and joining (version 3)
+.BI (parse\  "string separator" )
+is the list of the pieces between the separators;
+.B split
+is another name for it, which newLISP does not have.
+With no
+.I separator
+the pieces are what lies between white space; newLISP there reads tokens as
+its reader does.
+Regular expressions are not taken.
+.BI (join\  list " [" "separator " [ trail ]])
+puts the strings of
+.I list
+together with
+.I separator
+between them, and after the last too if
+.I trail
+is true.
+.B extend
+is in version 2's library.
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP
