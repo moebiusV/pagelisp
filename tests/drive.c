@@ -1,7 +1,7 @@
 /* drive - type a file into a machine's console and record what it prints.
  * Copyright (c) 2026 David Walther.  ISC licence, see COPYING.
  *
- * drive [-w MARKER] INPUT COMMAND [ARG...]
+ * drive [-w MARKER] [-k] INPUT COMMAND [ARG...]
  *
  * Runs COMMAND with its console on pipes.  Waits for MARKER in its output (the
  * end of the boot messages), then types INPUT one byte at a time, newline sent
@@ -10,7 +10,10 @@
  * send nothing for a return made at the left margin).
  * Everything printed after MARKER goes to standard output, without terminal
  * escape sequences, carriage returns and leading blank lines (the boot
- * firmware's, or the interpreter's first prompt).  */
+ * firmware's, or the interpreter's first prompt).
+ *
+ * With -k the input is keys for a line editor: sent as they are, without
+ * waiting for an echo.  */
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -105,7 +108,7 @@ static void print_clean(const struct buf *b, size_t i)
 int main(int argc, char **argv)
 {
 	const char *marker = NULL;
-	int arg = 1, in[2], out[2], c;
+	int keys = 0, arg = 1, in[2], out[2], c;
 	struct buf b = { 0 };
 	size_t start = 0, seen;
 
@@ -113,8 +116,12 @@ int main(int argc, char **argv)
 		marker = argv[arg + 1];
 		arg += 2;
 	}
+	if (argc > arg && !strcmp(argv[arg], "-k")) {
+		keys = 1;
+		arg++;
+	}
 	if (argc < arg + 2)
-		die("usage: drive [-w MARKER] INPUT COMMAND [ARG...]");
+		die("usage: drive [-w MARKER] [-k] INPUT COMMAND [ARG...]");
 	FILE *input = fopen(argv[arg], "rb");
 	if (!input)
 		die("cannot open the input file");
@@ -144,16 +151,20 @@ int main(int argc, char **argv)
 		;
 	seen = b.len;
 	while ((c = getc(input)) != EOF) {
-		char key = c == '\n' ? '\r' : (char)c;
+		char key = c == '\n' && !keys ? '\r' : (char)c;
 		if (write(in[1], &key, 1) != 1)
 			die("the machine stopped reading");
-		seen = expect(out[0], &b, seen, key == '\r' ? "\n" : &key, 1);
+		/* An editing key need not show: only wait for quiet. */
+		if (!keys)
+			seen = expect(out[0], &b, seen,
+				      key == '\r' ? "\n" : &key, 1);
 		while (receive(out[0], &b, SETTLE_MS))
 			;
 	}
 	/* The reply to the last line ends in a newline: wait for it, however
 	 * long the machine computes in silence, then for quiet. */
-	expect(out[0], &b, seen, "\n", 1);
+	if (!keys)
+		expect(out[0], &b, seen, "\n", 1);
 	while (receive(out[0], &b, QUIET_MS))
 		;
 	fclose(input);

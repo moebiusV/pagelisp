@@ -1,5 +1,14 @@
 2027-01-01  David Walther
 
+	* amd64/kernal.S: new; keys and drawing for the line editor.
+	* amd64/pagelisp.S (PAGE2): (ReadLine): new; edit a line and its
+	history.  (Advance): read edited lines, without echo.  (PutChar):
+	only the library is silent.
+	* Makefile.in: link kernal.o, outside the page count.
+	* tests/drive.c (-k): send keys as they are.
+	* tests/edit.keys, tests/expect/edit.out: new.
+	* README.md, docs/design.md, man/pagelisp.7, NEWS: update.
+
 	* README.md, docs/design.md: UEFI boot on the roadmap.
 
 	* amd64/pagelisp.S (PAGE3): floating point moves here from PAGE2.

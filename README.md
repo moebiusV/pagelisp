@@ -316,8 +316,8 @@ ELF header and shim) **included**.
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **4,090 bytes**: boot 319 + core 3,771 (6 bytes free); Linux ELF 3,979 (117 free) |
-| **Two pages** (v2) | 8,192 bytes | **6,274 bytes**: boot 319 + core 5,955 (1,918 free); Linux ELF 6,163 (2,029 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts, red-black symbol trees and `delete` built; rest planned |
-| **Three pages** (v3) | 12,288 bytes | **8,191 bytes**: boot 319 + core 7,872 (4,097 free); Linux ELF 8,080 (4,208 free) — version 2 and floating point |
+| **Two pages** (v2) | 8,192 bytes | **6,696 bytes**: boot 319 + core 6,377 (1,496 free); Linux ELF 6,586 (1,606 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts, red-black symbol trees, `delete` and line editing built; rest planned |
+| **Three pages** (v3) | 12,288 bytes | **8,613 bytes**: boot 319 + core 8,294 (3,675 free); Linux ELF 8,503 (3,785 free) — version 2 and floating point |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the
@@ -370,7 +370,7 @@ are not yet built.  Tested in QEMU, not yet on real hardware.
 
 ## Where it is going
 
-pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (line editing), build the KERNAL layer (USB/HID drivers, fixed jump table,
+pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2, build out the KERNAL layer (USB/HID drivers, fixed jump table,
 scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke
 console outside the page budget), boot under UEFI (details tbd) with big integers (details tbd), and port to x86, PDP-11, Commodore 128,
 riscv64, armv7, and aarch64.

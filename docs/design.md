@@ -66,7 +66,11 @@ The table is the core alone.  With the 319 bytes of boot code version 1 is
 
 Version 2, two pages: everything in version 1, and
 
-- line editing, readline style;
+- line editing, readline style (built): the page holds the changes to the
+  line and the history, the KERNAL (`amd64/kernal.S`, outside the page
+  budget) the keys and the drawing.  The line, what the screen shows of it
+  and the cursor are at fixed addresses, where `peek` and `poke` can reach
+  them when they come.  Completion with Tab: details tbd;
 - namespaces (built): newLISP's contexts, as far as `context`, `context?`,
   `global`, `C:name`, the default functor `C:C`, `(C key value)` as a hash
   table, `sym`, `term` and `symbols`.  `sym` takes a string.  Contexts made
@@ -98,8 +102,8 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 5,955 bytes
-(6,274 with the boot code; 6,163 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 6,377 bytes
+(6,696 with the boot code; 6,586 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -118,7 +122,7 @@ Version 3, three pages (12,288 bytes): everything in version 2, and
   start turns on.
   `inc`, `dec`, `integer?` and `number?` are newLISP's.
 
-The version 3 core is 7,872 bytes (8,191 with the boot code; 8,080 as a Linux
+The version 3 core is 8,294 bytes (8,613 with the boot code; 8,503 as a Linux
 ELF file).
 
 The library's text follows the interpreter in the image, and the reader reads

@@ -29,7 +29,7 @@ TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \
 	tests/drive.c tests/expect x86/sectorlisp.S amd64/core.S amd64/linux.S amd64/boot.S \
-	amd64/pagelisp.S amd64/lib.S tests/nl tests/library.lsp lib \
+	amd64/pagelisp.S amd64/kernal.S amd64/lib.S tests/nl tests/library.lsp lib \
 	$(TESTS:%=tests/%.lisp)
 
 X86_RUN = $(QEMU_X86) -icount shift=auto,sleep=off -nographic -nic none \
@@ -78,8 +78,8 @@ text-bytes = $$($(OBJCOPY) -O binary -j .text $(1) /dev/stdout | wc -c)
 check-bare = @n=$$(($(boot-bytes) + $(text-bytes))); \
 	if [ $$n -gt $(2) ]; then \
 		echo "$@: $$n bytes with boot code, more than $(2)" >&2; exit 1; fi
-# check-elf LIMIT LIBRARY-OBJECT: the whole file but the embedded library.
-check-elf = @n=$$(($$(wc -c < $@) - $(call text-bytes,$(2)))); \
+# check-elf LIMIT LIBRARY-OBJECT [KERNAL-OBJECT]: the whole file but those.
+check-elf = @n=$$(($$(wc -c < $@) - $(call text-bytes,$(2)) $(if $(3),- $(call text-bytes,$(3))))); \
 	if [ $$n -gt $(1) ]; then \
 		echo "$@: $$n bytes, more than $(1)" >&2; exit 1; fi
 
@@ -121,6 +121,13 @@ amd64/lib.o: amd64/lib.S lib/pagelisp.lsp
 amd64/lib2.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp
 	$(AS) --defsym PAGE2=1 -o $@ amd64/lib.S
 
+# The KERNAL: the console side of line editing, not counted toward a page.
+amd64/kernal.o: amd64/kernal.S
+	$(AS) -o $@ amd64/kernal.S
+
+amd64/kernal-linux.o: amd64/kernal.S
+	$(AS) --defsym LINUX=1 -o $@ amd64/kernal.S
+
 # Version 2, two pages: the same source with PAGE2 defined.
 amd64/pagelisp2.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 -o $@ amd64/pagelisp.S
@@ -128,17 +135,17 @@ amd64/pagelisp2.o: amd64/pagelisp.S
 amd64/pagelisp2-check.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 --defsym CHECK=1 -o $@ amd64/pagelisp.S
 
-amd64/pagelisp2: amd64/linux.o amd64/pagelisp2.o amd64/lib2.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2.o amd64/lib2.o
-	$(call check-elf,8192,amd64/lib2.o)
+amd64/pagelisp2: amd64/linux.o amd64/kernal-linux.o amd64/pagelisp2.o amd64/lib2.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/kernal-linux.o amd64/pagelisp2.o amd64/lib2.o
+	$(call check-elf,8192,amd64/lib2.o,amd64/kernal-linux.o)
 	chmod +x $@
 
-amd64/pagelisp2-check: amd64/linux.o amd64/pagelisp2-check.o amd64/lib2.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp2-check.o amd64/lib2.o
+amd64/pagelisp2-check: amd64/linux.o amd64/kernal-linux.o amd64/pagelisp2-check.o amd64/lib2.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/kernal-linux.o amd64/pagelisp2-check.o amd64/lib2.o
 	chmod +x $@
 
-amd64/pagelisp2.bin: amd64/boot.o amd64/pagelisp2.o amd64/lib2.o
-	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp2.o amd64/lib2.o
+amd64/pagelisp2.bin: amd64/boot.o amd64/kernal.o amd64/pagelisp2.o amd64/lib2.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/kernal.o amd64/pagelisp2.o amd64/lib2.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp2.o,8192)
 
@@ -152,17 +159,17 @@ amd64/pagelisp3.o: amd64/pagelisp.S
 amd64/pagelisp3-check.o: amd64/pagelisp.S
 	$(AS) --defsym PAGE2=1 --defsym PAGE3=1 --defsym CHECK=1 -o $@ amd64/pagelisp.S
 
-amd64/pagelisp3: amd64/linux.o amd64/pagelisp3.o amd64/lib3.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp3.o amd64/lib3.o
-	$(call check-elf,12288,amd64/lib3.o)
+amd64/pagelisp3: amd64/linux.o amd64/kernal-linux.o amd64/pagelisp3.o amd64/lib3.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/kernal-linux.o amd64/pagelisp3.o amd64/lib3.o
+	$(call check-elf,12288,amd64/lib3.o,amd64/kernal-linux.o)
 	chmod +x $@
 
-amd64/pagelisp3-check: amd64/linux.o amd64/pagelisp3-check.o amd64/lib3.o
-	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/pagelisp3-check.o amd64/lib3.o
+amd64/pagelisp3-check: amd64/linux.o amd64/kernal-linux.o amd64/pagelisp3-check.o amd64/lib3.o
+	$(LD) --oformat=binary -Ttext=0x7fe00000 -o $@ amd64/linux.o amd64/kernal-linux.o amd64/pagelisp3-check.o amd64/lib3.o
 	chmod +x $@
 
-amd64/pagelisp3.bin: amd64/boot.o amd64/pagelisp3.o amd64/lib3.o
-	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/pagelisp3.o amd64/lib3.o
+amd64/pagelisp3.bin: amd64/boot.o amd64/kernal.o amd64/pagelisp3.o amd64/lib3.o
+	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/kernal.o amd64/pagelisp3.o amd64/lib3.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp3.o,12288)
 
@@ -218,6 +225,10 @@ else
 	    | cmp -s - tests/expect/library.out; \
 	then echo "PASS pagelisp2 library"; \
 	else echo "FAIL pagelisp2 library"; exit 1; fi
+	@if tests/drive -k tests/edit.keys amd64/pagelisp2-check | grep '^=' \
+	    | cmp -s - tests/expect/edit.out; \
+	then echo "PASS pagelisp2 edit"; \
+	else echo "FAIL pagelisp2 edit"; exit 1; fi
 endif
 
 check-pagelisp2-bare: tests/drive $(PAGELISP2_IMAGE)
@@ -229,6 +240,10 @@ else
 	    | cmp -s - tests/expect/library.out; \
 	then echo "PASS pagelisp2-bare library"; \
 	else echo "FAIL pagelisp2-bare library"; exit 1; fi
+	@if tests/drive -w '$(BOOTED)' -k tests/edit.keys $(AMD64_RUN)amd64/pagelisp2.bin | grep '^=' \
+	    | cmp -s - tests/expect/edit.out; \
+	then echo "PASS pagelisp2-bare edit"; \
+	else echo "FAIL pagelisp2-bare edit"; exit 1; fi
 endif
 
 check-pagelisp3: tests/drive $(NATIVE_PAGELISP3)
@@ -313,7 +328,7 @@ size-bare = core=$$($(OBJCOPY) -O binary -j .text $(2) /dev/stdout | wc -c); n=$
 	printf '%-24s %s\n' '$(1) core' $$core; \
 	printf '%-24s %s (%s free)\n' '$(1) boot + core' $$n $$(($(3) - n))
 # size-elf NAME, PAGES-BYTES: without the embedded library.
-size-elf = n=$$(($$(wc -c < amd64/$(1)) - $(3))); \
+size-elf = n=$$(($$(wc -c < amd64/$(1)) - $(3) $(if $(4),- $(4)))); \
 	printf '%-24s %s (%s free)\n' '$(1) Linux ELF file' $$n $$(($(2) - n))
 
 # Bytes of code and constants: the image up to the boot sector padding.
@@ -343,8 +358,8 @@ ifneq (@NATIVE@,)
 	@printf '%-24s %s\n' 'amd64 Linux ELF file' $$(wc -c < amd64/sectorlisp)
 	@$(MAKE) -s amd64/pagelisp amd64/pagelisp2 amd64/pagelisp3
 	@$(call size-elf,pagelisp,4096,$(call text-bytes,amd64/lib.o))
-	@$(call size-elf,pagelisp2,8192,$(call text-bytes,amd64/lib2.o))
-	@$(call size-elf,pagelisp3,12288,$(call text-bytes,amd64/lib3.o))
+	@$(call size-elf,pagelisp2,8192,$(call text-bytes,amd64/lib2.o),$(call text-bytes,amd64/kernal-linux.o))
+	@$(call size-elf,pagelisp3,12288,$(call text-bytes,amd64/lib3.o),$(call text-bytes,amd64/kernal-linux.o))
 	@printf '%-24s %s (not counted)\n' 'embedded library' $(call text-bytes,amd64/lib.o)
 	@printf '%-24s %s (not counted)\n' 'version 2 library' $(call text-bytes,amd64/lib2.o)
 	@printf '%-24s %s (not counted)\n' 'version 3 library' $(call text-bytes,amd64/lib3.o)
@@ -385,7 +400,7 @@ uninstall:
 clean:
 	rm -f x86/sectorlisp.o x86/sectorlisp.bin tests/drive
 	rm -f amd64/core.o amd64/linux.o amd64/sectorlisp
-	rm -f amd64/boot.o amd64/sectorlisp.bin
+	rm -f amd64/boot.o amd64/sectorlisp.bin amd64/kernal.o amd64/kernal-linux.o
 	rm -f amd64/pagelisp.o amd64/pagelisp-check.o amd64/pagelisp
 	rm -f amd64/pagelisp-check amd64/pagelisp.bin
 	rm -f amd64/pagelisp2.o amd64/pagelisp2-check.o amd64/pagelisp2

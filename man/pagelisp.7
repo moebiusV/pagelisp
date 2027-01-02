@@ -71,6 +71,35 @@ with no arguments is
 .BR (nil) ,
 not
 .BR () .
+.SS Line editing (versions 2 and 3)
+A line is edited before it is read.
+The keys are those of readline:
+.TP
+.BR ^A ", " ^E ", Home, End"
+to the start or end of the line
+.TP
+.BR ^B ", " ^F ", Left, Right"
+one character back or forward
+.TP
+.BR ^P ", " ^N ", Up, Down"
+the lines typed before
+.TP
+.BR Backspace ", " ^D ", Delete"
+delete the character before or at the cursor
+.TP
+.BR ^K ", " ^U
+delete to the end or start of the line
+.TP
+.BR ^C ", and " ^D " on an empty line"
+leave (Linux)
+.PP
+Recalled lines are one at a time, also those of an expression typed over
+several.
+Input that is not a terminal is edited too, so control bytes in it are taken
+as keys.
+A character two columns wide misplaces the cursor, the bare machine takes the
+screen to be 80 columns wide, and completion with Tab is to come (details
+tbd).
 .SS Macros (version 2)
 .B define\-macro lambda\-macro args
 .PP
@@ -252,6 +281,11 @@ and
 are disk images for a PC with a legacy BIOS: a floppy, a hard disk or a USB
 stick.
 The console is the serial port COM1.
+Under
+.B qemu\ \-nographic
+.B ^A
+is qemu's own key:
+type it twice.
 .SH BUGS
 pagelisp has no comments yet, and does not notice when
 memory or the stack runs out.

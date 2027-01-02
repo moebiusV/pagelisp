@@ -227,15 +227,181 @@ Delim:	cmp	$'!',%dl			# CF=1 iff <= ' '
 	cmp	$3,%dl				# CF=1 iff ' ( )
 1:	ret
 
-// Advance: al = the lookahead byte, bl = the next one, echoed.  It comes
-// from the source at r14 up to its NUL, then from the console.
+	.ifdef	PAGE2
+// --------------------------------------------------------------- line editor
+// The KERNAL gets the keys and draws; here the line is changed.
+//
+// ReadLine: r14 = a line typed at the console, ended by its CR or LF and a
+// NUL.  rsi the line, edx its length, ebx the cursor, r12 the line of the
+// history shown.  The lines typed lie before it, NUL ended, from HIST.
+	.set	LINE_MAX, 0x4000
+ReadLine:
+	push	%rax
+	push	%rbx
+	push	%rdx
+	push	%rsi
+	push	%rdi
+	push	%r12
+	call	LineBegin
+	mov	%esi,%r14d
+	mov	%esi,%r12d
+EdClear:xor	%edx,%edx
+EdEnd:	mov	%edx,%ebx
+EdShow:	call	LineShow
+EdKey:	call	LineKey
+	cmp	$'\r',%al
+	je	EdEnter
+	cmp	$'\n',%al
+	je	EdEnter
+	cmp	$127,%al			# backspace
+	je	EdBack
+	cmp	$8,%al
+	je	EdBack
+	cmp	$'\t',%al
+	je	EdInsert
+	cmp	$' ',%al
+	jae	EdInsert
+	cmp	$1,%al				# ^A
+	je	EdHome
+	cmp	$2,%al				# ^B
+	je	EdLeft
+	cmp	$4,%al				# ^D
+	je	EdDel
+	cmp	$5,%al				# ^E
+	je	EdEnd
+	cmp	$6,%al				# ^F
+	je	EdRight
+	cmp	$11,%al				# ^K
+	je	EdKill
+	cmp	$14,%al				# ^N
+	je	EdDown
+	cmp	$16,%al				# ^P
+	je	EdUp
+	cmp	$21,%al				# ^U
+	je	EdStart
+	jmp	EdKey
+
+EdInsert:
+	cmp	$LINE_MAX,%edx			# full: this byte ends it
+	jae	EdEnter
+	mov	%ebx,%edi
+1:	xchg	%al,(%rsi,%rdi)			# each one a place up
+	inc	%edi
+	cmp	%edx,%edi
+	jbe	1b
+	inc	%edx
+	inc	%ebx
+	jmp	EdShow
+
+EdHome:	xor	%ebx,%ebx
+	jmp	EdShow
+EdLeft:	call	EdPrev
+	jmp	EdShow
+EdRight:cmp	%edx,%ebx
+	jae	EdKey
+1:	inc	%ebx
+	cmp	%edx,%ebx
+	jae	EdShow
+	call	EdCont
+	je	1b
+	jmp	EdShow
+
+EdBack:	test	%ebx,%ebx
+	jz	EdKey
+	call	EdPrev
+EdDel:	cmp	%edx,%ebx			# the character at the cursor
+	jae	EdKey
+1:	call	EdCut
+	cmp	%edx,%ebx
+	jae	EdShow
+	call	EdCont
+	je	1b
+	jmp	EdShow
+EdStart:test	%ebx,%ebx
+	jz	EdShow
+	dec	%ebx
+	call	EdCut
+	jmp	EdStart
+EdKill:	mov	%ebx,%edx
+	jmp	EdShow
+
+EdUp:	cmp	$HIST,%r12d
+	jbe	EdKey
+	dec	%r12d				# onto the NUL before
+1:	cmp	$HIST,%r12d
+	jbe	EdRecall
+	cmpb	$0,-1(%r12)
+	je	EdRecall
+	dec	%r12d
+	jmp	1b
+EdDown:	cmp	%esi,%r12d
+	jae	EdKey
+1:	inc	%r12d
+	cmpb	$0,-1(%r12)
+	jne	1b
+EdRecall:
+	xor	%edx,%edx
+	cmp	%esi,%r12d			# past the newest: empty
+	je	EdEnd
+1:	mov	(%r12,%rdx),%al
+	cmp	$'\t',%al
+	je	2f
+	cmp	$' ',%al			# its CR, LF or NUL
+	jb	EdEnd
+2:	mov	%al,(%rsi,%rdx)
+	inc	%edx
+	jmp	1b
+
+EdEnter:call	LineEnd
+	pop	%r12
+	pop	%rdi
+	pop	%rsi
+	pop	%rdx
+	pop	%rbx
+	pop	%rax
+	ret
+
+// Move the cursor back one character.
+EdPrev:	test	%ebx,%ebx
+	jz	2f
+1:	dec	%ebx
+	jz	2f
+	call	EdCont
+	je	1b
+2:	ret
+// ZF if the byte at the cursor continues a character.
+EdCont:	mov	(%rsi,%rbx),%al
+	and	$0xc0,%al
+	cmp	$0x80,%al
+	ret
+// Remove the byte at the cursor.
+EdCut:	mov	%ebx,%edi
+1:	mov	1(%rsi,%rdi),%al
+	mov	%al,(%rsi,%rdi)
+	inc	%edi
+	cmp	%edx,%edi
+	jb	1b
+	dec	%edx
+	ret
+	.endif
+
+// Advance: al = the lookahead byte, bl = the next one.  It comes
+// from the source at r14 up to its NUL, then from the console:
+// in version 2 from lines edited there, in version 1 byte by byte, echoed.
 Advance:mov	(%r14),%al
 	test	%al,%al
+	.ifdef	PAGE2
+	jnz	5f
+	call	ReadLine
+	jmp	Advance
+5:	inc	%r14d
+	.else
 	jz	5f
 	inc	%r14d
 	jmp	6f
 5:	call	RawGet
 6:
+	.endif
 	push	%rdi
 	xor	%edi,%edi
 	xchg	%edi,oRun(%rbp)
@@ -262,7 +428,9 @@ Advance:mov	(%r14),%al
 	pop	%rsi
 	pop	%rax
 3:	pop	%rdi
+	.ifndef	PAGE2
 	call	*vPutChar(%rbp)			# echo; CR becomes LF
+	.endif
 	xchg	%eax,%ebx
 	ret
 
@@ -1349,8 +1517,13 @@ PutChar:push	%rdi
 	pop	%rdi
 	ret
 2:	pop	%rdi
+	.ifdef	PAGE2
+	cmp	$kEnd-1,%r14d			# nothing shows while the
+	jb	CharRet				# library is read
+	.else
 	cmpb	$0,(%r14)			# nothing shows while the
 	jnz	CharRet				# library is read
+	.endif
 	cmp	$'\r',%al
 	jne	1f
 	call	RawPut
