@@ -380,9 +380,15 @@ is the list of the pieces between the separators;
 is another name for it, which newLISP does not have.
 With no
 .I separator
-the pieces are what lies between white space; newLISP there reads tokens as
-its reader does.
-Regular expressions are not taken.
+the string is read as newLISP source and the pieces are its tokens:
+parentheses and quotes, numbers, symbols, and strings without their marks and
+with their escapes taken; comments are dropped, and
+.B ctx:f
+is two tokens.
+Regular expressions are not taken, the string may be 16000 bytes at most,
+and the top 16 KiB of
+.B $buffer
+are used while it works.
 .BI (join\  list " [" "separator " [ trail ]])
 puts the strings of
 .I list

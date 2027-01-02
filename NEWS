@@ -1,7 +1,8 @@
 1.0 (unreleased)
   - Versions 2 and 3 have (exit) and (reboot).  ^D on an empty line now halts
     the bare machine, as it leaves on Linux.
-  - Version 3 has newLISP's parse (also named split) and join.
+  - Version 3 has newLISP's parse (also named split), which without a
+    separator gives newLISP's tokens, and join.
   - (halt) is (exit).  The bare machine says when it halts or reboots.
   - The screen has four-byte cells: a character each, with CGA's colours in
     their exact values, DOS EDIT's by default.

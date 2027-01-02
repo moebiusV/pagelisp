@@ -1,5 +1,9 @@
 2027-01-02  David Walther
 
+	* lib/pagelisp3.lsp (parse): with no separator give newLISP's tokens.
+	Read the string in place.
+	* tests/nl/parse.lsp, tests/nl/parse.expect: tokens.
+
 	* lib/pagelisp3.lsp (join, parse, split): new.
 	* tests/nl/parse.lsp, tests/nl/parse.expect: new.
 	* Makefile.in (NL3_TESTS): add parse.
