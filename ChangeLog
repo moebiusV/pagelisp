@@ -1,5 +1,8 @@
 2027-01-01  David Walther
 
+	* lib/pagelisp2.lsp: $raster is now $graphics.
+	* man/pagelisp.7, docs/design.md: update.
+
 	* lib/pagelisp2.lsp: $display is now $raster.
 	* man/pagelisp.7, docs/design.md: update.
 
