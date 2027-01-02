@@ -278,6 +278,16 @@ lambda list the leading symbol is not counted, so index 0 is the parameters.
   quoted value;
 - a builtin prints as its name.
 
+## The screen is the buffer
+
+Decided (2027-01-02), not yet built; details tbd.  All that is printed goes
+into the screen's memory, where `peek` and `poke` reach any line that shows.
+A line that scrolls off the top goes into the terminal's scrollback, and
+nothing edits it after that.  Enter moves the line typed up, and an empty
+line starts at the bottom.  The line editor, in Lisp, works on that memory.
+Today's screen is apart from what is printed: a program pokes it, and the
+first `read-key` clears the terminal.
+
 ## KERNAL, cached vector font, and RGBA text screen
 
 Mirroring the C64's three-ROM split:

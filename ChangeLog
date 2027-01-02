@@ -1,5 +1,7 @@
 2027-01-02  David Walther
 
+	* docs/design.md (The screen is the buffer): record the decision.
+
 	* amd64/kernal.S (LineBegin): when the history is full, slide the newest
 	lines down.  (LineEnd): do not start over.  (HIST_KEEP): new.
 	* tests/edit.keys, tests/expect/edit.out, tests/expect/quick.out: test
