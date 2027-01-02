@@ -1493,7 +1493,7 @@ nil
 (println "=11 " (length "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"))
 =11 100
 100
-(list (poke $text "abc") (peek $text 3) (peek $text) (poke $text 65) (peek $text 3))
+(list (poke $tty "abc") (peek $tty 3) (peek $tty) (poke $tty 65) (peek $tty 3))
 (true "abc" 97 true "Abc")
 (peek $cursor 4)
 "\000\000\025P"

@@ -1,5 +1,8 @@
 2027-01-01  David Walther
 
+	* lib/pagelisp2.lsp: $text is now $tty, and $pixels $video.
+	* man/pagelisp.7, docs/design.md, tests: update.
+
 	* lib/pagelisp2.lsp: $screen is now $text; $pixels, nil so far.
 	* man/pagelisp.7, docs/design.md, tests: update.
 
