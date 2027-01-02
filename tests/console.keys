@@ -1,1 +1,1 @@
-(list (poke $tty "abc") (peek $tty 3) (peek $tty) (poke $tty 65) (peek $tty 3))(peek $cursor 4)(list (read-key) (read-key) (read-key) (read-key))x[Ay
+(list (poke $console "abc") (peek $console 3) (peek $console) (poke $console 65) (peek $console 3))(peek $cursor 4)(list (read-key) (read-key) (read-key) (read-key))x[Ay

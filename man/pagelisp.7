@@ -124,7 +124,7 @@ arrow keys, Home, End and Delete come as 16, 14, 2, 6 (up, down, left,
 right), 1, 5 and 4, and ESC alone as 27.
 .PP
 The text screen is an array of bytes at
-.BR $tty ,
+.BR $console ,
 one a cell, row after row; a byte of 128 or more shows as that less 128,
 highlighted, and a control byte as a blank.
 At
@@ -136,7 +136,7 @@ What has been poked is drawn when
 .B (read\-key)
 waits.
 Cells of more than one byte and colours: details tbd.
-.B $video
+.B $display
 is for the pixel screen, and is
 .B nil
 where there is none (everywhere, so far).

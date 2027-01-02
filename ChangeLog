@@ -1,5 +1,8 @@
 2027-01-01  David Walther
 
+	* lib/pagelisp2.lsp: $tty is now $console, and $video $display.
+	* man/pagelisp.7, docs/design.md, tests: update.
+
 	* lib/pagelisp2.lsp: $text is now $tty, and $pixels $video.
 	* man/pagelisp.7, docs/design.md, tests: update.
 
