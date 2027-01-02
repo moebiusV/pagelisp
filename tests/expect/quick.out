@@ -1499,6 +1499,8 @@ nil
 "\000\000\025P"
 (list (read-key) (read-key) (read-key) (read-key))
 Abc(120 16 27 121)
+(list (<> 1 2) (<> 1 1) (<> 1 2 1) (<> 1 2 2) (<> "a" "b") (<> (list 1) (list 1)) (<> 1 "a") (<= 1 1) (>= 1 2) (< 1 2) (= 2 2) (< 1 "a"))
+(true nil true nil true nil true true nil true true nil)
 (println "=END")
 =END
 "=END"

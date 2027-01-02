@@ -2607,7 +2607,7 @@ FNot:	call	*vNext(%rbp)
 
 // Comparisons.  The builtin's own name, which ax points at, says what is
 // asked: its first letter is the wanted result, '<' '=' or '>', and a second
-// letter '=' allows equal too.
+// letter '=' allows equal too, as '>' in <> allows greater.
 Rel:	movzwl	(%rax),%eax
 	push	%rax
 	call	*vNext(%rbp)
@@ -2623,10 +2623,19 @@ Rel:	movzwl	(%rax),%eax
 	add	$'=',%al			# '<' '=' '>' for -1 0 1
 	cmp	%al,(%rsp)
 	je	3f
+	.ifdef	PAGE2
+	cmp	%al,1(%rsp)			# a second letter, <= or <>,
+	je	3f				# allows that too
+	cmp	$'?',%al			# no order: they differ,
+	jne	4f				# which only <> asks
+	cmpb	$'>',1(%rsp)
+	jne	4f
+	.else
 	cmp	$'=',%al
 	jne	4f
 	cmp	%al,1(%rsp)
 	jne	4f
+	.endif
 3:	xchg	%eax,%edx
 	jmp	1b
 4:	pop	%rax
@@ -3776,6 +3785,7 @@ kFunctionsInit:
 	builtin	FPeek, peek
 	builtin	FPoke, poke
 	builtin	FReadKey, "read-key"
+	builtin	Rel, "<>"
 	.endif
 	.ifdef	PAGE3
 	builtin	FAddF, add

@@ -1,4 +1,5 @@
 1.0 (unreleased)
+  - Versions 2 and 3 have <>, newLISP's !=, spelled as in C4.
   - Versions 2 and 3 have peek, poke and read-key, and a screen and cursor
     to poke.  The Linux build now has 448 KiB for symbols.
   - Versions 2 and 3 edit the line typed, with readline's keys and history.

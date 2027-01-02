@@ -1,5 +1,9 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2): (Rel): <>.
+	* tests/console.keys, tests/expect/quick.out: test it.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* lib/pagelisp2.lsp: $graphics is now $screen.
 	* man/pagelisp.7, docs/design.md: update.
 

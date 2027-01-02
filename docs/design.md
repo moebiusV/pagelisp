@@ -109,8 +109,8 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 6,532 bytes
-(6,851 with the boot code; 6,741 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 6,543 bytes
+(6,862 with the boot code; 6,752 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -129,7 +129,7 @@ Version 3, three pages (12,288 bytes): everything in version 2, and
   start turns on.
   `inc`, `dec`, `integer?` and `number?` are newLISP's.
 
-The version 3 core is 8,449 bytes (8,768 with the boot code; 8,658 as a Linux
+The version 3 core is 8,460 bytes (8,779 with the boot code; 8,669 as a Linux
 ELF file).
 
 The library's text follows the interpreter in the image, and the reader reads

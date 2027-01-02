@@ -275,6 +275,12 @@ do not take numbers.
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP
+Versions 2 and 3 also have
+.BR <> ,
+not equal, spelled as in C4; it is newLISP's
+.BR != ,
+true when each argument differs from the next.
+.PP
 Integers are 64\-bit and wrap; division by zero and arithmetic on anything
 else throw an error.
 Strings are written as in newLISP (quoted with backslash escapes, or in
