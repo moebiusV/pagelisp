@@ -1,4 +1,6 @@
-1.0 (unreleased)
+  - Version 3 reads and prints floats with the x87, some 150 times faster and
+    644 bytes smaller; past 18 significant digits a number read may be off by
+    one unit in the last place.
   - Fixed: (delete 'x) broke zero?, empty? and with them Tab completion.
   - Tab in versions 2 and 3 calls the function in $tab-completion, if any;
     complete-symbol completes the names of symbols.  (symbols MAIN) lists the

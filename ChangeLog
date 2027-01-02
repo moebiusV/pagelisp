@@ -1,5 +1,12 @@
 2027-01-02  David Walther
 
+	* amd64/pagelisp.S (PAGE3) (Scale10): new.
+	(ParseF): keep the digits in rax, scale on the x87.
+	(PrintFloat): find the 16 digits with Scale10.
+	(BigTen, BigPower, BigShift, BigCmp, BigBits, BigDivide, BigClear)
+	(Powers, Shifts, Digits16, LIMBS, BIG, DIGITS): remove.
+	* man/pagelisp.7, docs/design.md: say how exact reading is.
+
 	* Makefile.in (check-kernal): new; kernal.o and kernal-linux.o stay
 	under 8192 bytes.  (size): show the KERNAL.
 

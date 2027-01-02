@@ -311,7 +311,8 @@ truncate a float toward zero.
 add floats in version 3;
 .BR ++ " and " \-\-
 integers.
-Reading is correctly rounded, and printing is C's
+Reading keeps at least 18 significant digits, so the value read is within
+one unit of the last place of the double, and printing is C's
 .BR %.16g ,
 as in newLISP, so what is printed does not always read back as the same value.
 Division by zero gives

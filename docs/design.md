@@ -133,12 +133,13 @@ Version 3, three pages (12,288 bytes): everything in version 2, and
 
 - floating point (built): newLISP's `add`, `sub`, `mul`, `div`, `mod`,
   `float` and `float?`, on IEEE doubles.  Numbers are read and printed (as
-  `%.16g`) correctly rounded, by integer arithmetic on numbers of 4,096 bits;
+  `%.16g`) through the x87's 80 bits, keeping at least 18 significant digits:
+  within one unit of the last place of a double;
   `+ - * / %` truncate a float.  Arithmetic is SSE2, which the bare-metal
   start turns on.
   `inc`, `dec`, `integer?` and `number?` are newLISP's.
 
-The version 3 core is 9,143 bytes (9,462 with the boot code; 9,352 as a Linux
+The version 3 core is 8,499 bytes (8,818 with the boot code; 8,708 as a Linux
 ELF file).
 
 The library's text follows the interpreter in the image, and the reader reads

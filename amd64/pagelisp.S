@@ -50,10 +50,6 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 // while it reads the bytes from SCRATCH: longer, and the cells would reach
 // bytes not yet read.
 	.set	STRING_MAX, SCRATCH/2
-// Exact conversion between decimal and binary works on numbers of LIMBS words.
-	.set	LIMBS, 64
-	.set	BIG, LIMBS*8
-	.set	DIGITS, 800			# kept of a number read
 	.set	ERROR, 1
 	.set	THROWN, 2
 // Frequent calls go through addresses below these, 3 bytes against 5.
@@ -2901,149 +2897,44 @@ Truncate:
 	dec	%rax
 1:	ret
 
-// Numbers of LIMBS words at di, least first.  These clobber ax dx r8 r9 only.
-BigTen:	xor	%r9d,%r9d			# BigTen(r8 = a digit): n*10 + r8
-1:	mov	(%rdi,%r9,8),%rax
-	mov	$10,%edx
-	mul	%rdx
-	add	%r8,%rax
-	adc	$0,%rdx
-	mov	%rax,(%rdi,%r9,8)
-	mov	%rdx,%r8
-	inc	%r9d
-	cmp	$LIMBS,%r9d
-	jb	1b
-	ret
-
-// BigPower(edx = n): times ten to the n.
-BigPower:
+// Scale10(st0 = x, edx = n): st0 = x times ten to the n, in the x87's 64 bits
+// of mantissa.  Clobbers ax dx.
+Scale10:
+	push	%rdx				# n, for its sign
 	test	%edx,%edx
-	jle	2f
-1:	push	%rdx
-	xor	%r8d,%r8d
-	call	BigTen
-	pop	%rdx
-	dec	%edx
-	jnz	1b
-2:	ret
-
-// BigShift(edx = n): left n bits.
-BigShift:
-	test	%edx,%edx
-	jle	3f
-1:	push	$LIMBS
-	pop	%r9
-	xor	%r8d,%r8d			# clears CF
-2:	rclq	$1,(%rdi,%r8,8)
-	inc	%r8d
-	dec	%r9d
-	jnz	2b
-	dec	%edx
-	jnz	1b
-3:	ret
-
-// BigCmp: flags as for the unsigned compare of (di) with (si).
-BigCmp:	push	$LIMBS
-	pop	%r9
-1:	mov	-8(%rdi,%r9,8),%rax
-	cmp	-8(%rsi,%r9,8),%rax
-	jne	2f
-	dec	%r9d
-	jnz	1b
-2:	ret
-
-// BigBits: eax = the bits in it.
-BigBits:mov	$LIMBS,%r9d
-1:	mov	-8(%rdi,%r9,8),%rax
-	test	%rax,%rax
-	jnz	2f
-	dec	%r9d
-	jnz	1b
-	xor	%eax,%eax
-	ret
-2:	bsr	%rax,%rax
-	dec	%r9d
-	shl	$6,%r9d
-	add	%r9d,%eax
-	inc	%eax
-	ret
-
-// BigDivide(di = n, si = d shifted up edx bits): rax = n over d, rounded,
-// halves to even; all ones if it does not fit.  Clobbers both, and r10 r11.
-BigDivide:
-	xor	%r10d,%r10d
-1:	mov	$LIMBS-1,%r9d
-	clc
-2:	rcrq	$1,(%rsi,%r9,8)
-	dec	%r9d
-	jns	2b
-	add	%r10,%r10
-	call	BigCmp
-	jb	4f
-	xor	%r9d,%r9d			# clears CF
-	mov	$LIMBS,%r8d
-3:	mov	(%rsi,%r9,8),%rax
-	sbb	%rax,(%rdi,%r9,8)
-	inc	%r9d
-	dec	%r8d
-	jnz	3b
-	inc	%r10
-4:	dec	%edx
-	jnz	1b
-	push	%rdx
-	mov	$1,%edx
-	call	BigShift			# twice what is left
-	pop	%rdx
-	call	BigCmp
-	ja	5f
-	jne	6f
-	test	$1,%r10b
-	jz	6f
-5:	inc	%r10
-6:	mov	%r10,%rax
-	ret
-
-// BigClear(di): zero num at di and den after it, then den = 1.
-BigClear:
-	push	%rcx
-	push	%rdi
-	mov	$2*BIG/8,%ecx
-	xor	%eax,%eax
-	rep	stosq
-	movq	$1,-BIG(%rdi)
-	pop	%rdi
-	pop	%rcx
-	ret
-
-// With num at di and den at si: Powers(edx = n) multiplies num by ten to the
-// n, or den if n < 0; Shifts(edx = n) does the same with two.
-Powers:	push	%rdx
-	call	BigPower
-	pop	%rdx
-	xchg	%rsi,%rdi
+	jns	1f
 	neg	%edx
-	call	BigPower
-	jmp	1f
-Shifts:	push	%rdx
-	call	BigShift
-	pop	%rdx
-	xchg	%rsi,%rdi
-	neg	%edx
-	call	BigShift
-1:	xchg	%rsi,%rdi
+1:	push	$10
+	fildl	(%rsp)
+	pop	%rax
+	fld1					# st: power, its square, x
+2:	shr	$1,%edx
+	jnc	3f
+	fmul	%st(1),%st
+3:	test	%edx,%edx
+	jz	4f
+	fld	%st(1)
+	fmul	%st(0),%st
+	fstp	%st(2)
+	jmp	2b
+4:	fstp	%st(1)				# st: power, x
+	pop	%rax
+	test	%eax,%eax
+	js	5f
+	fmulp	%st,%st(1)
+	ret
+5:	fdivrp	%st,%st(1)
 	ret
 
-// ParseF(si = a string): st0 = the number it starts with, correctly rounded,
-// si past it, r11b set if that had a point or an exponent.  CF, and no st0,
-// if none.  r10 = the power of ten, r12 = digits kept, r13 = any dropped.
+// ParseF(si = a string): st0 = the number it starts with, si past it, r11b set
+// if that had a point or an exponent.  CF, and no st0, if none.  At least 18
+// significant digits are kept, so the result is within one unit of the last
+// place of a double.  rax = the digits, r10 = the power of ten, r13 = the
+// digits seen.
 ParseF:	push	%rsi				# for the sign
-	push	$0				# digits seen
-	sub	$2*BIG,%rsp
-	mov	%rsp,%rdi
-	call	BigClear
+	xor	%eax,%eax
 	xor	%r10d,%r10d
 	xor	%r11d,%r11d			# after a point
-	xor	%r12d,%r12d
 	xor	%r13d,%r13d
 	cmpb	$'+',(%rsi)
 	je	1f
@@ -3055,19 +2946,15 @@ ParseF:	push	%rsi				# for the sign
 	cmp	$9,%r8d
 	ja	5f
 	inc	%rsi
-	incl	2*BIG(%rsp)
-	test	%r12d,%r12d
-	jnz	3f
-	test	%r8d,%r8d
-	jz	4f				# a leading zero
-3:	cmp	$DIGITS,%r12d
-	jae	7f
-	inc	%r12d
-	call	BigTen
+	inc	%r13d
+	mov	%rax,%rdx
+	shr	$59,%rdx
+	jnz	7f				# full: the digit is dropped
+	imul	$10,%rax,%rax
+	add	%r8,%rax
 4:	sub	%r11d,%r10d
 	jmp	2b
-7:	or	%r8d,%r13d
-	inc	%r10d
+7:	inc	%r10d
 	jmp	4b
 5:	cmpb	$'.',(%rsi)
 	jne	6f
@@ -3075,8 +2962,11 @@ ParseF:	push	%rsi				# for the sign
 	jnz	6f
 	inc	%r11d
 	jmp	1b
-6:	cmpl	$0,2*BIG(%rsp)
-	je	9f
+6:	test	%r13d,%r13d
+	jz	9f
+	push	%rax
+	fildll	(%rsp)
+	pop	%rax
 	mov	(%rsi),%al
 	or	$0x20,%al
 	cmp	$'e',%al
@@ -3092,7 +2982,7 @@ ParseF:	push	%rsi				# for the sign
 2:	movzbl	(%rdi),%eax
 	sub	$'0',%eax
 	cmp	$9,%eax
-	ja	4f				# "1e": the e is not ours
+	ja	8f				# "1e": the e is not ours
 3:	cmp	$100000,%edx
 	jae	1f
 	imul	$10,%edx,%edx
@@ -3107,76 +2997,20 @@ ParseF:	push	%rsi				# for the sign
 	neg	%edx
 1:	add	%edx,%r10d
 	mov	%rdi,%rsi
-	mov	$1,%r11d
-4:	mov	%rsp,%rdi
-// num and the power of ten to the bits of a double
-8:	push	%rsi
-	push	%r11
-	lea	16(%rsp),%rdi
-	test	%r13d,%r13d
-	jz	1f
-	mov	$1,%r8d				# one digit for all dropped
-	call	BigTen
-	inc	%r12d
-	dec	%r10d
-1:	xor	%eax,%eax
-	test	%r12d,%r12d
-	jz	6f				# zero
-	lea	(%r10,%r12),%edx		# below ten to the this
-	cmp	$-323,%edx
-	jl	6f
-	mov	$0x7ff0000000000000,%rax
-	cmp	$309,%edx
-	jg	6f
-	lea	BIG(%rdi),%rsi
+	mov	$1,%r11b
+8:	fldz					# nought times infinity
+	fucomip	%st(1),%st			# is not a number
+	je	1f
 	mov	%r10d,%edx
-	call	Powers
-	xchg	%rsi,%rdi
-	call	BigBits
-	mov	%eax,%r10d
-	xchg	%rsi,%rdi
-	call	BigBits
-	sub	%r10d,%eax
-	sub	$53,%eax
-	mov	$-1074,%edx
-	cmp	%edx,%eax
-	cmovl	%edx,%eax
-	mov	%eax,%r11d			# the binary exponent
-	neg	%eax
-	mov	%eax,%edx
-	call	Shifts
-	xchg	%rsi,%rdi
-	mov	$53,%edx
-	call	BigShift
-	xchg	%rsi,%rdi
-	call	BigCmp
-	jb	2f
-	xchg	%rsi,%rdi			# one bit too many
-	mov	$1,%edx
-	call	BigShift
-	xchg	%rsi,%rdi
-	inc	%r11d
-2:	mov	$53,%edx
-	call	BigDivide
-	add	$1074,%r11d
-	shl	$52,%r11
-	add	%r11,%rax			# the leading 1 counts
-	mov	$0x7ff0000000000000,%rdx
-	cmp	%rdx,%rax
-	cmova	%rdx,%rax
-6:	pop	%r11
-	pop	%rsi
-	mov	2*BIG+8(%rsp),%rdx		# the start
+	call	Scale10
+1:	pop	%rdx				# the start
 	cmpb	$'-',(%rdx)
 	jne	1f
-	bts	$63,%rax
-1:	push	%rax
-	fldl	(%rsp)
-	pop	%rax
-	clc
-	jmp	1f
-9:	stc
-1:	lea	2*BIG+16(%rsp),%rsp		# flags kept
+	fchs
+1:	clc
+	ret
+9:	pop	%rdx
+	stc
 	ret
 
 // PrintFloat(ax = the value): as C's "%.16g".
@@ -3206,14 +3040,19 @@ PrintFloat:
 	jnz	4f
 	mov	$'0',%al
 	jmp	*vPutChar(%rbp)
-// x = m * 10^(e - 15), with m of 16 digits.  x, m, e, digits, num, den.
-4:	sub	$48+2*BIG,%rsp
+// x = m * 10^(e - 15), with m of 16 digits.  x, m, e, digits.
+4:	sub	$48,%rsp
 	mov	%rax,(%rsp)
 	fldlg2
 	fldl	(%rsp)
 	fyl2x
 	fistpl	16(%rsp)
-5:	call	Digits16
+5:	fldl	(%rsp)				# x times ten to the 15 - e
+	mov	$15,%edx
+	sub	16(%rsp),%edx
+	call	Scale10
+	fistpll	8(%rsp)				# rounded, halves to even
+	mov	8(%rsp),%rax
 	mov	$10000000000000000,%rdx
 	cmp	%rdx,%rax
 	jb	6f
@@ -3282,36 +3121,8 @@ PrintFloat:
 	call	*vPutChar(%rbp)
 4:	mov	%r10,%rax
 	call	PrintUInt
-9:	add	$48+2*BIG,%rsp
+9:	add	$48,%rsp
 	ret
-
-// Digits16: rax = x times ten to the 15 - e, rounded, x and e as above.
-Digits16:
-	lea	8+48(%rsp),%rdi
-	call	BigClear
-	lea	BIG(%rdi),%rsi
-	mov	8(%rsp),%rax			# x: a mantissa
-	mov	%rax,%r10
-	shr	$52,%r10
-	mov	$0x000fffffffffffff,%rdx
-	and	%rdx,%rax
-	test	%r10d,%r10d
-	jz	1f
-	bts	$52,%rax
-	dec	%r10d
-1:	sub	$1074,%r10d			# and a power of two
-	mov	%rax,(%rdi)
-	mov	$15,%edx
-	sub	8+16(%rsp),%edx			# the power of ten
-	call	Powers
-	mov	%r10d,%edx
-	call	Shifts
-	xchg	%rsi,%rdi
-	mov	$54,%edx
-	call	BigShift
-	xchg	%rsi,%rdi
-	mov	$54,%edx
-	jmp	BigDivide
 
 // add sub mul div mod: as Arith, on doubles.  Each is the code after a call to
 // ArithF: st0 = the result so far op the double at 8(%rsp).
