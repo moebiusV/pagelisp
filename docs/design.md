@@ -285,6 +285,13 @@ into the screen's memory, where `peek` and `poke` reach any line that shows.
 A line that scrolls off the top goes into the terminal's scrollback, and
 nothing edits it after that.  Enter moves the line typed up, and an empty
 line starts at the bottom.  The line editor, in Lisp, works on that memory.
+A cell is four bytes: the character's code point in three, and in the fourth
+a colour byte of CGA's kind, 4 bits of foreground and 4 of background, from
+CGA's 16 colours (Turbo Pascal's too), in CGA's order.  Colour byte 0 is the
+default, Turbo Pascal's yellow on blue, which a program may change.  `peek`
+and `poke` of text turn cells into UTF-8 and back.  Combining marks and
+two-column characters: details tbd.
+
 Today's screen is apart from what is printed: a program pokes it, and the
 first `read-key` clears the terminal.
 
