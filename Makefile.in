@@ -176,6 +176,27 @@ amd64/pagelisp3.bin: amd64/boot.o amd64/kernal.o amd64/pagelisp3.o amd64/lib3.o
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c
 
+# While working: one boot of version 3, every test file typed into it in turn
+# and one transcript compared.  The files share the interpreter, so what one
+# defines the next sees.  check, which runs them apart on every machine, is
+# for a release.
+QUICK_TESTS = $(NL_TESTS) $(NL2_TESTS) $(NL3_TESTS)
+
+quickcheck: tests/drive $(PAGELISP3_IMAGE)
+ifeq (@PAGELISP_IMAGE@,)
+	@echo "SKIP quickcheck: no qemu-system-x86_64 or x86-64 assembler"
+else
+	@cat $(QUICK_TESTS:%=tests/nl/%.lsp) | tr '\n' '\r' > tests/quick.keys
+	@cat tests/edit.keys >> tests/quick.keys
+	@printf '(println "=END")\r' >> tests/quick.keys
+	@if tests/drive -w '$(BOOTED)' -a "$$(printf '=END\r')" tests/quick.keys \
+	    $(AMD64_RUN)amd64/pagelisp3.bin 2> tests/quick.log \
+	    | sed '/^$$/d' > tests/quick.out \
+	    && sed '/^$$/d' tests/expect/quick.out | cmp -s - tests/quick.out; \
+	then echo "PASS quickcheck"; rm -f tests/quick.keys tests/quick.out tests/quick.log; \
+	else echo "FAIL quickcheck (tests/quick.out, tests/quick.log)"; exit 1; fi
+endif
+
 check: check-x86 check-amd64 check-amd64-bare check-pagelisp check-pagelisp-bare check-pagelisp2 check-pagelisp2-bare check-pagelisp3 check-pagelisp3-bare check-usb
 
 # pagelisp's transcript of tests/nl/NAME.lsp must be what newlisp prints for
@@ -413,6 +434,7 @@ clean:
 	rm -f $(NL2_TESTS:%=tests/%.out) $(NL2_TESTS:%=tests/%.want)
 	rm -f $(NL2_TESTS:%=tests/%.log)
 	rm -f tests/usb-small.img tests/usb-large.img tests/library.in tests/library-bare.in
+	rm -f tests/quick.keys tests/quick.out tests/quick.log
 	rm -f $(NL_TESTS:%=tests/%.out) $(NL_TESTS:%=tests/%.want)
 	rm -f $(NL_TESTS:%=tests/%.log) tests/differ.out tests/differ.want tests/differ.log
 	rm -f $(TESTS:%=tests/%.out) $(TESTS:%=tests/%.log)
@@ -426,4 +448,4 @@ dist:
 	tar czf pagelisp-$(VERSION).tar.gz pagelisp-$(VERSION)
 	rm -rf -- pagelisp-$(VERSION)
 
-.PHONY: all check check-pagelisp check-pagelisp-bare check-pagelisp2 check-pagelisp2-bare check-usb check-x86 check-amd64 check-amd64-bare size install uninstall clean distclean dist
+.PHONY: all quickcheck check check-pagelisp check-pagelisp-bare check-pagelisp2 check-pagelisp2-bare check-usb check-x86 check-amd64 check-amd64-bare size install uninstall clean distclean dist

@@ -1,5 +1,17 @@
 2027-01-01  David Walther
 
+	* amd64/kernal.S: prompt "> " on a screen.
+	* tests/drive.c (-a): send the input at once, wait for END only.
+	(print_line): drop the prompt.
+	* Makefile.in (quickcheck): new; one boot for all the tests.
+	* tests/expect/quick.out: new.
+
+	* amd64/kernal.S (LineShow): scroll a long line sideways instead of
+	wrapping it.  (LineEnd): write it out whole.
+	* tests/drive.c (print_clean): forget an erased line.
+	* tests/edit.keys, tests/expect/edit.out: a long line.
+	* man/pagelisp.7, docs/design.md, NEWS: update.
+
 	* amd64/kernal.S: new; keys and drawing for the line editor.
 	* amd64/pagelisp.S (PAGE2): (ReadLine): new; edit a line and its
 	history.  (Advance): read edited lines, without echo.  (PutChar):

@@ -70,7 +70,8 @@ Version 2, two pages: everything in version 1, and
   line and the history, the KERNAL (`amd64/kernal.S`, outside the page
   budget) the keys and the drawing.  The line, what the screen shows of it
   and the cursor are at fixed addresses, where `peek` and `poke` can reach
-  them when they come.  Completion with Tab: details tbd;
+  them when they come.  A line wider than the screen scrolls sideways, which
+  is all the KERNAL's doing, as is the prompt `> `.  Completion with Tab: details tbd;
 - namespaces (built): newLISP's contexts, as far as `context`, `context?`,
   `global`, `C:name`, the default functor `C:C`, `(C key value)` as a hash
   table, `sym`, `term` and `symbols`.  `sym` takes a string.  Contexts made

@@ -72,7 +72,15 @@ with no arguments is
 not
 .BR () .
 .SS Line editing (versions 2 and 3)
-A line is edited before it is read.
+A line is edited before it is read,
+after the prompt
+.B "> "
+if the console is a terminal.
+One wider than the screen scrolls sideways, with a highlighted
+.B <
+or
+.B >
+where more of it lies, and is shown whole when it is entered.
 The keys are those of readline:
 .TP
 .BR ^A ", " ^E ", Home, End"
@@ -98,7 +106,7 @@ several.
 Input that is not a terminal is edited too, so control bytes in it are taken
 as keys.
 A character two columns wide misplaces the cursor, the bare machine takes the
-screen to be 80 columns wide, and completion with Tab is to come (details
+screen to be 80 columns wide, a terminal resized is noticed at the next line, and completion with Tab is to come (details
 tbd).
 .SS Macros (version 2)
 .B define\-macro lambda\-macro args

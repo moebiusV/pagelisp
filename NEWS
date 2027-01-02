@@ -1,5 +1,7 @@
 1.0 (unreleased)
   - Versions 2 and 3 edit the line typed, with readline's keys and history.
+    A long line scrolls sideways, and a terminal gets the prompt "> ".
+    make quickcheck tests version 3 in one boot.
     Version 2's core is 6377 bytes (6696 on bare metal, 6586 as a Linux
     ELF); version 3's is 8294 (8613 and 8503).
   - Floating point moves to version 3, three pages: amd64/pagelisp3.

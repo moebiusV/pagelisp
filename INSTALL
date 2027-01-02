@@ -4,6 +4,9 @@ images; newlisp to check pagelisp against it (skipped without).
   ./configure [--prefix=DIR]
   make
   make check
+
+make quickcheck is the short test, one boot of version 3; make check is the
+whole of it, for a release.
   make install
 
 amd64/pagelisp.bin boots from a floppy, a hard disk or a USB stick.  To put

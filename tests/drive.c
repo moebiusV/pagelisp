@@ -1,7 +1,7 @@
 /* drive - type a file into a machine's console and record what it prints.
  * Copyright (c) 2026 David Walther.  ISC licence, see COPYING.
  *
- * drive [-w MARKER] [-k] INPUT COMMAND [ARG...]
+ * drive [-w MARKER] [-k | -a END] INPUT COMMAND [ARG...]
  *
  * Runs COMMAND with its console on pipes.  Waits for MARKER in its output (the
  * end of the boot messages), then types INPUT one byte at a time, newline sent
@@ -13,7 +13,10 @@
  * firmware's, or the interpreter's first prompt).
  *
  * With -k the input is keys for a line editor: sent as they are, without
- * waiting for an echo.  */
+ * waiting for an echo.
+ *
+ * With -a the input is sent as fast as it is taken, as with -k, and the run
+ * ends when END has been printed: one pause at the start, one at the end.  */
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -86,28 +89,52 @@ static size_t expect(int fd, struct buf *b, size_t from, const char *s, size_t n
 	return at;
 }
 
+/* Print one line, without the line editor's prompt. */
+static void print_line(const char *line, size_t n)
+{
+	if (n >= 2 && !memcmp(line, "> ", 2)) {
+		line += 2;
+		n -= 2;
+	}
+	fwrite(line, 1, n, stdout);
+}
+
+/* Print what was received without escape sequences and carriage returns.  A
+ * line erased (ESC [ K, as a line editor redraws one) is forgotten. */
 static void print_clean(const struct buf *b, size_t i)
 {
+	size_t n = 0;
+	char *line = malloc(b->len + 1);
+	if (!line)
+		die("out of memory");
 	while (i < b->len && (b->s[i] == '\r' || b->s[i] == '\n'))
 		i++;
 	while (i < b->len) {
 		unsigned char c = b->s[i++];
 		if (c == 033 && i < b->len) {
-			if (b->s[i++] == '[')
+			if (b->s[i++] == '[') {
 				while (i < b->len && (b->s[i] < '@' || b->s[i] > '~'))
 					i++;
-			else
+				if (i < b->len && b->s[i] == 'K')
+					n = 0;
+			} else
 				continue;
 			i++;
 		} else if (c != '\r' && c != '\0') {
-			putchar(c);
+			line[n++] = (char)c;
+			if (c == '\n') {
+				print_line(line, n);
+				n = 0;
+			}
 		}
 	}
+	print_line(line, n);
+	free(line);
 }
 
 int main(int argc, char **argv)
 {
-	const char *marker = NULL;
+	const char *marker = NULL, *end = NULL;
 	int keys = 0, arg = 1, in[2], out[2], c;
 	struct buf b = { 0 };
 	size_t start = 0, seen;
@@ -119,6 +146,10 @@ int main(int argc, char **argv)
 	if (argc > arg && !strcmp(argv[arg], "-k")) {
 		keys = 1;
 		arg++;
+	} else if (argc > arg + 1 && !strcmp(argv[arg], "-a")) {
+		end = argv[arg + 1];
+		keys = 1;
+		arg += 2;
 	}
 	if (argc < arg + 2)
 		die("usage: drive [-w MARKER] [-k] INPUT COMMAND [ARG...]");
@@ -158,9 +189,12 @@ int main(int argc, char **argv)
 		if (!keys)
 			seen = expect(out[0], &b, seen,
 				      key == '\r' ? "\n" : &key, 1);
-		while (receive(out[0], &b, SETTLE_MS))
+		/* -a takes what has come, and does not wait for more */
+		while (receive(out[0], &b, end ? 0 : SETTLE_MS))
 			;
 	}
+	if (end)
+		expect(out[0], &b, seen, end, strlen(end));
 	/* The reply to the last line ends in a newline: wait for it, however
 	 * long the machine computes in silence, then for quiet. */
 	if (!keys)

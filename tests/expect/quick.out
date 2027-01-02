@@ -1,0 +1,1498 @@
+nil
+nil
+true
+true
+(quote a)
+a
+'a
+a
+'(a (b c) d)
+(a (b c) d)
+(first '(a b c))
+a
+(rest '(a b c))
+(b c)
+(first (rest '(a b c)))
+b
+(cons 'a '(b c))
+(a b c)
+(cons '(a) '(b))
+((a) b)
+(cons 'a 'b)
+(a b)
+(list 'a 'b 'c)
+(a b c)
+(atom? 'a)
+true
+(atom? '(a))
+nil
+(not nil)
+true
+(not 'a)
+nil
+(= 'a 'a)
+true
+(= 'a 'b)
+nil
+(= '(a (b)) '(a (b)))
+true
+(= '(a (b)) '(a (c)))
+nil
+(= '(a b) '(a))
+nil
+(if true 'yes 'no)
+yes
+(if nil 'yes 'no)
+no
+(if nil 'x)
+nil
+(if nil 'a true 'b 'c)
+b
+(cond (nil 'x) (true 'y))
+y
+(cond (nil 'x))
+nil
+(cond ('v))
+v
+(and)
+true
+(and 'a 'b)
+b
+(and 'a nil 'b)
+nil
+(or)
+nil
+(or nil 'b 'c)
+b
+(or nil nil)
+nil
+(begin)
+nil
+(begin 'a 'b)
+b
+(eval ''k)
+k
+(eval '(first '(z)))
+z
+(print 'h 'i)
+hii
+(print '(a b))
+(a b)(a b)
+((lambda (x) x) 'y)
+y
+(list (set 'i 1) (set 'iff 2) (set 'defin 3) (set 'definex 4) (set 'se 5) (set 'sett 6))
+(1 2 3 4 5 6)
+(list i iff defin definex se sett (if i 'yes) (first '(a b)))
+(1 2 3 4 5 6 yes a)
+(list (set 'abc 1) (set 'ab 2) (set 'a 3) (set 'abcd 4) abc ab a abcd)
+(1 2 3 4 1 2 3 4)
+(list (set 'é 1) (set 'éé 2) (set 'π 3) é éé π)
+(1 2 3 1 2 3)
+'(in int int2 le len leng length lengthy utf8 utf8? utf8?? = == < <= <== nil nill tru true truee)
+(in int int2 le len leng length lengthy utf8 utf8? utf8?? = == < <= <== nil nill tru true truee)
+(set 'a 0)
+0
+(list (set 'a 1 'b a) a b)
+(1 1 1)
+(apply set '(x 5))
+5
+x
+5
+(apply set (list 'y (+ x 1)))
+6
+y
+6
+(apply set '(p 1 q 2))
+2
+(list p q)
+(1 2)
+(begin (set 'f set) 'ok)
+ok
+(f 'w 4)
+4
+w
+4
+(set 'a 1 'b 2 'c 3)
+3
+(set 'a 5 'b (+ a 1))
+6
+(list 'foo! '$x 'a%b '!= 'a"b")
+(foo! $x a%b != a "b")
+(define (id x) x)
+(lambda (x) x)
+(id 'a)
+a
+id
+(lambda (x) x)
+(define (pair x y) (list x y))
+(lambda (x y) (list x y))
+(pair 'a 'b)
+(a b)
+(pair 'a)
+(a nil)
+(pair 'a 'b 'c)
+(a b)
+(set 'g (lambda (x y) (list x y)))
+(lambda (x y) (list x y))
+(g 'w 'v)
+(w v)
+(g g g)
+((lambda (x y) (list x y)) (lambda (x y) (list x y)))
+((lambda (x y) (cons x y)) 'a '(b))
+(a b)
+(apply cons '(a (b)))
+(a b)
+(apply pair '(u v))
+(u v)
+(set 'x 'global)
+global
+(define (show y) x)
+(lambda (y) x)
+(define (inner x) (show x))
+(lambda (x) (show x))
+(inner 'local)
+local
+x
+global
+(define (twice f x) (f (f x)))
+(lambda (f x) (f (f x)))
+(twice rest '(a b c d))
+(c d)
+(begin (define (up x) (begin (set 'x (cons 'u x)) x)) (quote ok))
+ok
+(up '(v))
+(u v)
+x
+global
+(let ((a 'b) (c 'd)) (list a c))
+(b d)
+(let (a 'b c a) (list a c))
+(b 5)
+(set 'a 'outer)
+outer
+(let ((a 'inner) (c a)) (list a c))
+(inner outer)
+a
+outer
+(set 'p 'q 'r 's)
+s
+(list p r)
+(q s)
+(set 'm '(n o) 'k m)
+(n o)
+(list m k)
+((n o) (n o))
+(define z 'w)
+w
+z
+w
+(begin (define (walk l) (if l (cons (first l) (walk (rest l))) '())) (quote ok))
+ok
+(walk '(a b c))
+(a b c)
+(begin (define (rev l acc) (begin (while l (set 'acc (cons (first l) acc)) (set 'l (rest l))) acc)) 'ok)
+ok
+(rev '(a b c d e f) '())
+(f e d c b a)
+(define (cat2 x y) (if x (cons (first x) (cat2 (rest x) y)) y))
+(lambda (x y) (if x (cons (first x) (cat2 (rest x) y)) y))
+(begin (define (nest n) (if n (cons (nest (rest n)) (nest (rest n))) 'o)) (quote ok))
+ok
+(set 'big (nest '(1 2 3 4 5 6)))
+((((((o o) o o) (o o) o o) ((o o) o o) (o o) o o) (((o o) o o) (o o) o o) ((o o) o o) (o o) o o) ((((o o) o o) (o o) o o) ((o o) o o) (o o) o o) (((o o) o o) (o o) o o) ((o o) o o) (o o) o o)
+(set 'big (nest '(1 2 3 4 5 6)))
+((((((o o) o o) (o o) o o) ((o o) o o) (o o) o o) (((o o) o o) (o o) o o) ((o o) o o) (o o) o o) ((((o o) o o) (o o) o o) ((o o) o o) (o o) o o) (((o o) o o) (o o) o o) ((o o) o o) (o o) o o)
+(set 'big nil)
+nil
+(rev (cat2 '(a b c) '(d e f)) '())
+(f e d c b a)
+(set 'l '(a b c))
+(a b c)
+(begin (while l (print (first l)) (set 'l (rest l))) (not l))
+abctrue
+(and (set 'q '(r)) q)
+(r)
+(or nil (rest '(a b)))
+(b)
+(let ((x '(1 2)) (y '(3 4))) (begin (set 'x (cons x y)) x))
+((1 2) 3 4)
+((lambda (x) x) '(long list of symbols here))
+(long list of symbols here)
+(cond ((rest '(a b)) (print 'two) (rest '(c d))) (true 'no))
+two(d)
+((lambda (ff x) (ff x)) (quote (lambda (x) (cond ((atom? x) x) ((quote true) (ff (first x)))))) (quote ((a) b c)))
+a
+(begin (define (assoc2 x y) (cond ((= y '()) '()) ((= x (first (first y))) (rest (first y))) (true (assoc2 x (rest y))))) (quote ok))
+ok
+(assoc2 'b '((a x) (b y z)))
+(y z)
+(begin (define (evcon c a) (cond ((eval2 (first (first c)) a) (eval2 (first (rest (first c))) a)) (true (evcon (rest c) a)))) (quote ok))
+ok
+(begin (define (pairlis x y a) (cond ((not x) a) (true (cons (list (first x) (first y)) (pairlis (rest x) (rest y) a))))) (quote ok))
+ok
+(begin (define (evlis m a) (cond ((not m) '()) (true (cons (eval2 (first m) a) (evlis (rest m) a))))) (quote ok))
+ok
+(begin (define (apply2 f x a) (cond ((atom? f) (cond ((= f 'car) (first (first x))) ((= f 'cdr) (rest (first x))) ((= f 'atom) (atom? (first x))) ((= f 'cons) (cons (first x) (first (rest x)))) ((= f 'eq) (= (first x) (first (rest x)))) (true (apply2 (eval2 f a) x a)))) ((= (first (first (list f))) 'mu) (eval2 (first (rest (rest f))) (pairlis (first (rest f)) x a))))) (quote ok))
+ok
+(begin (define (eval2 e a) (cond ((atom? e) (first (assoc2 e a))) ((atom? (first e)) (cond ((= (first e) 'quote) (first (rest e))) ((= (first e) 'cond) (evcon (rest e) a)) (true (apply2 (first e) (evlis (rest e) a) a)))) (true (apply2 (first e) (evlis (rest e) a) a)))) (quote ok))
+ok
+(eval2 (quote ((mu (ff x) (ff x)) (quote (mu (x) (cond ((atom x) x) ((quote true) (ff (car x)))))) (quote ((a) b c)))) (quote ((true true))))
+a
+(set 'l '(a b c))
+(a b c)
+(push 'x l)
+(x a b c)
+(push 'y l -1)
+(x a b c y)
+(pop l)
+x
+(pop l -1)
+y
+l
+(a b c)
+(push 'z l 2)
+(a b z c)
+(begin (define (f u) a b) (pop f 1))
+a
+f
+(lambda (u) b)
+(push 'c f -1)
+(lambda (u) b c)
+(set 'todo '(a b c d))
+(a b c d)
+(begin (set 'f (lambda (u) (if todo (print (pop todo))) (if todo (push (pop f 1) f -1)) (if todo (push (pop f 1) f -1)))) (quote ok))
+ok
+(f)
+abcc
+f
+(lambda (u) (if todo (push (pop f 1) f -1)) (if todo (push (pop f 1) f -1)) (if todo (print (pop todo))))
+todo
+(d)
+(set 'todo '(a b c d e f g h i j))
+(a b c d e f g h i j)
+(f)
+(lambda (u) (if todo (push (pop f 1) f -1)) (if todo (print (pop todo))) (if todo (push (pop f 1) f -1)))
+todo
+(a b c d e f g h i j)
+(list (catch 'a) (catch (throw 'b)) (catch 'a 'r) r)
+(a b true a)
+(list (catch (throw 'b) 'r) r)
+(true b)
+(catch (begin (throw 'z) (print 'not)))
+z
+(set 'x 'old)
+old
+(list (catch (set 'x (throw 't))) x)
+(t old)
+(begin (define (f n) (throw n)) (quote ok))
+ok
+(list (catch (f 'deep)) n)
+(deep nil)
+(list (catch (list 'a (throw 'out) (print 'not))) x)
+(out old)
+(begin (define (g l) (while l (if (= (first l) 'c) (throw l)) (set 'l (rest l)))) (quote ok))
+ok
+(catch (g '(a b c d)))
+(c d)
+(catch (let ((x 'inner)) (begin (set 'x 'changed) (throw x))))
+changed
+x
+old
+(catch (catch (throw '(a b))))
+(a b)
+(print 'after)
+afterafter
+(define (tip l) (if (rest l) (tip (rest l)) (first l)))
+(lambda (l) (if (rest l) (tip (rest l)) (first l)))
+(tip '(a b c d))
+d
+(define (ev l) (if l (od (rest l)) true))
+(lambda (l) (if l (od (rest l)) true))
+(define (od l) (cond (l (ev (rest l))) (true nil)))
+(lambda (l) (cond (l (ev (rest l))) (true nil)))
+(ev '(a a a))
+nil
+(od '(a a a))
+true
+(set 'x 'global)
+global
+(define (look u) x)
+(lambda (u) x)
+(define (hold x) (let ((y x)) (begin (look y))))
+(lambda (x) (let ((y x)) (begin (look y))))
+(list (hold 'held) x)
+(held global)
+(define (f g w) (g w))
+(lambda (g w) (g w))
+(list (f (lambda (g) g) 'in) (f first '(one two)))
+(in one)
+(begin (define (h x) (and x (or nil (apply i (list x))))) (quote ok))
+ok
+(begin (define (i x) (eval '(list x x))) (quote ok))
+ok
+(h 'q)
+(q q)
+(list x g)
+(global (lambda (l) (while l (if (= (first l) (quote c)) (throw l)) (set (quote l) (rest l)))))
+(apply 'i '(z))
+(z z)
+(define (w l) (catch (if l (w (rest l)) (throw true))))
+(lambda (l) (catch (if l (w (rest l)) (throw true))))
+(w '(a b c))
+true
+(begin (set 'n '(a a a a a a a a a a a a a a a a a a a a)) (set 'm (list n n n n n n n n n n)) 'ok)
+ok
+(define (spin a b) (if a (spin (rest a) b) (if b (spin n (rest b)) true)))
+(lambda (a b) (if a (spin (rest a) b) (if b (spin n (rest b)) true)))
+(spin n m)
+true
+0
+0
+42
+42
+-7
+-7
+(+ 1 2)
+3
+(+ 1 2 3 4 5)
+15
+(- 10 3)
+7
+(- 5)
+-5
+(- 10 1 2)
+7
+(* 6 7)
+42
+(* -3 4)
+-12
+(/ 100 7)
+14
+(/ -100 7)
+-14
+(/ 100 5 2)
+10
+(% 17 5)
+2
+(% -17 5)
+-2
+(+ 9223372036854775807 1)
+-9223372036854775808
+(- -9223372036854775808 1)
+9223372036854775807
+(* 123456789 987654321)
+121932631112635269
+(< 1 2)
+true
+(< 2 1)
+nil
+(< 1 2 3)
+true
+(< 1 3 2)
+nil
+(> 3 2 1)
+true
+(<= 1 1 2)
+true
+(>= 2 2 3)
+nil
+(= 5 5)
+true
+(= 5 6)
+nil
+(= 3 3 3)
+true
+(atom? 3)
+true
+(list 1 2 3)
+(1 2 3)
+(cons 1 '(2 3))
+(1 2 3)
+(if 0 'yes 'no)
+yes
+(list (catch (/ 1 0) 'e) (catch (+ 1 2) 'r) r)
+(nil true 3)
+(define (fact n) (if (< n 2) 1 (* n (fact (- n 1)))))
+(lambda (n) (if (< n 2) 1 (* n (fact (- n 1)))))
+(fact 20)
+2432902008176640000
+(define (count-to n acc) (if (= n 0) acc (count-to (- n 1) (+ acc 2))))
+(lambda (n acc) (if (= n 0) acc (count-to (- n 1) (+ acc 2))))
+(count-to 1000 0)
+2000
+(define (fib n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
+(lambda (n) (if (< n 2) n (+ (fib (- n 1)) (fib (- n 2)))))
+(fib 15)
+610
+(begin (set 'i 0 'total 0) (while (< i 100) (set 'i (+ i 1)) (set 'total (+ total i))) total)
+5050
+(define (len l) (if l (+ 1 (len (rest l))) 0))
+(lambda (l) (if l (+ 1 (len (rest l))) 0))
+(len '(a b c d))
+4
+(length '(a b c))
+3
+(length '())
+0
+(begin (set 'l '(1 2 3)) (push 4 l -1) (push 0 l) (list (pop l) (pop l -1) (pop l 1) l))
+(0 4 2 (1 3))
+(append '(1 2) '(3) '() '(4 5))
+(1 2 3 4 5)
+(apply + '(1 2 3 4))
+10
+""
+""
+"hello"
+"hello"
+"a b  c"
+"a b  c"
+"quote \" backslash \\ newline \n tab \t end"
+"quote \" backslash \\ newline \n tab \t end"
+(list "a" "bc" "")
+("a" "bc" "")
+(length "hello")
+5
+(length "")
+0
+(length "a\nb")
+3
+(append "foo" "bar")
+"foobar"
+(append "a" "" "bcdefgh" "i")
+"abcdefghi"
+(first "abc")
+"a"
+(rest "abc")
+"bc"
+(first "z")
+"z"
+(rest "z")
+""
+(= "abc" "abc")
+true
+(= "abc" "abd")
+nil
+(= "abcdefgh" "abcd")
+nil
+(< "abc" "abd")
+true
+(< "abcd" "abcde")
+true
+(< "abcde" "abcd")
+nil
+(> "b" "abc")
+true
+(<= "a" "a")
+true
+(= 1 "1")
+nil
+(atom? "x")
+true
+(string 'sym " " 42 " " -7)
+"sym 42 -7"
+(string "a" '(1 "two" three))
+"a(1 \"two\" three)"
+(string)
+""
+(int "123")
+123
+(int "-45")
+-45
+(int 7)
+7
+(+ (int "40") 2)
+42
+(print "line\n")
+line
+"line\n"
+(println "x" 1 " y")
+x1 y
+" y"
+(begin (set 's "keep") (set 't s) (set 's "changed") (list s t))
+("changed" "keep")
+(define (rev s) (if (= s "") "" (append (rev (rest s)) (first s))))
+(lambda (s) (if (= s "") "" (append (rev (rest s)) (first s))))
+(rev "pagelisp")
+"psilegap"
+(define (build n acc) (if (= n 0) acc (build (- n 1) (append acc "x"))))
+(lambda (n acc) (if (= n 0) acc (build (- n 1) (append acc "x"))))
+(build 100 "")
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+(length (build 500 ""))
+500
+(list "ab;c" "(paren)" "it's")
+("ab;c" "(paren)" "it's")
+(cond ((= "on" "on") "yes"))
+"yes"
+"\b\f\n\r\t\v\a\e"
+"\b\f\n\r\tvae"
+"q\"s\\b\qz\/"
+"q\"s\\bqz/"
+"x\065\x42y"
+"xABy"
+"\u0041 \u00e9 é"
+"A é é"
+(list (length "a\000b") "a\000b" "\001")
+(3 "a\000b" "\001")
+(= "a\000b" "a\000c")
+nil
+(= "ab" "ab\000")
+nil
+(< "ab" "ab\000")
+true
+(list (append "a\000" "b") (length (append "a" "\000" "b")))
+("a\000b" 3)
+{raw \n {nested} braces}
+"raw \\n {nested} braces"
+(list {} {x "y"})
+("" "x \"y\"")
+(list (first "éa") (rest "éa") (length "é"))
+("é" "a" 2)
+(list (< "é" "zz") (< "zz" "é") (= "éé" "éé"))
+(nil true true)
+(list (< "" "a") (< "a" "") (= "" "") (> "abcdefghi" "abcdefgh") (< "abc\000a" "abc\000b"))
+(true nil true true true)
+(list "\1234" "\x4A1" "\u00e9x" "\u20ac!")
+("{4" "J1" "éx" "€!")
+(list (/ 7 -1) (% 7 -1))
+(-7 0)
+(append "a" "b" "c")
+"abc"
+(list "\u007f|\u0080|\u07ff|\u0800|\u20ac|\uffff" (length "\u07ff") (length "\u0800"))
+("||߿|ࠀ|€|￿" 2 3)
+(list "\001\009\031" "\\\"" "\n\t")
+("\001\t\031" "\\\"" "\n\t")
+(list (int "007") (int "-0") (int "-") (int "") (int "x"))
+(7 0 nil nil nil)
+nil
+nil
+'()
+()
+(list)
+()
+(rest '(a))
+()
+(rest '())
+()
+(first '(()))
+()
+(cons 'a nil)
+(a nil)
+(cons 'a '())
+(a)
+(cons nil nil)
+(nil nil)
+(cons '() '())
+(())
+(atom? '())
+nil
+(atom? nil)
+true
+(= nil '())
+nil
+(= '() '())
+true
+(not '())
+true
+(if '() 'y 'n)
+n
+(and '())
+()
+(or '() nil)
+nil
+(or nil '())
+()
+(and 1 '())
+()
+(cond ('() 1) (true 2))
+2
+(list nil '())
+(nil ())
+(begin)
+nil
+(while nil)
+nil
+(define (g))
+(lambda ())
+(g)
+nil
+(lambda ())
+(lambda ())
+(length '())
+0
+(length nil)
+0
+(set 's '())
+()
+(push 'x s)
+(x)
+(pop s)
+x
+s
+()
+(pop s)
+nil
+(append '() '())
+()
+(if nil 1 2)
+2
+(set 'l '(a))
+(a)
+(rest l)
+()
+(= (rest l) '())
+true
+(set 'e nil)
+nil
+(push 'z e)
+(z)
+(= e '(z))
+true
+(rest e)
+()
+(pop e)
+z
+e
+()
+(list (quote ()) (lambda ()))
+(() (lambda ()))
+(cons 'a)
+(a)
+(print)
+nil
+(let (a 1) (set 'q '()) q)
+()
+(atom? "")
+true
+(atom? 5)
+true
+(list (not nil) (not '()) (not 0))
+(true true nil)
+(while '() 1)
+nil
+(or '())
+()
+(and nil '())
+nil
+(define (f2 x y) (list x y))
+(lambda (x y) (list x y))
+(f2 '())
+(() nil)
+(apply f2 '())
+(nil nil)
+(catch (throw '()))
+()
+(if '() 1)
+()
+(if nil 1)
+nil
+(set 's "abcdefghijkl")
+"abcdefghijkl"
+(set 'n 0)
+0
+(while (< n 13) (set 's (append s s)) (set 'n (+ n 1)))
+13
+(length s)
+98304
+(= s (append s ""))
+true
+(length (append s "x"))
+ERR: string too long
+(length (string s 1))
+ERR: string too long
+(length (append s s s s))
+ERR: string too long
+(length s)
+98304
+(= s (append "" s))
+true
+(catch (append s "x") 'e)
+nil
+(define (f a) (list a (args)))
+(lambda (a) (list a (args)))
+(f 1 2 3)
+(1 (2 3))
+(f 1)
+(1 ())
+(f)
+(nil ())
+(define (g) (list (args 0) (args 1) (args -1)))
+(lambda () (list (args 0) (args 1) (args -1)))
+(g 'x 'y 'z)
+(x y z)
+(define (h a) (list (k) (args)))
+(lambda (a) (list (k) (args)))
+(define (k) (args))
+(lambda () (args))
+(h 1 2 3)
+(() (2 3))
+(apply f '(1 2))
+(1 (2))
+(define-macro (m) (args))
+(lambda-macro () (args))
+(m (+ 1 2) z)
+((+ 1 2) z)
+(define-macro (m1 x) x)
+(lambda-macro (x) x)
+(m1 (+ 1 2))
+(+ 1 2)
+m1
+(lambda-macro (x) x)
+(lambda-macro (x) x)
+(lambda-macro (x) x)
+((lambda-macro (x) x) (a b))
+(a b)
+(push 'y m1 -1)
+(lambda-macro (x) x y)
+(define-macro (sq) (set (args 0) (eval (args 1))))
+(lambda-macro () (set (args 0) (eval (args 1))))
+(set 'v 1)
+1
+(sq v 3)
+3
+v
+3
+(define (z) (sq loc 5) loc)
+(lambda () (sq loc 5) loc)
+(z)
+5
+(define-macro (bad x) (first x) (throw x))
+(lambda-macro (x) (first x) (throw x))
+(catch (bad (q r)))
+(q r)
+(define (cnt n) (if (= n 0) (args) (cnt (- n 1) n)))
+(lambda (n) (if (= n 0) (args) (cnt (- n 1) n)))
+(cnt 3)
+(1)
+$args
+()
+(f "abc" 12345 "a longer string" '(1 "two" 3))
+("abc" (12345 "a longer string" (1 "two" 3)))
+(define (p) (list (args 5) (args 0)))
+(lambda () (list (args 5) (args 0)))
+(p 1)
+(nil 1)
+(p)
+(nil nil)
+(apply m1 '((+ 1 2)))
+6
+(define (qn) (list (args -5) (args -3) (args -1) (args 3)))
+(lambda () (list (args -5) (args -3) (args -1) (args 3)))
+(qn 'a 'b 'c)
+(nil a c nil)
+(set '$args 99)
+nil
+$args
+()
+(define-macro (bm) (pop $args))
+(lambda-macro () (pop $args))
+(bm 1 2)
+nil
+(define (be) (args "bad"))
+(lambda () (args "bad"))
+(be 1 2)
+ERR: number expected
+(args)
+()
+(map (lambda (x) (* x x)) '(1 2 3))
+(1 4 9)
+(map (lambda (x) x) '())
+()
+(map first '((1 2) (3 4)))
+(1 3)
+(map + '(1 2) '(3 4 5))
+(4 6)
+(map list '(1 2 3) '(a b))
+((1 a) (2 b) (3))
+(map (lambda (x) (map (lambda (y) (* x y)) '(1 2))) '(3 4))
+((3 6) (4 8))
+(filter (lambda (x) (> x 2)) '(1 5 2 4))
+(5 4)
+(clean (lambda (x) (> x 2)) '(1 5 2 4))
+(1 2)
+(filter atom? '(a (b) "c" () nil))
+(a "c" nil)
+(filter atom? '())
+()
+(dup "A" 6)
+"AAAAAA"
+(dup "A" 3 true)
+("A" "A" "A")
+(dup 7 3)
+(7 7 7)
+(dup '(1) 2)
+((1) (1))
+(dup "x")
+"xx"
+(dup "A" 0)
+""
+(set 'l (list 1 2))
+(1 2)
+(extend l '(3) '(4))
+(1 2 3 4)
+l
+(1 2 3 4)
+(set 's "a")
+"a"
+(extend s "b" "c")
+"abc"
+s
+"abc"
+(extend fresh "no" "vel")
+"novel"
+(set 'x 5)
+5
+(++ x)
+6
+(++ x 10)
+16
+(-- x)
+15
+(inc x)
+16
+(inc x 2)
+18
+(dec x 3)
+15
+(-- x 1 1)
+14
+x
+14
+(++ y)
+7
+(-- z)
+ERR: number expected
+(mod 7 3)
+1
+(mod -7 3)
+-1
+(mod 10 4 3)
+2
+(mod 7)
+0
+(cons 'a '(b c))
+(a b c)
+(cons 1 2)
+(1 2)
+(cons 1)
+(1)
+(cons "a" '())
+("a")
+(pick '(a b c) '(2 0 0))
+(c a a)
+(pick '(1 2 3) -1 0)
+(3 1)
+(pick '(1 2 3) 1)
+(2)
+(pick "hello" '(4 0))
+"oh"
+(pick "héllo" -4 0)
+"éh"
+(pick '(1 2) 5)
+(nil)
+(pick "ab" 7)
+""
+(fold + 0 '(1 2 3 4))
+10
+(fold - 10 '(1 2 3))
+4
+(fold - 10 '(1 2 3) true)
+-8
+(fold cons '() '(1 2 3) true)
+(1 2 3)
+(fold + 0 '())
+0
+(if 5 $it)
+5
+(if nil 1 $it)
+nil
+(if nil 1 2 $it)
+nil
+(if 1 (begin (if 2 $it)))
+2
+(begin (if 5 1) $it)
+nil
+$it
+nil
+(define (f) $it)
+(lambda () $it)
+(if 7 (f))
+7
+(if 4 (begin (set 'y $it) (list y $it (+ $it 1))))
+(4 4 5)
+(define (w n) (if n (w nil) $it))
+(lambda (n) (if n (w nil) $it))
+(w 3)
+nil
+(define (z x) (if x (list $it x)))
+(lambda (x) (if x (list $it x)))
+(if 8 (z $it))
+(8 8)
+(set 'i 0)
+0
+(while (< i 3) (print $idx " ") (++ i))
+0 1 2 3
+(set 'i 0)
+0
+(while (< i 2) (set 'j 0) (while (< j 2) (print $idx) (++ j)) (print " " $idx "|") (++ i))
+01 0|01 1|2
+(map (lambda (x) $idx) '(a b c))
+(0 1 2)
+(map (lambda (x y) $idx) '(a b) '(c d))
+(0 1)
+(set 'i 0)
+0
+(define (g) $idx)
+(lambda () $idx)
+(while (< i 3) (print (g)) (++ i))
+0123
+(set 'i 0)
+0
+(while (< i 2) (if i (print $it ":" $idx " ")) (++ i))
+0:0 1:1 2
+(set 'i 0)
+0
+(catch (while true (throw $idx)))
+0
+(set 'n 10)
+10
+(if 5 (++ n $it))
+15
+(if 5 (-- n $it))
+10
+(set 'i 0)
+0
+(while (< i 2) (++ n $idx) (++ i))
+2
+(if 5 (map (lambda (x) (list x $it)) '(1 2)))
+((1 5) (2 5))
+(if 5 (filter (lambda (x) (= x $it)) '(4 5 6)))
+(5)
+(set 'l '())
+()
+(if 5 (extend l (list $it $it)))
+(5 5)
+(setq x 5)
+5
+x
+5
+(setq a 1 b (+ a 1) c (list a b))
+(1 2)
+c
+(1 2)
+(setq s "abc" t (append s s))
+"abcabc"
+(define (f n) (setq n (+ n 1)) n)
+(lambda (n) (setq n (+ n 1)) n)
+(f 1)
+2
+n
+11
+(set 'i 0)
+0
+(while (< i 3) (setq j $idx) (print j) (setq i (+ i 1)))
+0123
+(if 7 (setq k $it))
+(lambda () (args))
+(setq lst '(a b))
+(a b)
+(setq lst (append lst '(c)))
+(a b c)
+(setq lst (append $it '(d)))
+(a b c d)
+(define (g) (setq y (args 0)) y)
+(lambda () (setq y (args 0)) y)
+(g 42)
+42
+(define (h) (setq h2 7) h2)
+(lambda () (setq h2 7) h2)
+(h)
+7
+(setq p 1 q p r (list p q $it))
+(1 1 3)
+r
+(1 1 3)
+(setq z 10)
+10
+(setq z (+ $it 1))
+11
+$it
+nil
+(define Foo:Foo)
+nil
+(Foo "a" 1)
+1
+(Foo "b" "two")
+"two"
+(Foo 5 'five)
+five
+(Foo "a")
+1
+(Foo 5)
+five
+(Foo "zz")
+nil
+(Foo)
+(("5" five) ("a" 1) ("b" "two"))
+(Foo "a" nil)
+nil
+(Foo)
+(("5" five) ("b" "two"))
+(Foo '(("x" 10) ("y" 20)))
+Foo
+(Foo)
+(("5" five) ("b" "two") ("x" 10) ("y" 20))
+Foo
+Foo
+Foo:Foo
+nil
+Foo:_b
+"two"
+(set 'x 1)
+1
+(set 'gg 5)
+5
+(global 'gg)
+gg
+(context 'Bar)
+Bar
+x
+nil
+gg
+5
+'x
+x
+'MAIN:x
+MAIN:x
+'Foo:q
+Foo:q
+(context)
+Bar
+(Foo "b")
+"two"
+(set 'y 2)
+2
+(define (f a) (list a y))
+(lambda (a) (list a y))
+f
+(lambda (a) (list a y))
+(list 'y 'gg 'print 'nil)
+(y gg print nil)
+(context 'MAIN)
+MAIN
+y
+42
+Bar:y
+2
+(Bar:f 9)
+(9 2)
+(context Bar)
+Bar
+y
+2
+(context MAIN)
+MAIN
+(context)
+MAIN
+(sym "z")
+z
+(sym "z" 'Foo)
+Foo:z
+(term 'Foo:bar)
+"bar"
+(term 'x)
+"x"
+(sym "hello world")
+hello world
+(term (sym "n" 'Bar))
+"n"
+(context? Foo)
+true
+(context? 5)
+nil
+(context? x)
+nil
+(set 'Foo:w 3)
+3
+Foo:w
+3
+(context 'Baz)
+Baz
+(define (f) 1)
+(lambda () 1)
+(context 'MAIN)
+MAIN
+(Baz:f)
+1
+Baz
+Baz
+(Baz "k" 1)
+1
+(define Qux:Qux)
+nil
+(Qux "k")
+nil
+(define (Fn:Fn n) (* n 2))
+(lambda (n) (* n 2))
+(Fn 21)
+42
+(define Hash:Hash)
+nil
+(Hash "n" '(1 2))
+(1 2)
+(Hash "n")
+(1 2)
+(map (lambda (l) (list l x f)) '(a b))
+((a 1 (lambda (n) (setq n (+ n 1)) n)) (b 1 (lambda (n) (setq n (+ n 1)) n)))
+(set 'x 5)
+5
+(set 'l (list 'x 'y x))
+(x y 5)
+(define (f) (+ x 1))
+(lambda () (+ x 1))
+(delete 'x)
+true
+x
+nil
+l
+(nil y 5)
+f
+(lambda () (+ nil 1))
+(context 'D)
+D
+(set 'a 1 'b 2)
+2
+(context MAIN)
+MAIN
+(set 'k D:a)
+1
+(set 'r (list 'D:a 'D:b))
+(D:a D:b)
+(delete 'D:a)
+true
+(symbols D)
+(D:b)
+r
+(nil D:b)
+(delete 'D)
+true
+D
+nil
+(context? D)
+nil
+r
+(nil nil)
+(delete 'D)
+true
+D
+nil
+r
+(nil nil)
+(delete 'print)
+nil
+(delete 'nil)
+nil
+(delete 'MAIN)
+nil
+(delete 'nothing-here)
+true
+(set 'z 1)
+1
+(set 'q (list 'z))
+(z)
+(delete 'z true)
+nil
+q
+(z)
+(set 'H:H nil)
+nil
+(H "a" 1)
+1
+(H "b" 2)
+2
+(delete 'H:_a)
+true
+(H)
+(("b" 2))
+(set 'F:F nil)
+nil
+(delete 'F)
+true
+F
+nil
+(context 'T)
+T
+(set 'd 4 'b 2 'f 6 'a 1 'e 5 'c 3 'g 7)
+7
+(context MAIN)
+MAIN
+(symbols T)
+(T:a T:b T:c T:d T:e T:f T:g)
+(delete 'T:d)
+true
+(delete 'T:a)
+true
+(symbols T)
+(T:b T:c T:e T:f T:g)
+(set 'T:aa 0)
+0
+(delete 'T:g)
+true
+(symbols T)
+(T:aa T:b T:c T:e T:f)
+T:aa
+0
+1.5
+1.5
+-2.5
+-2.5
+.5
+0.5
+-.5
+-0.5
+1.
+1
+1e3
+1000
+1E-3
+0.001
++1.5
+1.5
+1.5e+2
+150
+0.1
+0.1
+(add 0.1 0.2)
+0.3
+(add 1 2)
+3
+(add)
+0
+(add 1.5)
+1.5
+(sub 10 2.5)
+7.5
+(sub 5)
+-5
+(mul 3)
+3
+(mul 2 2.5)
+5
+(div 1 3)
+0.3333333333333333
+(div 10)
+0.1
+(div 1 0)
+inf
+(div -1 0)
+-inf
+(div 0 0)
+-nan
+(mod 7.5 2)
+1.5
+(mod -7.5 2)
+-1.5
+(mod 7.25)
+0.25
+(mod 1 0)
+-nan
+(+ 1.9 2.9)
+3
+(- 5.5)
+-5
+(* 2.5 2)
+4
+(/ 7.9 2)
+3
+(% 7.9 2)
+1
+(int 2.7)
+2
+(int -2.7)
+-2
+(int "2.9")
+2
+(int 1e30)
+9223372036854775807
+(float 3)
+3
+(float "2.5")
+2.5
+(float "abc")
+nil
+(float "12abc")
+12
+(float nil)
+nil
+(float "abc" 5)
+5
+(string 1.5)
+"1.5"
+(= 1 1.0)
+true
+(< 1 1.5)
+true
+(> 2.5 2)
+true
+(= "1" 1)
+nil
+(= (add 0.1 0.2) 0.3)
+nil
+1e100
+1e+100
+1e-100
+1e-100
+123456789012345.6
+123456789012345.6
+1234567890123456.7
+1234567890123457
+0.0001
+0.0001
+0.00001
+1e-05
+-0.0
+-0
+1.7976931348623157e308
+1.797693134862316e+308
+4.9e-324
+4.940656458412465e-324
+100.0
+100
+(div 2 3)
+0.6666666666666666
+(float? 1.5)
+true
+(float? 1)
+nil
+(integer? 1)
+true
+(number? 1.5)
+true
+(set 'x 5)
+5
+(inc x)
+6
+(float? x)
+true
+(inc x 0.5)
+6.5
+(dec x 2)
+4.5
+(++ x)
+5
+(list 1.5 2 "a")
+(1.5 2 "a")
+(first '(2.5))
+2.5
+(if 0.0 1 2)
+1
+(dup 1.5 2)
+(1.5 1.5)
+(mul 1.1 1.1)
+1.21
+(atom? 1.5)
+true
+(< 1.5 2.5 3)
+true
+(add 9223372036854775807 1)
+9.223372036854776e+18
+0.30000000000000004
+0.3
+1.00000000000000011102230246251565404236316680908203125
+1
+2.4703282292062328e-324
+4.940656458412465e-324
+2.2250738585072011e-308
+2.225073858507201e-308
+1.7976931348623159e308
+inf
+9007199254740993.0
+9007199254740992
+(mul 1e-200 1e-200)
+0
+(div 1e-308 1e10)
+9.999987484955998e-319
+(mod 1e300 3.3)
+0.6893925374809653
+(sub 0.0)
+-0
+(sub -0.0)
+0
+(div 0.0)
+inf
+(div -0.0)
+-inf
+(mod -7.25)
+-0.25
+(mul -0.0)
+-0
+(number? 1.5)
+true
+(number? 1)
+true
+(number? "a")
+nil
+0.00012345
+0.00012345
+1234567.0
+1234567
+1e15
+1000000000000000
+1e16
+1e+16
+-1e-4
+-0.0001
+100000.5
+100000.5
+10.000001
+10.000001
+-100.0
+-100
+1.5e-7
+1.5e-07
+2.5e21
+2.5e+21
+(sub -2.5)
+2.5
+(sub 2.5)
+-2.5
+(sub -0.0)
+0
+(println "=1 " (+ 1 5))
+=1 6
+6
+(println "=2 bac")
+=2 bac
+"=2 bac"
+(println "=3 x")
+=3 x
+"=3 x"
+(println "=4 y")
+=4 y
+"=4 y"
+(println "=5 z")
+=5 z
+"=5 z"
+(println "=4 y")
+=4 y
+"=4 y"
+(println "=5 z")
+=5 z
+"=5 z"
+(println "=8q ")
+=8q 
+"=8q "
+(println "=9 é")
+=9 é
+"=9 é"
+(println "=10 "
+ (+ 2
+ 3))
+=10 5
+5
+(println "=11 " (length "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"))
+=11 100
+100
+(println "=END")
+=END
+"=END"

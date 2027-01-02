@@ -338,7 +338,8 @@ You need a C compiler, GNU `as` and `ld`, and QEMU to boot the images
 ```sh
 ./configure
 make
-make check
+make quickcheck   # one boot, a few seconds
+make check        # every file on every machine, minutes: for a release
 make size
 ```
 
