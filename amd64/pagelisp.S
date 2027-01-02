@@ -244,7 +244,7 @@ FPeek:	call	Num
 	push	%rdi
 	push	%rcx
 	mov	%eax,%ecx
-	rep	movsb
+	call	PeekText
 	pop	%rcx
 	pop	%rsi
 	jmp	MakeString
@@ -268,7 +268,7 @@ FPoke:	call	Num
 	pop	%rdi
 	push	%rcx
 	mov	%eax,%ecx
-	rep	movsb
+	call	PokeText
 	pop	%rcx
 	jmp	RetT0
 1:	call	IntOf

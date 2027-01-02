@@ -15,18 +15,24 @@
 //	LineEnd:    the line is done: end it with al and a NUL, keep it
 //	ScreenKey:  show the screen, and al = the next key
 //
+//	PokeText:   rsi = ecx bytes for rdi; on the screen, UTF-8 into cells
+//	PeekText:   ecx bytes, or cells of the screen, from rsi to rdi, which
+//		    is left past them
+//
 //	FileRead:   rsi = a NUL ended name: rsi = the file's text, edx its
 //		    length, then a CR and a NUL.  Carry if there is none.
 //	FileDone:   rsi = that text, which is not needed any more
 //	FileWrite:  rsi = a name, rdi = edx bytes for it.  Carry if it cannot.
 //
-// A program's screen is rows * columns bytes at SCREEN; a byte past 127 shows
-// as that less 128, highlighted.  It is drawn when a key is waited for.
+// A program's screen is rows * columns cells of four bytes at SCREEN: the
+// character's code point in three, and CGA's colours in the fourth, the
+// background high; 0 is the default, the byte at COLOUR.  It is drawn when a
+// key is waited for.
 
 	.code64
 	.text
 	.globl	LineBegin, LineKey, LineShow, LineEnd, ScreenKey, HIST
-	.globl	LineFresh
+	.globl	LineFresh, PokeText, PeekText
 	.globl	FileRead, FileDone, FileWrite
 
 // The console's memory, 64 KiB at one address on every platform, above the
@@ -45,10 +51,22 @@
 	.set	CURSOR, REGION+0x100		# bytes: row, column,
 	.set	ROWS, CURSOR+2			# and the screen's size
 	.set	COLS, CURSOR+3
+	.set	COLOUR, CURSOR+4		# the default colour byte
 	.set	SCREEN, REGION+0x1000		# a program's
-	.set	SEEN, REGION+0x3000		# what of it has been drawn
-	.set	SCREEN_MAX, 0x2000
-	.set	SHADOW, REGION+0x5000		# the line as it is shown
+	// The bare machine has 127K here and a screen of 25 by 80, so SEEN and
+	// SHADOW lie in what that leaves of SCREEN.
+	.ifdef	LINUX
+	.set	SCREEN_CELLS, 50*160
+	.set	SEEN, REGION+0x1c000		# what of it has been drawn
+	.set	SHADOW, REGION+0x24000		# the line as it is shown
+	.set	REGION_BYTES, 0x28000
+	.else
+	.set	SCREEN_CELLS, 25*80
+	.set	SEEN, REGION+0x3000
+	.set	SHADOW, REGION+0x5000
+	.endif
+	.set	SCREEN_END, SCREEN+4*SCREEN_CELLS
+	.set	DOS_EDIT, 0x17			# light grey on blue
 	.set	HIST, REGION+0x9000		# the lines typed, NUL ended
 	.set	HIST_END, REGION+0xb000		# no line starts past this
 	.set	HIST_KEEP, 0x1000		# of the newest, kept when full
@@ -139,7 +157,7 @@ LineBegin:
 	.ifdef	LINUX
 	mov	$9,%eax				# mmap
 	mov	$REGION,%edi
-	mov	$0x1c000,%esi
+	mov	$REGION_BYTES,%esi
 	mov	$3,%edx
 	mov	$0x32,%r10d			# private, fixed, anonymous
 	mov	$-1,%r8
@@ -150,10 +168,11 @@ LineBegin:
 	movl	$TEXTS,kTexts
 	movb	$0,kOn
 	movw	$0,CURSOR
+	movb	$DOS_EDIT,COLOUR
 	xor	%eax,%eax
 	mov	$SCREEN,%edi
-	mov	$SCREEN_MAX,%ecx
-	rep	stosb
+	mov	$SCREEN_CELLS,%ecx
+	rep	stosl
 1:	movl	$80,kWidth
 	movl	$0,kLength
 	movl	$0,kCursor
@@ -418,38 +437,57 @@ At:	push	%rsi
 	jmp	RawPut
 
 // Bring the terminal up to date with SCREEN, and put its cursor at CURSOR.
-Draw:	cmpb	$0,kOn
+// SEEN holds each cell as it was drawn: a blank for a control, and the default
+// colour filled in, so that a changed default repaints.
+// ebp is the interpreter's nil, ebx and r9 may be in use: all are kept.
+Draw:	push	%rbx
+	push	%rbp
+	push	%r9
+	movzbl	COLOUR,%ebp
+	cmpb	$0,kOn
 	jne	1f
 	movb	$1,kOn
-	mov	$Erase,%esi
+	mov	%ebp,%eax
+	call	Colour
+	mov	$Erase,%esi			# in the default's background
 	call	Puts
+	mov	%ebp,%eax
+	shl	$24,%eax
+	or	$' ',%eax
 	mov	$SEEN,%edi
-	mov	$SCREEN_MAX,%ecx
-	mov	$' ',%al
-	rep	stosb
+	mov	$SCREEN_CELLS,%ecx
+	rep	stosl
 1:	movzbl	ROWS,%eax
 	movzbl	COLS,%edi
 	imul	%edi,%eax			# cells
 	mov	%eax,%esi
 	xor	%ecx,%ecx			# the cell
 	mov	$-1,%edi			# where the terminal's cursor is
+	mov	$-1,%r9d			# and its colour
 2:	cmp	%esi,%ecx
 	jae	6f
-	mov	SCREEN(%rcx),%al
-	mov	%al,%ah
-	and	$0x7f,%ah			# controls show as blanks
-	cmp	$32,%ah
+	mov	SCREEN(,%rcx,4),%ebx
+	mov	%ebx,%eax
+	shr	$24,%eax			# the colour
+	cmovz	%ebp,%eax
+	and	$0xffffff,%ebx			# the code point
+	cmp	$32,%ebx
 	jb	3f
-	cmp	$127,%ah
+	cmp	$127,%ebx
 	jne	4f
-3:	and	$0x80,%al
-	or	$' ',%al
-4:	cmp	SEEN(%rcx),%al
+3:	mov	$' ',%ebx
+4:	mov	%eax,%edx
+	shl	$24,%edx
+	or	%ebx,%edx
+	cmp	SEEN(,%rcx,4),%edx
 	je	5f
-	mov	%al,SEEN(%rcx)
-	cmp	%ecx,%edi
+	mov	%edx,SEEN(,%rcx,4)
+	cmp	%eax,%r9d
 	je	7f
-	push	%rax
+	mov	%eax,%r9d
+	call	Colour
+7:	cmp	%ecx,%edi
+	je	8f
 	mov	%ecx,%eax
 	xor	%edx,%edx
 	movzbl	COLS,%edi
@@ -457,39 +495,242 @@ Draw:	cmpb	$0,kOn
 	inc	%eax
 	inc	%edx
 	call	At
-	pop	%rax
-7:	lea	1(%rcx),%edi
-	push	%rax				# past a row's end the
-	mov	%edi,%eax			# terminal waits: move it
+8:	lea	1(%rcx),%edi
+	// Past a row's end the terminal waits, and a character past ASCII may
+	// take two columns: then say where the next one goes.
+	mov	%edi,%eax
 	xor	%edx,%edx
 	push	%rcx
 	movzbl	COLS,%ecx
 	div	%ecx
 	pop	%rcx
 	test	%edx,%edx
-	jnz	8f
-	mov	$-1,%edi
-8:	pop	%rax
-	test	%al,%al
-	jns	9f
-	push	%rsi
-	mov	$Reverse,%esi
-	call	Puts
-	and	$0x7f,%al
-	call	RawPut
-	mov	$Plain,%esi
-	call	Puts
-	pop	%rsi
-	jmp	5f
-9:	call	RawPut
+	jz	9f
+	cmp	$127,%ebx
+	jb	10f
+9:	mov	$-1,%edi
+10:	call	PutRune
 5:	inc	%ecx
 	jmp	2b
-6:	movzbl	CURSOR,%eax
+6:	mov	$Plain,%esi
+	call	Puts
+	movzbl	CURSOR,%eax
 	movzbl	CURSOR+1,%edx
 	inc	%eax
 	inc	%edx
-	jmp	At
+	call	At
+	pop	%r9
+	pop	%rbp
+	pop	%rbx
+	ret
 Erase:	.asciz	"\033[2J"
+
+// Send the code point in ebx as UTF-8.  Uses eax.
+PutRune:mov	%ebx,%eax
+	cmp	$0x80,%ebx
+	jb	RawPut
+	push	%rcx
+	push	%rdx
+	mov	$1,%ecx				# bytes to follow
+	cmp	$0x800,%ebx
+	jb	1f
+	inc	%ecx
+	cmp	$0x10000,%ebx
+	jb	1f
+	inc	%ecx
+1:	imul	$6,%ecx,%edx
+	push	%rcx
+	mov	%edx,%ecx
+	mov	%ebx,%eax
+	shr	%cl,%eax
+	pop	%rcx
+	push	%rcx
+	mov	$0xff80,%edx			# the lead: 110, 1110, 11110
+	shr	%cl,%edx
+	or	%dl,%al
+	pop	%rcx
+	call	RawPut
+2:	dec	%ecx
+	imul	$6,%ecx,%edx
+	push	%rcx
+	mov	%edx,%ecx
+	mov	%ebx,%eax
+	shr	%cl,%eax
+	pop	%rcx
+	and	$0x3f,%al
+	or	$0x80,%al
+	call	RawPut
+	test	%ecx,%ecx
+	jnz	2b
+	pop	%rdx
+	pop	%rcx
+	ret
+
+// Tell the terminal the colours of the byte in eax, as 24-bit ones.
+Colour:	push	%rax
+	push	%rbx
+	push	%rdx
+	push	%rsi
+	push	%r8
+	mov	%eax,%ebx
+	mov	$Fore,%esi
+	call	Puts
+	mov	%ebx,%eax
+	and	$15,%eax
+	call	RGB
+	mov	$Back,%esi
+	call	Puts
+	mov	%ebx,%eax
+	shr	$4,%eax
+	call	RGB
+	mov	$'m',%al
+	call	RawPut
+	pop	%r8
+	pop	%rsi
+	pop	%rdx
+	pop	%rbx
+	pop	%rax
+	ret
+// RGB: send CGA's colour eax as "r;g;b".
+RGB:	push	%rbx
+	push	%rcx
+	lea	(%rax,%rax,2),%ecx
+	mov	$3,%ebx
+1:	movzbl	CGA(%rcx),%eax
+	call	PutNum
+	inc	%ecx
+	dec	%ebx
+	jz	2f
+	mov	$';',%al
+	call	RawPut
+	jmp	1b
+2:	pop	%rcx
+	pop	%rbx
+	ret
+Fore:	.asciz	"\033[38;2;"
+Back:	.asciz	";48;2;"
+CGA:	.byte	0,0,0, 0,0,170, 0,170,0, 0,170,170
+	.byte	170,0,0, 170,0,170, 170,85,0, 170,170,170
+	.byte	85,85,85, 85,85,255, 85,255,85, 85,255,255
+	.byte	255,85,85, 255,85,255, 255,255,85, 255,255,255
+
+// On the screen, text goes in as a character a cell, each keeping its colour.
+PokeText:
+	cmp	$SCREEN,%rdi
+	jb	9f
+	cmp	$SCREEN_END,%rdi
+	jae	9f
+	test	$3,%edi
+	jnz	9f
+	push	%rax
+	push	%rbx
+	push	%rdx
+	lea	(%rsi,%rcx),%rdx		# the text's end
+1:	cmp	%rdx,%rsi
+	jae	4f
+	cmp	$SCREEN_END,%rdi
+	jae	4f
+	movzbl	(%rsi),%eax
+	inc	%rsi
+	cmp	$0xc0,%al			# a lead byte?
+	jb	3f
+	mov	$0x1f,%ebx			# its bits: 5, 4 or 3
+	cmp	$0xe0,%al
+	jb	2f
+	mov	$0x0f,%ebx
+	cmp	$0xf0,%al
+	jb	2f
+	mov	$0x07,%ebx
+2:	and	%ebx,%eax
+5:	cmp	%rdx,%rsi			# and those that follow
+	jae	3f
+	movzbl	(%rsi),%ebx
+	xor	$0x80,%bl
+	cmp	$0x40,%bl
+	jae	3f
+	shl	$6,%eax
+	or	%ebx,%eax
+	inc	%rsi
+	jmp	5b
+3:	mov	%ax,(%rdi)
+	shr	$16,%eax
+	mov	%al,2(%rdi)
+	add	$4,%rdi
+	jmp	1b
+4:	pop	%rdx
+	pop	%rbx
+	pop	%rax
+	ret
+9:	rep	movsb
+	ret
+
+PeekText:
+	cmp	$SCREEN,%rsi
+	jb	9b
+	cmp	$SCREEN_END,%rsi
+	jae	9b
+	test	$3,%esi
+	jnz	9b
+	push	%rax
+	push	%rbx
+	push	%rdx
+	push	%rbp
+1:	sub	$1,%ecx
+	jc	3f
+	cmp	$SCREEN_END,%rsi
+	jae	3f
+	mov	(%rsi),%ebx
+	add	$4,%rsi
+	and	$0xffffff,%ebx
+	jnz	2f
+	mov	$' ',%ebx			# a cell never written
+2:	call	Encode
+	jmp	1b
+3:	pop	%rbp
+	pop	%rdx
+	pop	%rbx
+	pop	%rax
+	ret
+// Encode: the code point in ebx as UTF-8 at rdi, which is left past it.
+Encode:	mov	%ebx,%eax
+	cmp	$0x80,%ebx
+	jb	3f
+	push	%rcx
+	mov	$6,%ecx				# bits in the bytes to follow
+	cmp	$0x800,%ebx
+	jb	1f
+	add	$6,%ecx
+	cmp	$0x10000,%ebx
+	jb	1f
+	add	$6,%ecx
+1:	mov	%ebx,%eax
+	shr	%cl,%eax
+	mov	%ecx,%ebp
+	push	%rcx
+	mov	%ecx,%eax
+	xor	%edx,%edx
+	mov	$6,%ecx
+	div	%ecx				# how many follow
+	mov	%eax,%ecx
+	mov	$0xff80,%edx
+	shr	%cl,%edx
+	pop	%rcx
+	mov	%ebx,%eax
+	shr	%cl,%eax
+	or	%dl,%al
+	stosb
+2:	sub	$6,%ecx
+	mov	%ebx,%eax
+	shr	%cl,%eax
+	and	$0x3f,%al
+	or	$0x80,%al
+	stosb
+	test	%ecx,%ecx
+	jnz	2b
+	pop	%rcx
+	ret
+3:	stosb
+	ret
 
 // eax = columns of the ecx bytes at rsi: all but UTF-8 continuations.
 Columns:push	%rcx

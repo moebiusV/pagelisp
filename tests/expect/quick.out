@@ -1723,7 +1723,7 @@ Abc(120 16 27 121)
 (load "vi.lsp")
 MAIN
 (vi nil)
-~~~~~~~~~~~~~~~~~~~~~~~vi                                                                             --INSERT--hello worldvi         :                                                                              q!true
+~~~~~~~~~~~~~~~~~~~~~~~vi                                                                              --INSERT--hello worldvi         : q!true
 (peek $console 6)
 "hell  "
 (list (write-file "w.tmp" "") (read-file "nosuch") (load "nosuch"))

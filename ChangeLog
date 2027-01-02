@@ -1,5 +1,13 @@
 2027-01-02  David Walther
 
+	* amd64/kernal.S (Draw): draw four-byte cells, in colour.  (PutRune)
+	(Colour, RGB, PokeText, PeekText, Encode): new.  Give the Linux build
+	room for SEEN and SHADOW above the screen.
+	* amd64/pagelisp.S (FPeek, FPoke): through PeekText and PokeText.
+	* lib/vi.lsp: paint cells.
+	* tests/expect/quick.out: vi's command line keeps the status colour.
+	* man/pagelisp.7: describe the cells.
+
 	* docs/design.md (The screen is the buffer): record the decision, and
 	the cells.
 

@@ -143,10 +143,26 @@ waits for a key and gives its byte;
 arrow keys, Home, End and Delete come as 16, 14, 2, 6 (up, down, left,
 right), 1, 5 and 4, and ESC alone as 27.
 .PP
-The text screen is an array of bytes at
+The text screen is an array of cells of four bytes at
 .BR $console ,
-one a cell, row after row; a byte of 128 or more shows as that less 128,
-highlighted, and a control byte as a blank.
+row after row: the character's code point in three bytes, low byte first, and
+in the fourth CGA's colours, the background in the high 4 bits.
+Colour 0 is the default, light grey on blue as DOS EDIT's
+.RB ( 23 ),
+which may be changed at
+.B $cursor
++ 4.
+A control character shows as a blank.
+.B poke
+of a string at a cell writes its UTF\-8 characters a cell each and leaves
+their colours, and
+.B peek
+of
+.I n
+there gives the
+.I n
+cells from it as UTF\-8.
+A combining mark or a two-column character is not yet handled.
 At
 .B $cursor
 are four bytes: the cursor's row and column, which a program sets, and the
@@ -154,8 +170,7 @@ screen's rows and columns (at most 50 by 160; 25 by 80 if there is no
 terminal to ask).
 What has been poked is drawn when
 .B (read\-key)
-waits.
-Cells of more than one byte and colours: details tbd.
+waits, the colours sent as 24\-bit ones.
 .B $screen
 is for the pixel screen, and is
 .B nil

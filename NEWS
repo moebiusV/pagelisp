@@ -1,4 +1,6 @@
 1.0 (unreleased)
+  - The screen has four-byte cells: a character each, with CGA's colours in
+    their exact values, DOS EDIT's by default.
   - Fixed: a full line history lost every line; now only the oldest go.
   - Version 3 has newLISP's sqrt, abs, floor, ceil, round, pow, exp, log, sin,
     cos, tan, min and max.
