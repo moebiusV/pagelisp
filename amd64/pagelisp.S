@@ -278,6 +278,16 @@ FPoke:	call	Num
 	mov	%al,(%rdi)
 	jmp	RetT0
 
+// (exit [status]), as newLISP's; (reboot).  The KERNAL does both.
+FExit:	xor	%eax,%eax
+	test	%esi,%esi
+	jns	1f
+	call	Num
+	cmpb	$0,oState(%rbp)			# not a number: stay
+	jne	LX6
+1:	jmp	Bye
+FReboot:jmp	Reboot
+
 // (read-key): the next key, once the screen shows what was poked.
 FReadKey:
 	call	ScreenKey
@@ -4132,6 +4142,8 @@ kFunctionsInit:
 	builtin	FReadFile, "read-file"
 	builtin	FWriteFile, "write-file"
 	builtin	FMulDiv, "*/"
+	builtin	FExit, exit
+	builtin	FReboot, reboot
 	builtin	FBitAnd, "&"
 	builtin	FBitOr, "|"
 	builtin	FBitXor, "^"

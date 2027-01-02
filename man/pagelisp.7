@@ -98,8 +98,16 @@ delete the character before or at the cursor
 .BR ^K ", " ^U
 delete to the end or start of the line
 .TP
-.BR ^C ", and " ^D " on an empty line"
-leave (Linux)
+.BR ^D " on an empty line, and on Linux " ^C
+as
+.B (exit)
+.PP
+.BI (exit\  status )
+leaves, with that status on Linux, and halts the bare machine.
+.B (reboot)
+restarts the bare machine, and on Linux is
+.BR (exit) .
+Version 1 has neither; on Linux the end of its input leaves it.
 .PP
 The history is 8 KiB.
 When it is full the oldest lines go, and the newest 4 KiB or so stay.

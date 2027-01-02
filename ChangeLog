@@ -1,5 +1,10 @@
 2027-01-02  David Walther
 
+	* amd64/kernal.S (Bye): take a status; on the bare machine halt.
+	(Reboot, Quit): new.  (LineKey): ^D leaves the bare machine too.
+	* amd64/pagelisp.S (PAGE2) (FExit, FReboot): new; exit, reboot.
+	* man/pagelisp.7: describe them.
+
 	* amd64/kernal.S (Draw): draw four-byte cells, in colour.  (PutRune)
 	(Colour, RGB, PokeText, PeekText, Encode): new.  Give the Linux build
 	room for SEEN and SHADOW above the screen.

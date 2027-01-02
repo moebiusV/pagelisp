@@ -32,7 +32,7 @@
 	.code64
 	.text
 	.globl	LineBegin, LineKey, LineShow, LineEnd, ScreenKey, HIST
-	.globl	LineFresh, PokeText, PeekText
+	.globl	LineFresh, PokeText, PeekText, Bye, Reboot
 	.globl	FileRead, FileDone, FileWrite
 
 // The console's memory, 64 KiB at one address on every platform, above the
@@ -136,11 +136,32 @@ Cooked:	cmpb	$1,kTty
 	pop	%rax
 1:	ret
 
+// Bye(al = the status): leave.  Reboot is the same here, with status 0.
+Reboot:	xor	%eax,%eax
 Bye:	call	Cooked
+	movzbl	%al,%edi
 	mov	$60,%eax
-	xor	%edi,%edi
 	syscall
+	.else
+// Bye: halt.  Reboot: the keyboard controller pulls the reset line; if there
+// is none, a fault with nowhere to go resets the processor.
+Bye:	cli
+1:	hlt
+	jmp	1b
+Reboot:	cli
+	mov	$0xfe,%al
+	out	%al,$0x64
+	mov	$0x100000,%ecx
+1:	pause
+	loop	1b
+	push	$0
+	push	$0
+	lidt	(%rsp)
+	int3
 	.endif
+// ^C and ^D: a status of 0.
+Quit:	xor	%eax,%eax
+	jmp	Bye
 
 LineBegin:
 	push	%rax
@@ -360,18 +381,18 @@ LineFresh:
 	movl	$0,kScroll
 	jmp	Prompt
 
-// A key for the line editor: ^C, and ^D on an empty line, leave.
+// A key for the line editor: ^D on an empty line leaves, and on Linux ^C.
 LineKey:
 	call	Key
-	.ifdef	LINUX
 	jc	1f
+	.ifdef	LINUX
 	cmp	$3,%al
-	je	Bye
+	je	Quit
+	.endif
 	cmp	$4,%al
 	jne	1f
 	cmpl	$0,kLength
-	je	Bye
-	.endif
+	je	Quit
 1:	ret
 
 // A key for a program, which has the screen it has poked shown first.
@@ -389,7 +410,7 @@ ScreenKey:
 	.ifdef	LINUX
 	jc	1f
 	cmp	$3,%al				# ^C
-	je	Bye
+	je	Quit
 1:	call	Cooked
 	.endif
 	pop	%r8
