@@ -1,5 +1,9 @@
 2027-01-02  David Walther
 
+	* amd64/kernal.S (Bye, Reboot): on the bare machine say so.
+	* amd64/pagelisp.S (PAGE2): halt, another name for exit.
+	* man/pagelisp.7: describe them.
+
 	* amd64/kernal.S (Bye): take a status; on the bare machine halt.
 	(Reboot, Quit): new.  (LineKey): ^D leaves the bare machine too.
 	* amd64/pagelisp.S (PAGE2) (FExit, FReboot): new; exit, reboot.

@@ -103,11 +103,16 @@ as
 .B (exit)
 .PP
 .BI (exit\  status )
-leaves, with that status on Linux, and halts the bare machine.
+leaves, with that status on Linux, and halts the bare machine, which says
+.BR "machine halted" .
+.B (halt)
+is the same.
 .B (reboot)
-restarts the bare machine, and on Linux is
+says
+.B rebooting
+and restarts the bare machine; on Linux it is
 .BR (exit) .
-Version 1 has neither; on Linux the end of its input leaves it.
+Version 1 has none of these; on Linux the end of its input leaves it.
 .PP
 The history is 8 KiB.
 When it is full the oldest lines go, and the newest 4 KiB or so stay.

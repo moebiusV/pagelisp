@@ -278,7 +278,8 @@ FPoke:	call	Num
 	mov	%al,(%rdi)
 	jmp	RetT0
 
-// (exit [status]), as newLISP's; (reboot).  The KERNAL does both.
+// (exit [status]), as newLISP's; (halt) is the same; (reboot).  The KERNAL
+// does the work.
 FExit:	xor	%eax,%eax
 	test	%esi,%esi
 	jns	1f
@@ -4143,6 +4144,7 @@ kFunctionsInit:
 	builtin	FWriteFile, "write-file"
 	builtin	FMulDiv, "*/"
 	builtin	FExit, exit
+	builtin	FExit, halt
 	builtin	FReboot, reboot
 	builtin	FBitAnd, "&"
 	builtin	FBitOr, "|"

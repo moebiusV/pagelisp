@@ -143,12 +143,16 @@ Bye:	call	Cooked
 	mov	$60,%eax
 	syscall
 	.else
-// Bye: halt.  Reboot: the keyboard controller pulls the reset line; if there
-// is none, a fault with nowhere to go resets the processor.
-Bye:	cli
+// Bye: say so and halt.  Reboot: the keyboard controller pulls the reset line;
+// if there is none, a fault with nowhere to go resets the processor.
+Bye:	mov	$Halted,%esi
+	call	Puts
+	cli
 1:	hlt
 	jmp	1b
-Reboot:	cli
+Reboot:	mov	$Rebooting,%esi
+	call	Puts
+	cli
 	mov	$0xfe,%al
 	out	%al,$0x64
 	mov	$0x100000,%ecx
@@ -158,6 +162,9 @@ Reboot:	cli
 	push	$0
 	lidt	(%rsp)
 	int3
+Halted:	.asciz	"\r\nmachine halted\r\n"
+Rebooting:
+	.asciz	"\r\nrebooting\r\n"
 	.endif
 // ^C and ^D: a status of 0.
 Quit:	xor	%eax,%eax
