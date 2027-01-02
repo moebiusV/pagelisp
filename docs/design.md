@@ -77,7 +77,7 @@ Version 2, two pages: everything in version 1, and
   a small `vi` in Lisp.  The console's 64 KiB is at `0x7fe80000` on every
   platform.  A Lisp file loaded with newLISP's `load`, Unicode cells and
   colours: details tbd.  The text screen is at `$console`; a pixel screen, with
-  its width, height, pitch and format, is to be at `$display`: details tbd;
+  its width, height, pitch and format, is to be at `$raster`: details tbd;
 - namespaces (built): newLISP's contexts, as far as `context`, `context?`,
   `global`, `C:name`, the default functor `C:C`, `(C key value)` as a hash
   table, `sym`, `term` and `symbols`.  `sym` takes a string.  Contexts made
