@@ -303,6 +303,11 @@ colours:
   framebuffer** and copy dirty cell rectangles out to MMIO VRAM, avoiding slow
   read-modify-write stalls over PCIe.
 
+The KERNAL is also to boot under UEFI (details tbd).  The images made now
+start from a BIOS boot sector, which a PC without the firmware's legacy
+support cannot run.  Under UEFI the framebuffer comes from GOP, and memory
+must be asked of the firmware, not taken at fixed addresses.
+
 Big integers, as newLISP's, belong here too: details tbd.  The conversion
 routines of floating point are a start on them, no more.
 

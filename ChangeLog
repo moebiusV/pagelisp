@@ -1,5 +1,7 @@
 2027-01-01  David Walther
 
+	* README.md, docs/design.md: UEFI boot on the roadmap.
+
 	* amd64/pagelisp.S (PAGE3): floating point moves here from PAGE2.
 	* lib/pagelisp3.lsp: new; number?, and inc and dec on floats.
 	* lib/pagelisp2.lsp: inc and dec are ++ and --; add mod.

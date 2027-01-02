@@ -372,7 +372,7 @@ are not yet built.  Tested in QEMU, not yet on real hardware.
 
 pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (line editing), build the KERNAL layer (USB/HID drivers, fixed jump table,
 scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke
-console outside the page budget) with big integers (details tbd), and port to x86, PDP-11, Commodore 128,
+console outside the page budget), boot under UEFI (details tbd) with big integers (details tbd), and port to x86, PDP-11, Commodore 128,
 riscv64, armv7, and aarch64.
 
 ## Documents
