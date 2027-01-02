@@ -15,12 +15,18 @@
 //	LineEnd:    the line is done: end it with al and a NUL, keep it
 //	ScreenKey:  show the screen, and al = the next key
 //
+//	FileRead:   rsi = a NUL ended name: rsi = the file's text, edx its
+//		    length, then a CR and a NUL.  Carry if there is none.
+//	FileDone:   rsi = that text, which is not needed any more
+//	FileWrite:  rsi = a name, rdi = edx bytes for it.  Carry if it cannot.
+//
 // A program's screen is rows * columns bytes at SCREEN; a byte past 127 shows
 // as that less 128, highlighted.  It is drawn when a key is waited for.
 
 	.code64
 	.text
 	.globl	LineBegin, LineKey, LineShow, LineEnd, ScreenKey, HIST
+	.globl	FileRead, FileDone, FileWrite
 
 // The console's memory, 64 KiB at one address on every platform, above the
 // image and below 2 GiB so that 32 bits reach it: on the bare machine the RAM
@@ -44,6 +50,11 @@
 	.set	SHADOW, REGION+0x5000		# the line as it is shown
 	.set	HIST, REGION+0x9000		# the lines typed, NUL ended
 	.set	HIST_END, REGION+0xb000		# no line starts past this
+	.set	kTexts, REGION+28		# where the next file's text goes
+// Past the console's: 32 KiB for programs, then the texts of files being read.
+	.set	BUFFER, REGION+0x10000
+	.set	TEXTS, REGION+0x18000
+	.set	TEXTS_END, REGION+0x1c000
 
 Begun:	.byte	0
 Held:	.byte	0, 0				# a key read too far, if 1
@@ -126,7 +137,7 @@ LineBegin:
 	.ifdef	LINUX
 	mov	$9,%eax				# mmap
 	mov	$REGION,%edi
-	mov	$0x10000,%esi
+	mov	$0x1c000,%esi
 	mov	$3,%edx
 	mov	$0x32,%r10d			# private, fixed, anonymous
 	mov	$-1,%r8
@@ -134,6 +145,7 @@ LineBegin:
 	syscall
 	.endif
 	movl	$HIST,kNext
+	movl	$TEXTS,kTexts
 	movb	$0,kOn
 	movw	$0,CURSOR
 	xor	%eax,%eax
@@ -719,3 +731,143 @@ LineEnd:push	%rax
 	pop	%rbx
 	pop	%rax
 	ret
+
+// ------------------------------------------------------------------- files
+// On Linux the file system's; and on every platform those built in here.
+FileRead:
+	push	%rax
+	push	%rcx
+	push	%rdi
+	push	%r11
+	mov	kTexts,%ecx			# room, but for CR and NUL
+	.ifdef	LINUX
+	mov	$2,%eax				# open
+	mov	%rsi,%rdi
+	push	%rsi
+	push	%rcx
+	xor	%esi,%esi			# to read
+	xor	%edx,%edx
+	syscall
+	pop	%rcx
+	pop	%rsi
+	test	%eax,%eax
+	js	3f
+	push	%rsi
+	push	%rcx
+	mov	%eax,%edi
+	mov	%ecx,%esi
+1:	mov	$TEXTS_END-2,%edx
+	sub	%esi,%edx
+	xor	%eax,%eax			# read
+	syscall
+	test	%rax,%rax
+	jle	2f
+	add	%eax,%esi
+	jmp	1b
+2:	mov	%esi,%edx
+	mov	$3,%eax				# close
+	syscall
+	pop	%rcx
+	pop	%rsi
+	sub	%ecx,%edx			# the length
+	jmp	7f
+3:
+	.endif
+	mov	$Builtin,%edi			# name, text, each NUL ended
+3:	cmpb	$0,(%rdi)
+	je	8f
+	push	%rsi
+4:	mov	(%rdi),%al			# this one?
+	cmp	(%rsi),%al
+	jne	5f
+	inc	%rdi
+	inc	%rsi
+	test	%al,%al
+	jnz	4b
+	pop	%rsi
+	xor	%edx,%edx
+6:	mov	(%rdi,%rdx),%al
+	test	%al,%al
+	jz	9f
+	mov	%al,(%rcx,%rdx)
+	inc	%edx
+	jmp	6b
+9:	jmp	7f
+5:	pop	%rsi				# no: past its name and text
+	mov	$2,%ah
+4:	cmpb	$1,(%rdi)
+	inc	%rdi
+	jnc	4b
+	dec	%ah
+	jnz	4b
+	jmp	3b
+7:	movw	$'\r',(%rcx,%rdx)		# and a NUL
+	lea	2(%rcx,%rdx),%eax
+	mov	%eax,kTexts
+	mov	%ecx,%esi
+	clc
+	jmp	9f
+8:	stc
+9:	pop	%r11
+	pop	%rdi
+	pop	%rcx
+	pop	%rax
+	ret
+
+FileDone:
+	mov	%esi,kTexts
+	ret
+
+FileWrite:
+	.ifdef	LINUX
+	push	%rax
+	push	%rcx
+	push	%rdx
+	push	%rsi
+	push	%rdi
+	push	%r11
+	push	%rdi				# the bytes
+	push	%rdx				# how many
+	mov	%rsi,%rdi
+	mov	$2,%eax				# open
+	mov	$0x241,%esi			# write, create, truncate
+	mov	$0644,%edx
+	syscall
+	pop	%rdx
+	pop	%rsi
+	test	%eax,%eax
+	js	2f
+	mov	%eax,%edi
+1:	test	%edx,%edx
+	jz	3f
+	mov	$1,%eax				# write
+	syscall
+	test	%rax,%rax
+	jle	4f
+	add	%rax,%rsi
+	sub	%eax,%edx
+	jmp	1b
+4:	mov	$3,%eax
+	syscall
+2:	stc
+	jmp	5f
+3:	mov	$3,%eax				# close
+	syscall
+	clc
+5:	pop	%r11
+	pop	%rdi
+	pop	%rsi
+	pop	%rdx
+	pop	%rcx
+	pop	%rax
+	ret
+	.else
+	stc					# no file system yet
+	ret
+	.endif
+
+Builtin:
+	.asciz	"vi.lsp"
+	.incbin	"lib/vi.lsp"
+	.byte	0
+	.byte	0				# no more

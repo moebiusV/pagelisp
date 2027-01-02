@@ -1501,6 +1501,14 @@ nil
 Abc(120 16 27 121)
 (list (<> 1 2) (<> 1 1) (<> 1 2 1) (<> 1 2 2) (<> "a" "b") (<> (list 1) (list 1)) (<> 1 "a") (<= 1 1) (>= 1 2) (< 1 2) (= 2 2) (< 1 "a"))
 (true nil true nil true nil true true nil true true nil)
+(load "vi.lsp")
+MAIN
+(vi nil)
+~~~~~~~~~~~~~~~~~~~~~~~vi                                                                             --INSERT--hello worldvi         :                                                                              q!true
+(peek $console 6)
+"hell  "
+(list (write-file "w.tmp" "") (read-file "nosuch") (load "nosuch"))
+(nil nil nil)
 (println "=END")
 =END
 "=END"

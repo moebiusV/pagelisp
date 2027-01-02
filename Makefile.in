@@ -122,10 +122,10 @@ amd64/lib2.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp
 	$(AS) --defsym PAGE2=1 -o $@ amd64/lib.S
 
 # The KERNAL: the console side of line editing, not counted toward a page.
-amd64/kernal.o: amd64/kernal.S
+amd64/kernal.o: amd64/kernal.S lib/vi.lsp
 	$(AS) -o $@ amd64/kernal.S
 
-amd64/kernal-linux.o: amd64/kernal.S
+amd64/kernal-linux.o: amd64/kernal.S lib/vi.lsp
 	$(AS) --defsym LINUX=1 -o $@ amd64/kernal.S
 
 # Version 2, two pages: the same source with PAGE2 defined.
@@ -389,7 +389,7 @@ endif
 install: all
 	mkdir -p $(DESTDIR)$(pkgdatadir)/x86 $(DESTDIR)$(pkgdatadir)/lib $(DESTDIR)$(mandir)/man7
 	cp x86/sectorlisp.bin $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin
-	cp lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp $(DESTDIR)$(pkgdatadir)/lib
+	cp lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp lib/vi.lsp $(DESTDIR)$(pkgdatadir)/lib
 	cp man/pagelisp.7 $(DESTDIR)$(mandir)/man7/pagelisp.7
 ifneq (@PAGELISP_IMAGE@@AMD64_IMAGE@,)
 	mkdir -p $(DESTDIR)$(pkgdatadir)/amd64
@@ -412,7 +412,7 @@ endif
 uninstall:
 	rm -f $(DESTDIR)$(pkgdatadir)/x86/sectorlisp.bin $(DESTDIR)$(mandir)/man7/pagelisp.7
 	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp.lsp $(DESTDIR)$(pkgdatadir)/lib/pagelisp2.lsp
-	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp3.lsp
+	rm -f $(DESTDIR)$(pkgdatadir)/lib/pagelisp3.lsp $(DESTDIR)$(pkgdatadir)/lib/vi.lsp
 	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp.bin $(DESTDIR)$(pkgdatadir)/amd64/sectorlisp.bin
 	rm -f $(DESTDIR)$(pkgdatadir)/amd64/pagelisp2.bin $(DESTDIR)$(pkgdatadir)/amd64/pagelisp3.bin
 	rm -f $(DESTDIR)$(bindir)/pagelisp $(DESTDIR)$(bindir)/pagelisp2 $(DESTDIR)$(bindir)/pagelisp3

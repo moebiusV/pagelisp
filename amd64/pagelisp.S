@@ -284,6 +284,104 @@ FReadKey:
 	movzbl	%al,%eax
 	jmp	BoxInt
 
+// ------------------------------------------------------------------- files
+
+// The next argument, a string, as a NUL ended name at rsi; carry if it is
+// no string.  Then the text of the file of that name.
+OpenFile:
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	1f
+	test	$1,%al
+	jz	1f
+	call	*vChars(%rbp)
+	movb	$0,(%rdi)
+	jmp	FileRead
+1:	stc
+	ret
+
+// (read-file name): its bytes, or nil.
+FReadFile:
+	call	OpenFile
+	jc	LX6
+	call	FileDone
+	lea	SCRATCH(%rcx),%edi		# clear of the cells
+	push	%rdi
+	push	%rcx
+	mov	%edx,%ecx
+	rep	movsb
+	pop	%rcx
+	pop	%rsi
+	jmp	MakeString
+
+// (write-file name string): its length, or nil.
+FWriteFile:
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	LX6
+	test	$1,%al
+	jz	LX6
+	push	%rsi
+	call	*vChars(%rbp)
+	movb	$0,(%rdi)
+	mov	%esi,%edx			# the name
+	pop	%rsi
+	push	%rdx
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	jae	1f
+	test	$1,%al
+	jz	1f
+	call	Unpack2
+	sub	%esi,%edi
+	mov	%edi,%edx
+	mov	%esi,%edi
+	pop	%rsi
+	call	FileWrite
+	jc	LX6
+	mov	%edx,%eax
+	jmp	BoxInt
+1:	pop	%rax
+	jmp	LX6
+
+// (load name): read and evaluate each expression of a file; the last's value.
+FLoad:	call	OpenFile
+	jc	LX6
+	push	%rsi				# the text
+	push	%r14
+	push	%rbx				# the console's lookahead
+	pushq	kCtx-4
+	push	%rbp				# the value so far: nil
+	mov	%esi,%r14d
+	call	*vAdvance(%rbp)
+1:	mov	%r14d,%esi			# anything but blanks left?
+	mov	%bl,%al
+2:	test	%al,%al
+	jz	4f
+	cmp	$' ',%al
+	ja	3f
+	lodsb
+	jmp	2b
+3:	pop	%rax
+	call	*vFree(%rbp)
+	call	Read
+	push	%rax
+	xchg	%eax,%esi
+	call	*vEval(%rbp)
+	pop	%rsi
+	push	%rax
+	xchg	%eax,%esi
+	call	*vFree(%rbp)			# the expression
+	cmpb	$0,oState(%rbp)
+	je	1b
+4:	pop	%rax
+	pop	%rdx
+	mov	%edx,kCtx-4
+	pop	%rbx
+	pop	%r14
+	pop	%rsi
+	jmp	FileDone
+
 // --------------------------------------------------------------- line editor
 // The KERNAL gets the keys and draws; here the line is changed.
 //
@@ -3786,6 +3884,9 @@ kFunctionsInit:
 	builtin	FPoke, poke
 	builtin	FReadKey, "read-key"
 	builtin	Rel, "<>"
+	builtin	FLoad, load
+	builtin	FReadFile, "read-file"
+	builtin	FWriteFile, "write-file"
 	.endif
 	.ifdef	PAGE3
 	builtin	FAddF, add

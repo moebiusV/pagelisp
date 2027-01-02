@@ -1,4 +1,6 @@
 1.0 (unreleased)
+  - Versions 2 and 3 have load, read-file and write-file, and a small vi,
+    lib/vi.lsp, built into the image.
   - Versions 2 and 3 have <>, newLISP's !=, spelled as in C4.
   - Versions 2 and 3 have peek, poke and read-key, and a screen and cursor
     to poke.  The Linux build now has 448 KiB for symbols.

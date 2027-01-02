@@ -316,8 +316,8 @@ ELF header and shim) **included**.
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **4,090 bytes**: boot 319 + core 3,771 (6 bytes free); Linux ELF 3,979 (117 free) |
-| **Two pages** (v2) | 8,192 bytes | **6,862 bytes**: boot 319 + core 6,543 (1,330 free); Linux ELF 6,752 (1,440 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts, red-black symbol trees, `delete`, line editing, `peek`, `poke` and `read-key` built; rest planned |
-| **Three pages** (v3) | 12,288 bytes | **8,779 bytes**: boot 319 + core 8,460 (3,509 free); Linux ELF 8,669 (3,619 free) — version 2 and floating point |
+| **Two pages** (v2) | 8,192 bytes | **7,116 bytes**: boot 319 + core 6,797 (1,076 free); Linux ELF 7,006 (1,186 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts, red-black symbol trees, `delete`, line editing, `peek`, `poke`, `read-key`, `load`, files and a small `vi` built; rest planned |
+| **Three pages** (v3) | 12,288 bytes | **9,033 bytes**: boot 319 + core 8,714 (3,255 free); Linux ELF 8,923 (3,365 free) — version 2 and floating point |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the

@@ -1,5 +1,16 @@
 2027-01-01  David Walther
 
+	* lib/vi.lsp: new.
+	* amd64/pagelisp.S (PAGE2): (OpenFile, FReadFile, FWriteFile, FLoad):
+	new.
+	* amd64/kernal.S (FileRead, FileDone, FileWrite): new; vi.lsp built
+	in.
+	* amd64/boot.S (SECTORS): 64.
+	* lib/pagelisp2.lsp: $buffer.
+	* Makefile.in: kernal depends on vi.lsp; install it.
+	* tests/console.keys, tests/expect/quick.out: a vi session.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* amd64/pagelisp.S (PAGE2): (Rel): <>.
 	* tests/console.keys, tests/expect/quick.out: test it.
 	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.

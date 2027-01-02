@@ -145,6 +145,34 @@ where there is none (everywhere, so far).
 is not newLISP's, and newLISP's
 .B read\-key
 does not change arrow keys.
+.SS Files (versions 2 and 3)
+.BI (load\  name )
+reads and evaluates each expression of a file and gives the last value;
+.BI (read\-file\  name )
+gives its bytes and
+.BI (write\-file\  "name string" )
+writes them, as in newLISP; each gives
+.B nil
+if it cannot.
+.B vi.lsp
+is built into the image.
+Under Linux a file of that name is read first; the bare machine has no file
+system yet, so only what is built in can be read there, and nothing written.
+.SS vi (versions 2 and 3)
+.B (load "vi.lsp")
+then
+.BI (vi\  name )\fR,
+or
+.BR "(vi nil)" .
+Normal mode has
+.B h j k l
+and the arrows,
+.B 0 $ gg G i a A I o O x dd
+and
+.BR ":w :q :q! :wq" ;
+ESC leaves insert mode.
+A line is cut at the screen's edge, a file may be at most 30000 bytes, and a
+character of more than one byte does not show properly.
 .SS Macros (version 2)
 .B define\-macro lambda\-macro args
 .PP
