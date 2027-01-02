@@ -1,4 +1,8 @@
 1.0 (unreleased)
+  - Tab in versions 2 and 3 calls the function in $tab-completion, if any;
+    complete-symbol completes the names of symbols.  (symbols MAIN) lists the
+    builtins too, and a $ name is global.
+  - Fixed: a name could be lost in a version 3 grown past 8K.
   - Versions 2 and 3 have load, read-file and write-file, and a small vi,
     lib/vi.lsp, built into the image.
   - Versions 2 and 3 have <>, newLISP's !=, spelled as in C4.

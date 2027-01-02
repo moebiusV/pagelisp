@@ -106,8 +106,26 @@ several.
 Input that is not a terminal is edited too, so control bytes in it are taken
 as keys.
 A character two columns wide misplaces the cursor, the bare machine takes the
-screen to be 80 columns wide, a terminal resized is noticed at the next line, and completion with Tab is to come (details
-tbd).
+screen to be 80 columns wide, and a terminal resized is noticed at the next
+line.
+.SS Tab completion (versions 2 and 3)
+Tab types a tab while
+.B $tab\-completion
+is
+.BR nil ,
+as at the start.
+Set it to a function and Tab calls it with the word before the cursor, the
+whole line and the cursor's place in it, counted in bytes.
+A string it gives is typed at the cursor, a list is shown under the line, and
+.B nil
+types a tab.
+An error in the function is dropped, and Tab inside a string that began on an
+earlier line types a tab.
+The library has one that completes the names of symbols:
+.PP
+.RS
+.B (setq $tab\-completion complete\-symbol)
+.RE
 .SS Memory, keys and the screen (versions 2 and 3)
 .BI (peek\  address )
 is the byte there, and
@@ -145,6 +163,10 @@ where there is none (everywhere, so far).
 is not newLISP's, and newLISP's
 .B read\-key
 does not change arrow keys.
+.SS Global $ names (versions 2 and 3)
+A symbol whose name begins with
+.B $
+is global: every context sees the same one.
 .SS Files (versions 2 and 3)
 .BI (load\  name )
 reads and evaluates each expression of a file and gives the last value;

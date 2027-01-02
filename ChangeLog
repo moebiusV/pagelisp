@@ -1,5 +1,20 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2): (EdTab, EdPut): new; kTab, $tab-completion.
+	(ReadString, ReadBraces, MakeString): set and clear oInString.
+	(GetToken): note where the token goes after the blanks, not before a
+	line is read.
+	(FSymbols): MAIN gives its symbols and the builtins.
+	(Resolve): a $ name is global.
+	Line editor moved below the builtins.  (kHandlersEnd): new.
+	Walks of the table's user symbols stop at its end.
+	* amd64/kernal.S (LineFresh): new.
+	* lib/pagelisp2.lsp (complete-symbol): new; $ names no longer listed
+	as global.
+	* Makefile.in (check-handlers): new.
+	* tests/edit.keys, tests/expect/edit.out: Tab.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* lib/vi.lsp: new.
 	* amd64/pagelisp.S (PAGE2): (OpenFile, FReadFile, FWriteFile, FLoad):
 	new.

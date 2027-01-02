@@ -26,6 +26,7 @@
 	.code64
 	.text
 	.globl	LineBegin, LineKey, LineShow, LineEnd, ScreenKey, HIST
+	.globl	LineFresh
 	.globl	FileRead, FileDone, FileWrite
 
 // The console's memory, 64 KiB at one address on every platform, above the
@@ -317,6 +318,12 @@ Escape:	call	Waiting
 7:	pop	%rdx				# not one we know
 	jmp	Key
 Arrows:	.byte	'A',16, 'B',14, 'C',6, 'D',2, 'H',1, 'F',5, 0
+
+// Something was printed under the line: show it again below.
+LineFresh:
+	movl	$0,kLength
+	movl	$0,kScroll
+	jmp	Prompt
 
 // A key for the line editor: ^C, and ^D on an empty line, leave.
 LineKey:

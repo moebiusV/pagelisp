@@ -114,6 +114,14 @@ amd64/pagelisp.bin: amd64/boot.o amd64/pagelisp.o amd64/lib.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp.o,4096)
 
+# The symbol table holds a builtin as its distance from Lisp, high byte first,
+# and ends the name before it with that byte: it must stay below 0x20.
+define check-handlers
+@n=$$(nm $(1) | awk '$$3 == "kHandlersEnd" { print $$1 }'); \
+if [ $$(printf %d 0x$$n) -ge 8192 ]; then \
+	echo "$(1): a builtin past 8K, at 0x$$n" >&2; exit 1; fi
+endef
+
 # The library follows the core in every pagelisp image.
 amd64/lib.o: amd64/lib.S lib/pagelisp.lsp
 	$(AS) -o $@ amd64/lib.S
@@ -148,6 +156,7 @@ amd64/pagelisp2.bin: amd64/boot.o amd64/kernal.o amd64/pagelisp2.o amd64/lib2.o
 	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/kernal.o amd64/pagelisp2.o amd64/lib2.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp2.o,8192)
+	$(call check-handlers,amd64/pagelisp2.o)
 
 amd64/lib3.o: amd64/lib.S lib/pagelisp.lsp lib/pagelisp2.lsp lib/pagelisp3.lsp
 	$(AS) --defsym PAGE2=1 --defsym PAGE3=1 -o $@ amd64/lib.S
@@ -172,6 +181,7 @@ amd64/pagelisp3.bin: amd64/boot.o amd64/kernal.o amd64/pagelisp3.o amd64/lib3.o
 	$(LD) --oformat=binary -Ttext=0x7fe07c00 -o $@ amd64/boot.o amd64/kernal.o amd64/pagelisp3.o amd64/lib3.o
 	$(call check-loaded,$@)
 	$(call check-bare,amd64/pagelisp3.o,12288)
+	$(call check-handlers,amd64/pagelisp3.o)
 
 tests/drive: tests/drive.c
 	$(CC) -std=c17 -D_POSIX_C_SOURCE=200809L $(CFLAGS) -o $@ tests/drive.c

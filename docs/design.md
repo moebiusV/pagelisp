@@ -71,14 +71,16 @@ Version 2, two pages: everything in version 1, and
   budget) the keys and the drawing.  The line, what the screen shows of it
   and the cursor are at fixed addresses, where `peek` and `poke` can reach
   them when they come.  A line wider than the screen scrolls sideways, which
-  is all the KERNAL's doing, as is the prompt `> `.  Completion with Tab: details tbd;
+  is all the KERNAL's doing, as is the prompt `> `;
 - `load`, `read-file` and `write-file`, as newLISP's (built); the KERNAL
   does the work.  The bare machine has only the files built into the image
   until it has a file system;
 - `vi`, a small editor in Lisp (`lib/vi.lsp`, built), outside the page
   budget;
-- tab completion: Tab is to call a Lisp function with the word before the
-  cursor, which gives what completes it: details tbd;
+- tab completion (built): Tab calls the function in `$tab-completion`, `nil`
+  at the start, with the word before the cursor, the line and the cursor's
+  place; it may read `$buffer` for more.  The page holds the call, the
+  library `complete-symbol`.  A `$` name is global;
 - `peek`, `poke` and `read-key`, and in the KERNAL a screen of one byte a
   cell with a cursor, drawn when a key is waited for (built): enough to write
   a small `vi` in Lisp.  The console's 64 KiB is at `0x7fe80000` on every
@@ -116,8 +118,8 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 6,797 bytes
-(7,116 with the boot code; 7,006 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 7,226 bytes
+(7,545 with the boot code; 7,435 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -136,7 +138,7 @@ Version 3, three pages (12,288 bytes): everything in version 2, and
   start turns on.
   `inc`, `dec`, `integer?` and `number?` are newLISP's.
 
-The version 3 core is 8,714 bytes (9,033 with the boot code; 8,923 as a Linux
+The version 3 core is 9,143 bytes (9,462 with the boot code; 9,352 as a Linux
 ELF file).
 
 The library's text follows the interpreter in the image, and the reader reads
