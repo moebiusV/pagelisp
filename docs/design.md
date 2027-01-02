@@ -288,7 +288,9 @@ line starts at the bottom.  The line editor, in Lisp, works on that memory.
 A cell is four bytes: the character's code point in three, and in the fourth
 a colour byte of CGA's kind, 4 bits of foreground and 4 of background, from
 CGA's 16 colours (Turbo Pascal's too), in CGA's order.  Colour byte 0 is the
-default, Turbo Pascal's yellow on blue, which a program may change.  `peek`
+default, DOS EDIT's light grey on blue, which a program may change.
+It must be possible to draw DOS EDIT's screen in exactly its colours, so
+the colours are sent as 24-bit values; Turbo Pascal's scheme comes second.  `peek`
 and `poke` of text turn cells into UTF-8 and back.  Combining marks and
 two-column characters: details tbd.
 
