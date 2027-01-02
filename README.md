@@ -316,7 +316,7 @@ ELF header and shim) **included**.
 | Target | Budget | Current |
 |---|---|---|
 | **One page** (v1) | 4,096 bytes | **4,090 bytes**: boot 319 + core 3,771 (6 bytes free); Linux ELF 3,979 (117 free) |
-| **Two pages** (v2) | 8,192 bytes | **7,180 bytes**: boot 319 + core 6,861 (1,012 free); Linux ELF 7,069 (1,123 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts and floating point built; rest planned |
+| **Two pages** (v2) | 8,192 bytes | **8,191 bytes**: boot 319 + core 7,872 (1 free); Linux ELF 8,080 (112 free) — `define-macro`, `lambda-macro`, `args`, the version 2 library, `$it`, `$idx`, contexts, red-black symbol trees, `delete` and floating point built; rest planned |
 
 Only fonts and USB/HID drivers are excluded from the byte count, matching the
 C64's three-ROM split: BASIC V2 (`$A000–$BFFF`, 8 KB, two pages) was only the
@@ -369,8 +369,7 @@ are not yet built.  Tested in QEMU, not yet on real hardware.
 
 ## Where it is going
 
-pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (red-black symbol tree,
-line editing), build the KERNAL layer (USB/HID drivers, fixed jump table,
+pagelisp currently runs on x86-64 (bare metal and Linux).  Planned work: build out page 2 (line editing), build the KERNAL layer (USB/HID drivers, fixed jump table,
 scalable vector font + one-time boot-time glyph cache, and RGBA cell-poke
 console outside the page budget) with big integers (details tbd), and port to x86, PDP-11, Commodore 128,
 riscv64, armv7, and aarch64.

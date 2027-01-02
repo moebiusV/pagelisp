@@ -20,7 +20,7 @@ PROGRAMS = amd64/sectorlisp amd64/pagelisp amd64/pagelisp2
 NEWLISP = newlisp
 NL_TESTS = basic lambda memory sector crawl catch tail number string empty bound
 # Tests only version 2 can pass.
-NL2_TESTS = macro lib pick anaphor setq context float
+NL2_TESTS = macro lib pick anaphor setq context float delete
 TESTS = test1 test2 eval10 eval15 meta
 DISTFILES = AUTHORS COPYING ChangeLog INSTALL Makefile.in NEWS README \
 	README.md configure docs man tests/UPSTREAM \

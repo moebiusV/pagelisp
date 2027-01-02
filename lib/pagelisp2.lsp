@@ -15,7 +15,7 @@
 (define-macro (inc) (set (args 0) (add (or (eval (args 0)) 0) (cond ((args 1) (eval (args 1))) (true 1)))))
 (define-macro (dec) (set (args 0) (sub (or (eval (args 0)) 0) (cond ((args 1) (eval (args 1))) (true 1)))))
 (define (term s) (cond ((= s (string s)) nil) (true (let ((n (string s)) (r "")) (while (not (= n "")) (cond ((= (first n) ":") (set (quote r) "")) (true (set (quote r) (append r (first n))))) (set (quote n) (rest n))) r))))
-(define (symbols c) (let ((l ($symbols c)) (r (quote ())) (h (quote ())) (x nil)) (while l (set (quote x) (pop l)) (while (and r (< (string (first r)) (string x))) (push (pop r) h)) (push x r) (while h (push (pop h) r))) r))
+(define (symbols c) ($symbols c))
 (define (pairs c) (let ((l (symbols c)) (r (quote ())) (o (quote ())) (x nil) (n nil)) (while l (set (quote x) (pop l)) (set (quote n) (term x)) (cond ((and (= (first n) "_") (eval x)) (push (list (rest n) (eval x)) r)))) (while r (push (pop r) o)) o))
 (define (entry c key) (sym (append "_" (string key)) c))
 (define ($dict c) (let ((f (eval (sym (string c) c))) (a (args)) (k nil) (p nil)) (cond (f (apply f a)) ((not a) (pairs c)) ((atom? (first a)) (set (quote k) (entry c (first a))) (cond ((rest a) (set k (first (rest a)))) (true (eval k)))) (true (set (quote k) (first a)) (while k (set (quote p) (pop k)) (set (entry c (first p)) (first (rest p)))) c))))

@@ -116,7 +116,7 @@ and
 leave them alone and give
 .BR nil .
 .SS Contexts (version 2)
-.B context context? global sym term symbols
+.B context context? global sym term symbols delete
 .PP
 As in newLISP.
 A name is resolved when it is read:
@@ -143,8 +143,24 @@ sets several.
 .B sym
 takes a string of at most 255 bytes;
 .B symbols
-does not list
+lists a context's symbols in order, and does not list
 .BR MAIN .
+.PP
+.BI (delete\  symbol )
+removes it, and what held it holds
+.BR nil ;
+with
+.B true
+it is removed only if nothing holds it, and with
+.B nil
+nothing is looked for.
+Deleting a context removes its symbols and leaves a plain symbol.
+Builtins cannot be deleted.
+Deleting a symbol that a call or
+.B let
+has bound, or a function that is running, throws
+.BR "ERR: in use" ;
+newLISP crashes there.
 .SS setq (version 2)
 .B setq
 is a builtin, as in newLISP: pairs of an unevaluated name and a value, with

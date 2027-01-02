@@ -70,8 +70,8 @@ Version 2, two pages: everything in version 1, and
   `global`, `C:name`, the default functor `C:C`, `(C key value)` as a hash
   table, `sym`, `term` and `symbols`.  `sym` takes a string.  Contexts made
   with `new`, the `:` operator and listing `MAIN`'s symbols: details tbd;
-- the red-black symbol tree; if its code is small enough it replaces the
-  linear list of names;
+- the red-black symbol trees (built), one for each context, and newLISP's
+  `delete`;
 - floating point (built): newLISP's `add`, `sub`, `mul`, `div`, `mod`,
   `float` and `float?`, on IEEE doubles.  Numbers are read and printed (as
   `%.16g`) correctly rounded, by integer arithmetic on numbers of 4,096 bits;
@@ -102,8 +102,8 @@ Version 2, two pages: everything in version 1, and
 `append`, `cons` and `%` are builtins in both versions.
 
 `define-macro` and `args` are built (with `$args` protected and negative
-out-of-bounds indices returning `nil`): the version 2 core is 6,861 bytes
-(7,180 with the boot code; 7,069 as a Linux ELF file).  The rest is not yet
+out-of-bounds indices returning `nil`): the version 2 core is 7,872 bytes
+(8,191 with the boot code; 8,080 as a Linux ELF file).  The rest is not yet
 measured.  Line editing is not in version 1.
 
 Functions that can be written in Lisp are, and live in the library
@@ -307,8 +307,16 @@ after.
 
 ## Namespaces and the symbol tree
 
-Version 2 has namespaces (newLISP's contexts).  pagelisp will keep symbols in
-a red-black tree, as newLISP does.  Details tbd.
+Version 2 has namespaces (newLISP's contexts).  Each context's symbols made
+at run time are in a left-leaning red-black tree of their own (MAIN's in
+one more); the builtin names stay a list, searched first.  A symbol does not
+move, so deleting one links its successor into its place.  Its room is not
+used again.  A symbol with the links before its name takes 17 bytes more than
+the name.
+
+`delete` is newLISP's.  Where newLISP 10.7.5 crashes (deleting a symbol a
+call or `let` has bound, or a function that is running), pagelisp throws
+"ERR: in use".
 
 ## Text and bytes
 
@@ -329,5 +337,5 @@ string carries its length in bytes, so it may hold any byte.  `first` and
 length is deferred: it only means something for UTF-8 text, and when it
 comes it covers the whole recorded length, zero bytes included (newLISP's
 `utf8len` stops at the first).  The scratch buffers (`SCRATCH` at `0x30000`
-to `SCRATCH2` at `0x50000`) are 128 KiB each; string length bounds are not
-yet checked.
+to `SCRATCH2` at `0x50000`) are 128 KiB each; a string is at most 98304
+bytes.

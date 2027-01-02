@@ -1,0 +1,98 @@
+(set 'x 5)
+5
+(set 'l (list 'x 'y x))
+(x y 5)
+(define (f) (+ x 1))
+(lambda () (+ x 1))
+(delete 'x)
+true
+x
+nil
+l
+(nil y 5)
+f
+(lambda () (+ nil 1))
+(context 'D)
+D
+(set 'a 1 'b 2)
+2
+(context MAIN)
+MAIN
+(set 'k D:a)
+1
+(set 'r (list 'D:a 'D:b))
+(D:a D:b)
+(delete 'D:a)
+true
+(symbols D)
+(D:b)
+r
+(nil D:b)
+(delete 'D)
+true
+D
+nil
+(context? D)
+nil
+r
+(nil nil)
+(delete 'D)
+true
+D
+nil
+r
+(nil nil)
+(delete 'print)
+nil
+(delete 'nil)
+nil
+(delete 'MAIN)
+nil
+(delete 'nothing-here)
+true
+(set 'z 1)
+1
+(set 'q (list 'z))
+(z)
+(delete 'z true)
+nil
+q
+(z)
+(set 'H:H nil)
+nil
+(H "a" 1)
+1
+(H "b" 2)
+2
+(delete 'H:_a)
+true
+(H)
+(("b" 2))
+(set 'F:F nil)
+nil
+(delete 'F)
+true
+F
+nil
+(context 'T)
+T
+(set 'd 4 'b 2 'f 6 'a 1 'e 5 'c 3 'g 7)
+7
+(context MAIN)
+MAIN
+(symbols T)
+(T:a T:b T:c T:d T:e T:f T:g)
+(delete 'T:d)
+true
+(delete 'T:a)
+true
+(symbols T)
+(T:b T:c T:e T:f T:g)
+(set 'T:aa 0)
+0
+(delete 'T:g)
+true
+(symbols T)
+(T:aa T:b T:c T:e T:f)
+T:aa
+0

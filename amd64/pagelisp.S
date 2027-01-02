@@ -82,6 +82,15 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kGlobals, kLiveTable + (lGlobals - kTableInit)
 	.set	kMain, kLiveTable + (lMain - kTableInit)
 	.set	kDict, kLiveTable + (lDict - kTableInit)
+// After the table: where the next symbol goes, MAIN's tree, and the symbols.
+// A symbol made at run time has, before its name: 1 byte, not 0 if red; the
+// links left and right; for a context the tree of its symbols; its value.
+	.set	kTop, kLiveTable + (kTableEnd + 1 - kTableInit)
+	.set	kRoot, kTop + 4
+	.set	sRED, -17
+	.set	sLEFT, -16
+	.set	sRIGHT, -12
+	.set	sROOT, -8
 	.set	kLambdaMacro, kLiveNil + (kLambdaMacroInit - kNilInit)
 	.else
 	.set	kLiveEnd, kLiveTable + (kTableEnd - kTableInit)
@@ -95,6 +104,9 @@ kUtf8:	.word	0xc27f,0xdfff,0xe09f,0xed9f,0xedff,0xefff,0xf08f,0xf48f,0xffff
 	.set	kPop, kLiveNil + (kPopInit - kNilInit)
 	.set	kFunctions, kLiveNil + (kFunctionsInit - kNilInit)
 	.set	kPopRunning, kLiveNil + (kPopRunningInit - kNilInit)
+	.ifdef	PAGE2
+	.set	kInUse, kLiveNil + (kInUseInit - kNilInit)
+	.endif
 	.set	kNoCatch, kLiveNil + (kNoCatchInit - kNilInit)
 	.set	kDivZero, kLiveNil + (kDivZeroInit - kNilInit)
 	.set	kNotNumber, kLiveNil + (kNotNumberInit - kNilInit)
@@ -138,6 +150,7 @@ Lisp:	mov	$kLiveNil,%ebp
 	mov	%ebp,kGlobals-4
 	movl	$kMain,kMain-4
 	mov	%ebp,kDict-4
+	movl	$kRoot+4,kTop
 	xor	%r15d,%r15d			# Intern creates
 	fninit					# floating point
 	mov	%cs,%eax			# on the bare machine, SSE
@@ -295,17 +308,280 @@ Intern:	push	%rcx				# Intern(cx..di): eax
 	dec	%edi
 	jmp	1b
 3:
-	.ifdef	PAGE2
-	test	%r15b,%r15b			# only looking: none
-	jz	7f
-	xor	%eax,%eax
-	jmp	4f
-7:
-	.endif
+	.ifndef	PAGE2
 	mov	%ebp,-4(%rdi)			# a new symbol is nil
 	rep	movsb
 4:	pop	%rcx
 	ret
+	.else
+	pop	%rcx				# ecx..edi the name again
+	lea	(%rcx,%rdx),%edi
+	push	%rcx
+	call	TreeOf
+	xchg	%eax,%edi
+	push	%rdi
+	call	Tree
+	pop	%rdi
+	mov	(%rdi),%esi			# a root is black
+	test	%esi,%esi
+	jz	4f
+	movb	$0,sRED(%rsi)
+4:	pop	%rcx
+	ret
+
+// TreeOf(cx = a name, dx = its length): eax = the link to its tree's root.
+// Keeps cx, dx and di.
+TreeOf:	push	%rdi
+	lea	(%rcx,%rdx),%edi
+	mov	%ecx,%esi
+5:	inc	%esi				# a colon, not first or last
+	cmp	%esi,%edi
+	jbe	7f
+	cmpb	$':',(%rsi)
+	jne	5b
+	lea	1(%rsi),%eax
+	cmp	%edi,%eax
+	je	7f
+	push	%rdx
+	mov	%esi,%edi
+	call	Intern				# the context
+	pop	%rdx
+	cmp	$kMain,%eax
+	jle	7f
+	add	$sROOT,%eax
+	jmp	8f
+7:	mov	$kRoot,%eax
+8:	pop	%rdi
+	ret
+
+// Tree(di = a link, cx = a name, dx = its length): eax = its symbol, made if
+// it is not there, or 0 if only looking.  A left-leaning red-black tree.
+Tree:	mov	(%rdi),%eax
+	test	%eax,%eax
+	jnz	1f
+	test	%r15b,%r15b
+	jnz	9f
+	push	%rdi
+	mov	kTop,%edi
+	push	%rcx
+	push	$-sRED				# no links yet, whatever the
+	pop	%rcx				# memory held
+	xor	%eax,%eax
+	rep	stosb
+	movb	$1,sRED(%rdi)			# a new symbol is red,
+	mov	%ebp,-4(%rdi)			# and nil
+	mov	%edi,%eax
+	mov	(%rsp),%esi			# the name
+	mov	%edx,%ecx
+	rep	movsb
+	pop	%rcx
+	movb	$0,(%rdi)
+	inc	%edi
+	mov	%edi,kTop
+	pop	%rdi
+	mov	%eax,(%rdi)
+9:	ret
+1:	call	NameCmp
+	je	9b				# found
+	sbb	%esi,%esi			# -1 if less
+	push	%rdi
+	lea	sRIGHT(%rax,%rsi,4),%edi
+	call	Tree
+	pop	%rdi
+	push	%rax
+	call	Balance
+	pop	%rax
+	ret
+
+// NameCmp(ax = a symbol, cx = a name, dx = its length): flags as for the
+// compare of the name with the symbol's.  Keeps cx, dx and di.
+NameCmp:push	%rdi
+	push	%rcx
+	mov	%eax,%edi
+	mov	%ecx,%esi
+	mov	%edx,%ecx
+	repe	cmpsb
+	jne	1f
+	cmpb	$0,(%rdi)
+	je	1f
+	stc					# it is the shorter
+	inc	%edi				# and ZF clear
+1:	pop	%rcx
+	pop	%rdi
+	ret
+
+// Balance(di = a link to h): restore the left-leaning red-black shape at h.
+Balance:mov	(%rdi),%eax
+	mov	sRIGHT(%rax),%esi		# a red link to the right
+	call	Red
+	jz	3f
+	push	$sRIGHT
+	pop	%rsi
+	call	Rotate
+3:	mov	(%rdi),%eax			# two reds to the left
+	mov	sLEFT(%rax),%esi
+	call	Red
+	jz	4f
+	mov	sLEFT(%rsi),%esi
+	call	Red
+	jz	4f
+	push	$sLEFT
+	pop	%rsi
+	call	Rotate
+4:	mov	(%rdi),%eax			# both red: pass it up
+	mov	sRIGHT(%rax),%esi
+	call	Red
+	jz	5f
+	mov	sLEFT(%rax),%esi
+	call	Red
+	jz	5f
+	jmp	Flip
+5:	ret
+
+// Flip(ax = h): change the colour of h and of both its children.
+Flip:	xorb	$1,sRED(%rax)
+	mov	sLEFT(%rax),%esi
+	xorb	$1,sRED(%rsi)
+	mov	sRIGHT(%rax),%esi
+	xorb	$1,sRED(%rsi)
+	ret
+
+// MoveRedLeft and MoveRedRight(di = a link to h): make h's child on that side,
+// or one of its children, red, before going down to delete there.
+MoveRedLeft:
+	mov	(%rdi),%eax
+	call	Flip
+	mov	sRIGHT(%rax),%esi
+	mov	sLEFT(%rsi),%esi
+	call	Red
+	jz	1f
+	push	%rdi
+	lea	sRIGHT(%rax),%edi
+	push	$sLEFT
+	pop	%rsi
+	call	Rotate
+	pop	%rdi
+	push	$sRIGHT
+	jmp	2f
+MoveRedRight:
+	mov	(%rdi),%eax
+	call	Flip
+	mov	sLEFT(%rax),%esi
+	mov	sLEFT(%rsi),%esi
+	call	Red
+	jz	1f
+	push	$sLEFT
+2:	pop	%rsi
+	call	Rotate
+	mov	(%rdi),%eax
+	call	Flip
+1:	ret
+
+// DelMin(di = a link to a tree): eax = its least symbol, taken out.
+DelMin:	mov	(%rdi),%eax
+	cmpl	$0,sLEFT(%rax)
+	jne	1f
+	movl	$0,(%rdi)
+	ret
+1:	mov	sLEFT(%rax),%esi
+	call	Red
+	jnz	2f
+	mov	sLEFT(%rsi),%esi
+	call	Red
+	jnz	2f
+	call	MoveRedLeft
+2:	mov	(%rdi),%eax
+	push	%rdi
+	lea	sLEFT(%rax),%edi
+	call	DelMin
+	pop	%rdi
+	push	%rax
+	call	Balance
+	pop	%rax
+	ret
+
+// Del(di = a link to a tree, cx = a symbol in it, dx = its length): take it
+// out.  Symbols do not move, so its successor is linked into its place.
+Del:	mov	(%rdi),%eax
+	cmp	%eax,%ecx
+	je	Right
+	call	NameCmp
+	jnc	Right
+	mov	sLEFT(%rax),%esi
+	call	Red
+	jnz	1f
+	mov	sLEFT(%rsi),%esi
+	call	Red
+	jnz	1f
+	call	MoveRedLeft
+1:	mov	(%rdi),%eax
+	push	%rdi
+	lea	sLEFT(%rax),%edi
+	call	Del
+	pop	%rdi
+	jmp	Balance
+Right:	mov	sLEFT(%rax),%esi
+	call	Red
+	jz	2f
+	push	$sLEFT
+	pop	%rsi
+	call	Rotate
+2:	mov	(%rdi),%eax
+	cmp	%eax,%ecx
+	jne	3f
+	cmpl	$0,sRIGHT(%rax)
+	jne	3f
+	movl	$0,(%rdi)
+	ret
+3:	mov	sRIGHT(%rax),%esi
+	call	Red
+	jnz	4f
+	mov	sLEFT(%rsi),%esi
+	call	Red
+	jnz	4f
+	call	MoveRedRight
+4:	mov	(%rdi),%eax
+	push	%rdi
+	cmp	%eax,%ecx
+	lea	sRIGHT(%rax),%edi
+	jne	5f
+	call	DelMin				# the successor
+	mov	(%rsp),%rdi
+	mov	(%rdi),%esi
+	mov	sLEFT(%rsi),%r8			# both links
+	mov	%r8,sLEFT(%rax)
+	mov	sRED(%rsi),%r8b
+	mov	%r8b,sRED(%rax)
+	mov	%eax,(%rdi)
+	jmp	6f
+5:	call	Del
+6:	pop	%rdi
+	jmp	Balance
+
+// Red(esi = a symbol or 0): ZF set if it is not red.
+Red:	test	%esi,%esi
+	jz	1f
+	cmpb	$0,sRED(%rsi)
+1:	ret
+
+// Rotate(di = a link to h, rsi = the offset of h's red child x): x takes h's
+// place and colour, h becomes its red child.
+Rotate:	push	%rdx
+	mov	(%rdi),%eax
+	mov	(%rax,%rsi),%edx		# x
+	push	$sLEFT+sRIGHT
+	pop	%r8
+	sub	%rsi,%r8			# the other side
+	mov	(%rdx,%r8),%r9d
+	mov	%r9d,(%rax,%rsi)
+	mov	%eax,(%rdx,%r8)
+	mov	sRED(%rax),%r9b
+	mov	%r9b,sRED(%rdx)
+	movb	$1,sRED(%rax)
+	mov	%edx,(%rdi)
+	pop	%rdx
+	ret
+	.endif
 
 	.ifdef	PAGE2
 // ---------------------------------------------------------------- contexts
@@ -532,46 +808,187 @@ FSym:	call	*vNext(%rbp)
 3:	mov	%ebp,%eax
 	ret
 
-// ($symbols context): its symbols, in no useful order.  MAIN's: details tbd.
+// Remove(ax = a symbol made at run time): take it out of its tree, if it is
+// there.  Its room is not used again, so what still holds it does no harm.
+Remove:	push	%rsi
+	push	%rcx				# the top of the cells
+	mov	%eax,%ecx			# the symbol, as a name
+	mov	%eax,%edi
+1:	inc	%edi
+	cmpb	$0,(%rdi)
+	jne	1b
+	mov	%edi,%edx
+	sub	%ecx,%edx			# its length
+	call	TreeOf
+	xchg	%eax,%edi
+	mov	$1,%r15b			# only looking
+	push	%rdi
+	call	Tree
+	pop	%rdi
+	xor	%r15d,%r15d
+	cmp	%eax,%ecx			# is it there?
+	jne	4f
+2:	mov	(%rdi),%eax
+	mov	sLEFT(%rax),%esi
+	call	Red
+	jnz	3f
+	mov	sRIGHT(%rax),%esi
+	call	Red
+	jnz	3f
+	movb	$1,sRED(%rax)
+3:	call	Del
+	mov	(%rdi),%esi
+	test	%esi,%esi
+	jz	4f
+	movb	$0,sRED(%rsi)
+4:	pop	%rcx
+	pop	%rsi
+	ret
+
+// Refs(r10 = a symbol): r12 counts the places that hold it; with r11b set
+// each of them is made nil.
+Refs:	xor	%r12d,%r12d
+	push	%rsi
+	mov	$kLiveEnd+1,%esi		# the interpreter's own symbols
+1:	add	$4,%esi
+	cmpb	$0,(%rsi)
+	je	3f
+	call	Value
+	jmp	1b
+3:	mov	$kRoot+4,%esi			# and those made since
+4:	cmp	kTop,%esi
+	jae	6f
+	add	$-sRED,%esi
+	call	Value
+	jmp	4b
+6:	pop	%rsi
+	ret
+// Value(si = a symbol): Scan its value; si = past its name.
+Value:	lea	-4(%rsi),%edi
+	call	Scan
+1:	lodsb
+	test	%al,%al
+	jnz	1b
+	ret
+// Scan(di = where a value is): that value and all in it.
+Scan:	mov	(%rdi),%eax
+	cmp	%r10d,%eax
+	jne	1f
+	inc	%r12d
+	test	%r11b,%r11b
+	jz	1f
+	mov	%ebp,(%rdi)
+1:	test	%eax,%eax
+	jns	2f
+	push	%rax
+	xchg	%eax,%edi
+	call	Scan				# the car
+	pop	%rdi
+	add	$4,%edi
+	jmp	Scan
+2:	ret
+
+// (delete symbol [flag]), as newLISP's: with no flag what held it holds nil,
+// with true it stays if anything does, with nil nothing is looked for.  A
+// context loses its symbols first and stays as a plain symbol.
+FDelete:call	*vNext(%rbp)
+	cmp	$kMain,%eax			# signed: boxed values too
+	jle	8f
+	cmp	kCtx-4,%eax
+	je	8f
+	xchg	%eax,%r10d
+	mov	$1,%r11b			# r11b: change what holds it
+	test	%esi,%esi
+	jns	2f
+	xor	%r11d,%r11d
+	call	*vNext(%rbp)
+	cmp	%ebp,%eax
+	je	2f
+	call	Refs				# true: only if nothing does
+	test	%r12d,%r12d
+	jnz	8f
+2:	cmp	-4(%r10),%r10d
+	jne	4f
+5:	mov	sROOT(%r10),%eax		# a context: empty it,
+	test	%eax,%eax
+	jnz	6f
+	movl	%ebp,-4(%r10)			# then it is a plain symbol
+	jmp	RetT0
+6:	push	%r10
+	xchg	%eax,%r10d
+	call	Forget
+	pop	%r10
+	cmpb	$0,oState(%rbp)
+	je	5b
+8:	mov	%ebp,%eax
+	ret
+4:	call	Quiet
+	jmp	RetT0
+// Forget(r10 = a symbol): all that held it hold nil, and it is gone.
+Forget:	mov	$1,%r11b
+Quiet:	call	InUse
+	jc	2f
+	call	Refs
+Gone:	mov	-4(%r10),%eax
+	mov	%ebp,-4(%r10)
+	call	*vFree(%rbp)
+	mov	%r10d,%eax
+	jmp	Remove
+2:	ret
+
+// InUse(r10 = a symbol): CF set, after an error, if a call or a let has it
+// bound or its function is running.  (newLISP crashes on these.)
+InUse:	mov	-4(%r10),%eax
+	mov	oFrames(%rbp),%rdi
+1:	test	%rdi,%rdi
+	jz	9f				# CF clear
+	test	%eax,%eax
+	jns	2f
+	cmp	%eax,8(%rdi)
+	je	8f
+2:	cmpq	$0,24(%rdi)			# a frame for arguments only
+	je	5f
+	mov	48(%rdi),%edx
+3:	test	%edx,%edx
+	jns	5f
+	cmp	%r10d,(%rdx)
+	je	8f
+	mov	4(%rdx),%edx
+	mov	4(%rdx),%edx
+	jmp	3b
+5:	mov	(%rdi),%rdi
+	jmp	1b
+8:	mov	$kInUse,%eax
+	call	Raise
+	stc
+9:	ret
+
+// ($symbols context): its symbols, sorted.  MAIN's: details tbd.
 FSymbols:
 	call	*vNext(%rbp)
 	cmp	%ebp,%eax
 	jne	1f
 	mov	kCtx-4,%eax
-1:	lea	oEmpty(%rbp),%edx
-	cmp	vEnd(%rbp),%eax
-	jl	7f
-	push	%rdx				# the result
-	mov	%eax,%edx
-	mov	$kLiveEnd+1,%esi
-2:	add	$4,%esi
-	cmpb	$0,(%rsi)
-	je	6f
-	mov	%esi,%edi
-	push	%rdx
-3:	mov	(%rdx),%al
-	cmp	$0x20,%al
-	jb	4f
-	cmp	%al,(%rdi)
-	jne	5f
-	inc	%edx
-	inc	%edi
-	jmp	3b
-4:	cmpb	$':',(%rdi)
-	jne	5f
-	mov	8(%rsp),%edx			# cons it on the result
-	mov	%esi,%eax
+1:	lea	oEmpty(%rbp),%edx		# the result
+	cmp	$kMain,%eax			# signed: boxed values too
+	jle	2f
+	mov	sROOT(%rax),%eax
+	call	Walk
+2:	mov	%edx,%eax
+	ret
+// Walk(ax = a tree): its symbols consed on dx, greatest first.
+Walk:	test	%eax,%eax
+	jz	1f
+	push	%rax
+	mov	sRIGHT(%rax),%eax
+	call	Walk
+	mov	(%rsp),%eax
 	call	*vCons(%rbp)
-	mov	%eax,8(%rsp)
-5:	pop	%rdx
-8:	lodsb
-	test	%al,%al
-	jnz	8b
-	jmp	2b
-6:	pop	%rax
-	ret
-7:	mov	%edx,%eax
-	ret
+	mov	%eax,%edx
+	pop	%rax
+	mov	sLEFT(%rax),%eax
+	jmp	Walk
+1:	ret
 	.endif
 
 Read:	call	GetToken
@@ -2295,7 +2712,8 @@ BigPower:
 BigShift:
 	test	%edx,%edx
 	jle	3f
-1:	mov	$LIMBS,%r9d
+1:	push	$LIMBS
+	pop	%r9
 	xor	%r8d,%r8d			# clears CF
 2:	rclq	$1,(%rdi,%r8,8)
 	inc	%r8d
@@ -2306,7 +2724,8 @@ BigShift:
 3:	ret
 
 // BigCmp: flags as for the unsigned compare of (di) with (si).
-BigCmp:	mov	$LIMBS,%r9d
+BigCmp:	push	$LIMBS
+	pop	%r9
 1:	mov	-8(%rdi,%r9,8),%rax
 	cmp	-8(%rsi,%r9,8),%rax
 	jne	2f
@@ -2932,7 +3351,34 @@ Check:	push	%rcx
 	test	%al,%al
 	jnz	4b
 	jmp	3b
-5:	pop	%rcx
+5:
+	.ifdef	PAGE2
+	mov	$kRoot+4,%esi			# the symbols made since
+10:	cmp	kTop,%esi
+	jae	12f
+	add	$-sRED,%esi
+	mov	-4(%rsi),%eax
+	call	Count
+11:	lodsb
+	test	%al,%al
+	jnz	11b
+	jmp	10b
+12:
+	mov	kRoot,%eax			# every tree, its shape
+	call	Shape
+	mov	$kRoot+4,%esi
+13:	cmp	kTop,%esi
+	jae	15f
+	add	$-sRED,%esi
+	mov	sROOT(%rsi),%eax
+	call	Shape
+14:	lodsb
+	test	%al,%al
+	jnz	14b
+	jmp	13b
+15:
+	.endif
+	pop	%rcx
 	mov	%ecx,%eax
 	sub	Base(%rip),%eax
 	shr	$3,%eax
@@ -2941,6 +3387,47 @@ Check:	push	%rcx
 	mov	$'!',%al
 	call	PutChar
 6:	ret
+// Shape(ax = a tree): edx = its black height; prints "?" where it is no
+// left-leaning red-black tree.
+	.ifdef	PAGE2
+Shape:	xor	%edx,%edx
+	test	%eax,%eax
+	jz	9f
+	push	%rax
+	mov	sRIGHT(%rax),%eax		# no red link to the right
+	test	%eax,%eax
+	jz	1f
+	cmpb	$0,sRED(%rax)
+	jne	7f
+1:	call	Shape
+	mov	(%rsp),%rax
+	push	%rdx				# the right's height
+	cmpb	$0,sRED(%rax)
+	je	2f
+	mov	sLEFT(%rax),%eax		# no two reds in a row
+	test	%eax,%eax
+	jz	2f
+	cmpb	$0,sRED(%rax)
+	jne	6f
+2:	mov	8(%rsp),%rax
+	mov	sLEFT(%rax),%eax
+	call	Shape
+	pop	%rax
+	cmp	%eax,%edx
+	je	3f
+	mov	$'?',%al			# heights differ
+	call	PutChar
+3:	pop	%rax
+	cmpb	$0,sRED(%rax)
+	jne	9f
+	inc	%edx
+9:	ret
+6:	add	$8,%rsp
+7:	mov	$'?',%al			# a red link out of place
+	call	PutChar
+	add	$8,%rsp
+	ret
+	.endif
 Count:	test	%eax,%eax
 	js	8f
 	cmp	%ebp,%eax
@@ -3050,6 +3537,7 @@ kFunctionsInit:
 	builtin	FGlobal, global
 	builtin	FSym, sym
 	builtin	FSymbols, "$symbols"
+	builtin	FDelete, delete
 	builtin	FAddF, add
 	builtin	FSubF, sub
 	builtin	FMulF, mul
@@ -3087,6 +3575,11 @@ kFunctionsInit:
 	ref	RetNil
 kPopRunningInit:
 	.ascii	"ERR: pop of running code"
+	.ifdef	PAGE2
+	ref	RetNil
+kInUseInit:
+	.ascii	"ERR: in use"
+	.endif
 	ref	RetNil
 kNoCatchInit:
 	.ascii	"ERR: throw without catch"

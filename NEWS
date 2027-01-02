@@ -1,4 +1,8 @@
 1.0 (unreleased)
+  - Version 2 keeps symbols in red-black trees, one for each context, so
+    symbols lists them in order.  It has newLISP's delete, which throws
+    "ERR: in use" where newLISP crashes.  Its core is 7872 bytes (8191 on
+    bare metal, 8080 as a Linux ELF).  The Linux build has 1 MiB for symbols.
   - Version 2 has floating point: add, sub, mul, div, mod, float, float?,
     integer? and number?, as newLISP's, reading and printing with correct
     rounding.  inc and dec take floats.  Its core is 6861 bytes (7180 on bare

@@ -1,5 +1,16 @@
 2027-01-01  David Walther
 
+	* amd64/pagelisp.S (PAGE2): symbols in red-black trees.  (Intern):
+	search them.  (TreeOf, Tree, NameCmp, Balance, Flip, MoveRedLeft,
+	MoveRedRight, DelMin, Del, Red, Rotate, Remove, Refs, Value, Scan,
+	FDelete, Forget, InUse): new.  (FSymbols): walk the tree.  (Check):
+	check the trees' shape too.
+	* amd64/linux.S: 1 MiB for symbols.
+	* lib/pagelisp2.lsp (symbols): no need to sort.
+	* tests/nl/delete.lsp, tests/nl/delete.expect: new.
+	* Makefile.in (NL2_TESTS): delete.
+	* man/pagelisp.7, README.md, docs/design.md, NEWS: update.
+
 	* amd64/pagelisp.S (PAGE2): floating point.  (BoxFloat, ToDouble,
 	Truncate, BigTen, BigPower, BigShift, BigCmp, BigBits, BigDivide,
 	BigClear, Powers, Shifts, ParseF, PrintFloat, Digits16, ArithF,
