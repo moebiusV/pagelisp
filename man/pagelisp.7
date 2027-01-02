@@ -429,6 +429,24 @@ is the list of the pieces of
 .I n
 characters of a string, or elements of a list, 1 if not said.
 These are newLISP's.
+.SS The machine (version 3)
+.BI (cpuid\  leaf\  [ subleaf ])
+is the list of eax, ebx, ecx and edx.
+.BI (cpymem\  "from to bytes" )
+copies memory, as in newLISP.
+.BI (inb\  port ) ,
+.BI (inw\  port )
+and
+.BI (outb\  "port value" )
+use the processor's ports; only the bare machine permits them, and under
+Linux they end the program.
+.PP
+.B (sysinfo)
+prints the system, processor, memory, screen and disks.
+Under Linux it reads
+.IR /proc .
+On the bare machine the memory is what the CMOS says, which QEMU fills in but
+a real machine may not, and only ATA drives are found, not USB or NVMe.
 .SS Integers and strings
 .B + \- * / % < > <= >= = length append string int println utf8?
 .PP

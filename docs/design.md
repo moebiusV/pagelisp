@@ -78,16 +78,17 @@ Version 2, two pages: everything in version 1, and
   does the work.  The bare machine has only the files built into the image
   until it has a file system;
 - `vi`, a small editor in Lisp (`lib/vi.lsp`, built), outside the page
-  budget;
+  budget.  It is stored in the KERNAL, whose code is held under 8K without
+  counting it (built);
 - tab completion (built): Tab calls the function in `$tab-completion`, `nil`
   at the start, with the word before the cursor, the line and the cursor's
   place; it may read `$buffer` for more.  The page holds the call, the
   library `complete-symbol`.  A `$` name is global;
-- `peek`, `poke` and `read-key`, and in the KERNAL a screen of one byte a
+- `peek`, `poke` and `read-key`, and in the KERNAL a screen of four bytes a
   cell with a cursor, drawn when a key is waited for (built): enough to write
   a small `vi` in Lisp.  The console's 64 KiB is at `0x7fe80000` on every
-  platform.  A Lisp file loaded with newLISP's `load`, Unicode cells and
-  colours: details tbd.  The text screen is at `$console`; a pixel screen, with
+  platform.  Loading with newLISP's `load`, Unicode cells and colours are
+  built.  The text screen is at `$console`; a pixel screen, with
   its width, height, pitch and format, is to be at `$screen`: details tbd;
 - namespaces (built): newLISP's contexts, as far as `context`, `context?`,
   `global`, `C:name`, the default functor `C:C`, `(C key value)` as a hash

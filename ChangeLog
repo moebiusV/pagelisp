@@ -1,5 +1,12 @@
 2027-01-02  David Walther
 
+	* amd64/pagelisp.S (PAGE3) (FCpuid, FCpymem, FInb, FInw, FOutb): new.
+	* lib/pagelisp3.lsp (sysinfo): new.
+	* amd64/boot.S (SECTORS): 96.
+	* amd64/kernal.S (ConPut): a line feed returns the cursor too.
+	* Makefile.in (kernal-bytes): new; vi.lsp is not part of the KERNAL's
+	8K.
+
 	* amd64/pagelisp.S (PAGE3) (FExplode, ExplodeString, ExplodeList)
 	(Reverse, FDoList, FDoString): new.
 	* tests/nl/dolist.lsp, tests/nl/dolist.expect: new.

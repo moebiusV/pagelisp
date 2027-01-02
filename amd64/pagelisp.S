@@ -2759,6 +2759,11 @@ FDoString:
 FDoList:
 	push	$0
 	jmp	DoList
+FCpuid:	jmp	DoCpuid
+FCpymem:jmp	DoCpymem
+FInb:	jmp	DoInb
+FInw:	jmp	DoInw
+FOutb:	jmp	DoOutb
 	.endif
 
 // CharEnd(si, di): dx = the end of the first character.
@@ -4190,6 +4195,77 @@ DoList:	call	*vNext(%rbp)			# (x list [break])
 	jmp	*vCopy(%rbp)
 8:	ret
 
+// (cpuid leaf [subleaf]): (eax ebx ecx edx).
+DoCpuid:
+	call	Num
+	push	%rax
+	xor	%eax,%eax
+	test	%esi,%esi
+	jns	1f
+	call	Num
+1:	pop	%rdx
+	push	%rbx				# the core's
+	push	%rcx
+	mov	%eax,%ecx
+	mov	%edx,%eax
+	cpuid
+	sub	$16,%rsp
+	mov	%eax,(%rsp)
+	mov	%ebx,4(%rsp)
+	mov	%ecx,8(%rsp)
+	mov	%edx,12(%rsp)
+	mov	16(%rsp),%rcx
+	lea	oEmpty(%rbp),%eax
+	push	$3
+	pop	%rbx
+2:	push	%rax				# the list
+	mov	8(%rsp,%rbx,4),%eax
+	call	BoxInt
+	pop	%rdx
+	call	*vCons(%rbp)
+	dec	%ebx
+	jns	2b
+	add	$24,%rsp
+	pop	%rbx
+	ret
+
+// (cpymem from to bytes), newLISP's.
+DoCpymem:
+	call	Num
+	push	%rax
+	call	Num
+	push	%rax
+	call	Num
+	pop	%rdi
+	pop	%rsi
+	test	%rax,%rax
+	jle	1f
+	push	%rcx
+	mov	%rax,%rcx
+	rep	movsb
+	pop	%rcx
+1:	lea	oTrue(%rbp),%eax
+	ret
+
+// (inb port), (inw port), (outb port value): the processor's ports, which only
+// the bare machine lets a program at.
+DoInb:	call	Num
+	xchg	%eax,%edx
+	xor	%eax,%eax
+	in	%dx,%al
+	jmp	BoxInt
+DoInw:	call	Num
+	xchg	%eax,%edx
+	xor	%eax,%eax
+	in	%dx,%ax
+	jmp	BoxInt
+DoOutb:	call	Num
+	push	%rax
+	call	Num
+	pop	%rdx
+	out	%al,%dx
+	jmp	BoxInt
+
 	.endif
 
 // An entry is the handler's distance from Lisp, high byte first, and the name.
@@ -4321,6 +4397,11 @@ kFunctionsInit:
 	builtin	FMinF, min
 	builtin	FMaxF, max
 	builtin	FExplode, explode
+	builtin	FCpuid, cpuid
+	builtin	FCpymem, cpymem
+	builtin	FInb, inb
+	builtin	FInw, inw
+	builtin	FOutb, outb
 	.endif
 	builtin	FRest, rest
 	builtin	FCons, cons

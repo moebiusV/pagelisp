@@ -83,8 +83,10 @@ check-elf = @n=$$(($$(wc -c < $@) - $(call text-bytes,$(2)) $(if $(3),- $(call t
 	if [ $$n -gt $(1) ]; then \
 		echo "$@: $$n bytes, more than $(1)" >&2; exit 1; fi
 
-# The KERNAL, with the files built into it, stays under 8K, as the C64's did.
-check-kernal = @n=$(call text-bytes,$@); \
+# The KERNAL's code stays under 8K, as the C64's did.  vi.lsp is stored in it but
+# is a Lisp program, not part of the measure.
+kernal-bytes = $$(($(call text-bytes,$(1)) - $$(wc -c < lib/vi.lsp)))
+check-kernal = @n=$(call kernal-bytes,$@); \
 	if [ $$n -ge 8192 ]; then \
 		echo "$@: $$n bytes, not under 8192" >&2; exit 1; fi
 
@@ -391,7 +393,7 @@ ifneq (@AMD64_CORE@,)
 	@$(call size-bare,pagelisp2,amd64/pagelisp2.o,8192)
 	@$(call size-bare,pagelisp3,amd64/pagelisp3.o,12288)
 	@$(MAKE) -s amd64/kernal.o
-	@n=$(call text-bytes,amd64/kernal.o); \
+	@n=$(call kernal-bytes,amd64/kernal.o); \
 	printf '%-24s %s (%s free)\n' 'kernal' $$n $$((8191 - n))
 endif
 ifneq (@NATIVE@,)

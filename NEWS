@@ -1,4 +1,6 @@
 1.0 (unreleased)
+  - Version 3 has (sysinfo), and cpuid, inb, inw, outb and cpymem.
+  - Fixed: on the bare machine's terminal a long line broke in the wrong place.
   - Version 3 has newLISP's explode, dolist and dostring.
   - The screen is what is printed: lines scroll into the terminal's
     scrollback, and the prompt stays at the bottom.  vi puts the screen back

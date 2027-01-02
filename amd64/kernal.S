@@ -1,5 +1,6 @@
-// KERNAL: the console's side of line editing (versions 2 and 3): raw keys,
-// arrow keys and drawing the line.  Not counted toward a page.
+// KERNAL (versions 2 and 3): the screen and drawing it on a terminal, keys and
+// arrow keys, the ends of a typed line, files, and leaving.  Not counted toward
+// a page; its code is held under 8K, not counting the Lisp stored with it.
 // Copyright (c) 2027 David Walther.  ISC licence, see ../COPYING.
 //
 // Assembled as it stands for the bare machine (a VT100 on COM1), and with
@@ -700,8 +701,9 @@ ConPut:	cmpb	$0,Begun(%rip)			# no screen yet
 	jne	3f
 	movb	$0,CURSOR+1
 	jmp	Send
-3:	cmp	$'\n',%bl
+3:	cmp	$'\n',%bl			# the terminal returns too
 	jne	4f
+	movb	$0,CURSOR+1
 	call	Down
 	jmp	Send
 4:	cmp	$8,%bl

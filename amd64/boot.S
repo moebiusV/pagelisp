@@ -15,7 +15,7 @@
 // where the stack begins.  The build refuses an image that does not fit.
 // Override with --defsym SECTORS=n (make BOOT_SECTORS=n).
 	.ifndef	SECTORS
-	.set	SECTORS, 64			# three pages, library, KERNAL
+	.set	SECTORS, 96			# three pages, library, KERNAL
 	.endif
 
 	.set	HIGH, 0x7fe00000
